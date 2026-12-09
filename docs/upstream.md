@@ -1,4 +1,6 @@
-# P0 上游审查与复用矩阵
+# 上游审查与复用矩阵
+
+> 2026-12-09：独立 Web 应用从未导入下文的插件代码，整理仓库时已把 `src/`、`__init__.py`、`plugin.yaml`、`skill.md` 和两个插件测试脚本从当前版本移除（提交 `b6fae29` 及更早版本中仍可查看）。下文是 2026-09-05 做复用决策时的记录。
 
 日期：2026-09-05。上游：https://github.com/sergiparpal/meal-manager 。
 本地基线 a923d77c7c281f2fcd165a71ad062f1ec0d851bc；该上游始终只读（`upstream` 的 push URL 已置 `DISABLED`）。

@@ -1,6 +1,3 @@
-# Data files (user-specific)
-data/
-
 # Python
 __pycache__/
 *.py[cod]
@@ -22,10 +19,7 @@ htmlcov/
 # Claude Code
 .claude/
 
-# Knowledge-graph tooling artifacts (burgess plugin)
-.kg-session-lock
-.kg-reconcile-state.json
-.kg-ground-audit.jsonl*
+# Local scratch
 .tmp-*
 
 # OS

@@ -1,6 +1,30 @@
-# SoloMeal 数据模型与落地边界
+# 数据模型
 
-## 已迁移
+当前共 27 张业务表（另有 `alembic_version`），迁移 head 为 `b3d5f7a91030`。表定义在 `backend/app/models/`，这里按领域列出用途。业务数据按用户隔离，关键关系用「对象 + owner」复合外键防止跨用户写入。
+
+| 领域 | 表 | 用途 |
+| --- | --- | --- |
+| 身份 | `users`、`user_preferences`、`auth_sessions` | 账号（Argon2 摘要）、厨具/忌口/份数/时间偏好、登录会话（只存令牌摘要） |
+| 食材与库存 | `ingredients`、`ingredient_aliases`、`inventory_batches`、`inventory_events` | 标准食材名与别名；定量批次（到期日、位置、版本）；每次增减的事件 |
+| 幂等 | `operations` | 用户 + 幂等键唯一，保存参数摘要和成功结果，重试时直接返回原结果 |
+| 菜谱 | `recipes`、`recipe_ingredients`、`recipe_feedback` | 菜谱与版本、定量配料（必需/可选）、收藏与喜欢/不喜欢 |
+| 做饭 | `cooking_records`、`cooking_consumptions` | 不可变的菜谱快照、份数、实际用时；按批次记录实际消耗，撤销据此恢复 |
+| 方案 | `meal_plans`、`plan_revisions` | 版本化的用餐方案与约束/数据快照 |
+| 采购 | `price_quotes`、`shopping_lists` | 包装报价；采购清单（含多菜合并采购） |
+| 小票 | `receipt_imports`、`receipt_parse_tasks` | 私有图片与可编辑草稿；异步解析任务状态，同时充当 outbox |
+| 菜谱发现 | `recipe_discovery_batches`、`recipe_drafts` | 模型生成的候选批次与待用户编辑确认的草稿 |
+| 主动提醒 | `proactive_items`、`proactive_settings` | 提醒收件箱（按用户/信号/日期唯一）与静默、限额设置 |
+| Agent | `agent_sessions`、`agent_runs`、`tool_executions`、`agent_run_events` | 会话、执行轮次与待确认动作、工具调用记录、供 SSE 补收的有序事件 |
+
+通用规则：
+
+- 数量用 `Numeric(14,3)` 存储，单位为 g / ml / piece，不跨质量、体积、个数猜测换算，piece 必须是整数。
+- 做饭扣减按批次 id 加锁、按先到期先用（FEFO）分配；先检查全部数量再写，操作结果、事件和扣减在同一事务提交。
+- 撤销恢复原实际消耗，重复撤销不会重复加库存。已过期批次保留但不参与推荐和做饭；没有到期日的批次可用，排在最后。
+
+## 早期迁移记录（2026-09）
+
+以下是开发过程中按时间追加的记录，表数和 head 以上面为准。
 
 0001_identity → 9290b526fd6e → 7a48cdc81c59 → bd048bb65ef9 → b04b9448a35e：17业务表，另有alembic_version。
 

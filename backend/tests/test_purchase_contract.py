@@ -148,12 +148,34 @@ def test_protocol_is_pinned_and_registration_has_six_bounded_slots(tmp_path):
     assert len(registered["slots"]) == 6
     assert sum(s["max_requests"] for s in registered["slots"]) == 18
     assert {s["scenario"] for s in registered["slots"]} == set(IDS)
-    assert len(registered["frozen_json_sha256"]) == 7
+    # Registration hashes the seven P8 protocol inputs, not independent later evidence.
+    assert set(registered["frozen_json_sha256"]) == {
+        "amendments-v1.1.json", "amendments-v1.2.json", "freeze-v1.json",
+        "freeze-v1.1.json", "freeze-v1.2.json", "protocol-v1.json", "scenarios-v1.json",
+    }
     assert "model_api_key" not in registered
     path = tmp_path / "changed.json"
     path.write_bytes(PROTOCOL.read_bytes().replace(b'"max_requests": 18', b'"max_requests": 19'))
     with pytest.raises(ValueError, match="Unsupported purchase contract"):
         load_protocol(path)
+
+
+def test_registration_only_hashes_the_seven_p8_files(tmp_path, monkeypatch):
+    import hashlib
+    from scripts import purchase_contract
+
+    folder = tmp_path / "evaluation"
+    folder.mkdir()
+    names = {"amendments-v1.1.json", "amendments-v1.2.json", "freeze-v1.1.json",
+             "freeze-v1.2.json", "freeze-v1.json", "protocol-v1.json", "scenarios-v1.json"}
+    for name in names:
+        (folder / name).write_text(name, encoding="utf-8")
+    (folder / "mem0-extra.json").write_text("unrelated", encoding="utf-8")
+    monkeypatch.setattr(purchase_contract, "ROOT", tmp_path / "backend")
+    result = purchase_contract.registration({"cases": []}, Settings(_env_file=None))
+    assert result["frozen_json_sha256"] == {
+        name: hashlib.sha256(name.encode()).hexdigest() for name in names
+    }
 
 
 def test_request_cap_counts_attempts_before_provider_and_preserves_input(tmp_path):

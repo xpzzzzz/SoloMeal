@@ -1,6 +1,6 @@
-# 安卓真人试用（2026-09-17已收到用户反馈）
+# 安卓真机试用
 
-用户已填写validation/android-trial-form.json：五项检查报告通过，四个清晰度样本均5分。结果为单人补充试用，具体断网方式及受控时延/丢包未记录；此前小票问题与修复见validation/receipt-feedback-0917.md。以下保留操作指南，自动化Chromium窄屏检查不能替代真机。
+2026-09-17 用户按本指南完成过一次试用并填写了 [validation/android-trial-form.json](validation/android-trial-form.json)：五项检查报告通过，四个清晰度样本均5分。结果为单人补充试用，具体断网方式及受控时延/丢包未记录；此前小票问题与修复见validation/receipt-feedback-0917.md。以下保留操作指南，自动化Chromium窄屏检查不能替代真机。
 
 ## 连接演示环境
 

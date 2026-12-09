@@ -11,7 +11,5 @@
 **/*.db
 **/private_uploads
 .git
-data
 docs
 evaluation
-src
