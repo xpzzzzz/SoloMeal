@@ -6,19 +6,19 @@
 
 | 阶段 | 当前状态 | 证据与进入条件 |
 | --- | --- | --- |
-| M0 | 用户已确认 | 2026-10-14 用户要求“继续下一步”；[基线报告](backend-engineering-baseline-m0-1014.md) / [只读证据](validation/backend-m0-1014-evidence.json) |
-| M1 | 已完成 | [基线报告](performance/m1-baseline-1014.md)：17正式+1冒烟，原始失败保留，15表前后相同 |
-| M2 | 已完成 | [优化报告](performance/m2-optimization-1014.md)：27完整响应一致、17轮对照；SQLite61通过/2跳过，MySQL63全部通过 |
-| M3 | 已完成 | [正常链路报告](validation/receipt-async/m3-normal-workflow-1015.md)：真实MQ/Worker、页面两轮通过；MySQL85/85，SQLite78通过/7跳过 |
-| M4 | 已完成 | [可靠性报告](validation/receipt-async/m4-reliability-1015.md)：真实Worker/Broker故障、双Worker、确认丢失、浏览器丢响应均通过 |
-| M4.5 | 已完成 | [OCR报告](validation/ocr/m45-hybrid-1015.md)：18模式实测、8真实MQ场景、2浏览器流程；真实模型0 |
+| M0 | 用户已确认 | 2026-10-14 用户要求“继续下一步”；[基线报告](backend-engineering-baseline-m0-1014.md) / [只读证据](../validation/backend-m0-1014-evidence.json) |
+| M1 | 已完成 | [基线报告](../performance/m1-baseline-1014.md)：17正式+1冒烟，原始失败保留，15表前后相同 |
+| M2 | 已完成 | [优化报告](../performance/m2-optimization-1014.md)：27完整响应一致、17轮对照；SQLite61通过/2跳过，MySQL63全部通过 |
+| M3 | 已完成 | [正常链路报告](../validation/receipt-async/m3-normal-workflow-1015.md)：真实MQ/Worker、页面两轮通过；MySQL85/85，SQLite78通过/7跳过 |
+| M4 | 已完成 | [可靠性报告](../validation/receipt-async/m4-reliability-1015.md)：真实Worker/Broker故障、双Worker、确认丢失、浏览器丢响应均通过 |
+| M4.5 | 已完成 | [OCR报告](../validation/ocr/m45-hybrid-1015.md)：18模式实测、8真实MQ场景、2浏览器流程；真实模型0 |
 | M5 | 已完成 | [十作业CI全成功](https://github.com/xpzzzzz/SoloMeal/actions/runs/38676874837)，MySQL692/SQLite676+16跳过、正式CPU构建、三模式与26表/图片/outbox联合恢复；[交付说明](backend-engineering-delivery-1015.md) |
 
 ## 2026-10-15：M5完成，交付草稿PR
 
-- 最终文档提交2e913c1的复验暴露另一处页面测试竞态：手机收藏筛选在PUT完成前断言0/1。旧等待命中了上一笔评价的同文案提示；改为等待本次PUT200及实际“已收藏”状态。应用代码未变，不放宽超时、不重跑掩盖该失败，记录见[原始失败摘要](validation/backend-m5-1015-01/ci-r3-browser-failure.json)。最终分支继续复验。
+- 最终文档提交2e913c1的复验暴露另一处页面测试竞态：手机收藏筛选在PUT完成前断言0/1。旧等待命中了上一笔评价的同文案提示；改为等待本次PUT200及实际“已收藏”状态。应用代码未变，不放宽超时、不重跑掩盖该失败，记录见[原始失败摘要](../validation/backend-m5-1015-01/ci-r3-browser-failure.json)。最终分支继续复验。
 
-- 已依序完成M0～M5，未提前开发OCR。代码提交03880fc的[CI run 38676874837](https://github.com/xpzzzzz/SoloMeal/actions/runs/38676874837)十个作业全部成功，包含ci-complete；[机器证据](validation/backend-m5-1015-01/ci-r2-complete.json)。
+- 已依序完成M0～M5，未提前开发OCR。代码提交03880fc的[CI run 38676874837](https://github.com/xpzzzzz/SoloMeal/actions/runs/38676874837)十个作业全部成功，包含ci-complete；[机器证据](../validation/backend-m5-1015-01/ci-r2-complete.json)。
 - MySQL692全部通过（690.15秒），SQLite676通过/16跳过（208.54秒），前端68、浏览器41通过/4条件跳过；Linux插件378＋300、Python3.12/3.13/3.14、mypy50文件、覆盖率92%、F/E9/编译和三项性能工具保护通过。
 - 正式API/CPU Worker/Web从干净环境构建启动、空模型卷固定权重、模型关闭核心流程、三模式/冲突/失败、人工确认、采购/做饭/撤销、Broker/Worker重启通过。新项目恢复26表/7条任务及私有图片；全表摘要/图片字节相同，空Broker恢复未发布任务后只执行1次，库存不变。
 - 首轮两类失败与修复保留，不将历史全量中断算通过。付费模型0，默认vlm_only/OCR关闭；合成样本和Oracle Mock不证明真实准确率或成本。
@@ -29,7 +29,7 @@
 - 用户明确批准包含原有前端精简改动的完整快照；独立分支提交`0fdb4bc`，已推送并创建[草稿PR #3](https://github.com/xpzzzzz/SoloMeal/pull/3)，未合并，原工作区HEAD/索引保留。
 - [首轮CI](https://github.com/xpzzzzz/SoloMeal/actions/runs/38675670822)正式API/CPU Worker/Web干净构建、启动和空权重卷初始化通过。前端68、Linux插件378＋300、mypy50文件、覆盖率92%通过。
 - 首轮浏览器39通过/2失败/4条件跳过：两处同为界面测试在requestAnimationFrame展开前即时断言，现等待实际open属性再断言；原首导航超时问题未改动。本地桌面/手机2/2复验通过。
-- 三模式集成首个注册遇502：API切换Mock配置重建后，仍运行的Nginx缓存旧地址；改为Docker DNS动态upstream，并在写入夹具前重新检查实时代理就绪。Nginx1.30.5配置语法检查通过；不重试变更请求掩盖失败。[失败与修复证据](validation/backend-m5-1015-01/ci-first-failures.json)。
+- 三模式集成首个注册遇502：API切换Mock配置重建后，仍运行的Nginx缓存旧地址；改为Docker DNS动态upstream，并在写入夹具前重新检查实时代理就绪。Nginx1.30.5配置语法检查通过；不重试变更请求掩盖失败。[失败与修复证据](../validation/backend-m5-1015-01/ci-first-failures.json)。
 - 首轮完整MySQL692项全部通过，685.38秒；修复后的整轮CI尚待执行，M5尚未完成。真实模型0；原18080/18088不替换。
 
 ## 2026-10-14：M0 项目基线审计

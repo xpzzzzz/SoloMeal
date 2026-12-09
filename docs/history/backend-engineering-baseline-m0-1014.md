@@ -2,7 +2,7 @@
 
 日期：2026-10-14（Asia/Shanghai）。执行依据：[后端工程增强计划 V1.0](backend-engineering-enhancement-plan-v1.0.md)。阶段：**M0 已完成，等待用户确认；M1 未开始**。
 
-本阶段检查源码、配置、迁移、测试收集与运行环境，只新增报告及交接记录。未修改业务代码、依赖、迁移、测试驱动或部署；未运行压测、业务回归、数据库迁移或模型请求。只读环境证据见 [backend-m0-1014-evidence.json](validation/backend-m0-1014-evidence.json)。
+本阶段检查源码、配置、迁移、测试收集与运行环境，只新增报告及交接记录。未修改业务代码、依赖、迁移、测试驱动或部署；未运行压测、业务回归、数据库迁移或模型请求。只读环境证据见 [backend-m0-1014-evidence.json](../validation/backend-m0-1014-evidence.json)。
 
 ## 1. 结论与证据边界
 

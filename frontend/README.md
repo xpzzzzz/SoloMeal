@@ -1,29 +1,43 @@
-# SoloMeal frontend
+# SoloMeal 前端
 
-React + TypeScript + Vite。当前连接真实后端，包含登录/注册、食材种类与批次入库、菜谱录入、单餐只读推荐、做饭确认、撤销历史和厨房偏好。
+React 19 + TypeScript + Vite，没有使用路由库或状态管理库。
 
-在本目录执行：
+## 开发
 
-```powershell
+先按 [后端说明](../backend/README.md) 在 `127.0.0.1:8000` 启动 API，然后在本目录：
+
+```bash
 npm ci
-npm run dev
-npm run build
-npm test
-npm run e2e
+npm run dev        # http://127.0.0.1:5173，/api 和 /health 代理到 8000 端口
 ```
 
-访问http://127.0.0.1:5173，API代理至127.0.0.1:8000。先按../backend/README.md启动后端和专用数据库。
-首次创建自己的账号，然后添加食材/批次、设置厨具、添加菜谱、生成推荐。
-数据为空时展示真实空状态，无自动导入演示食谱。
+首次使用时注册账号即可；数据为空时显示真实的空状态，可以在菜谱页导入三道原创示例菜谱。
 
-登录令牌仅保存在内存，刷新需重新登录。入库重试和做饭确认复用幂等key；页面状态不持久化，未确认的请求结果需重新发起或从运行列表恢复。
-推荐只读不预留库存；保存后可更新方案版本并按方案人数确认做饭。独立菜谱按钮按原菜谱人数。
-库存盘点已实现，小票待做。不要把构建通过当成功能全量验收。
+## 代码结构
 
-新增一人食助手：模型配置后可工具对话，确认保存提案，查看工具轨迹，从运行列表恢复；见../docs/agent.md。
+| 文件 | 内容 |
+| --- | --- |
+| `src/main.tsx` | 入口：登录、顶部导航、库存/菜谱/偏好等页面，以及各面板的组合 |
+| `src/HomePanel.tsx` | 「今天」首页与主动提醒 |
+| `src/RecommendationPanel.tsx`、`src/CookingMode.tsx` | 推荐与做饭模式（步骤、计时、实际用时） |
+| `src/ShoppingPanel.tsx`、`src/CombinedShoppingPanel.tsx` | 报价与采购清单 |
+| `src/ReceiptPanel.tsx`、`src/DiscoveryPanel.tsx` | 小票草稿核对、菜谱候选生成 |
+| `src/AgentPanel.tsx`、`src/sse.ts`、`src/agentMessages.ts` | 一人食助手与运行状态的 SSE 同步 |
+| `src/session.ts` | 请求边界：登录代次隔离、离线识别、分页读取完整列表 |
+| `src/errorText.ts` | 服务端错误码到中文提示的映射 |
 
-SSE状态流支持认证、游标重连与去重，并向界面暴露连接状态；npm test运行15项分片/重连/登录代次/离线原因测试，已接CI。
+登录令牌只保存在内存里，刷新页面需要重新登录。需要幂等的写操作（入库、做饭、采购确认等）在重试时复用同一个 `Idempotency-Key`。
 
-库存页可盘点数量和勾选常备；菜谱页可添加可选配料、选择本餐是否使用，并幂等导入3道原创示例。
+## 测试与格式
 
-`e2e/` 是真实浏览器套件：`npm run e2e` 先构建dist，再用Playwright chromium按空闲端口各起一个隔离脚本夹具（../backend/scripts/browser_fixture.py，临时SQLite，仅127.0.0.1，不是生产服务也不是真实模型），断言断网恢复与自动同步、离线标签页取消后收敛、采购确认丢包重试、390窄屏纯键盘录入与报价→采购→做饭→撤销、双账号隔离与换登清缓存。截图写入被忽略的 `.tmp-e2e/`。该套件目前只在本地执行、尚未接入CI，也不替代后端MySQL证据；见../docs/validation/p6-e2e-0908.md。
+```bash
+npm test               # src/ 里纯逻辑模块的单测（tests/*.test.mjs）
+npm run build          # tsc 类型检查 + 生产构建
+npm run format         # Prettier 格式化 src/、tests/、e2e/
+npm run format:check   # CI 用的格式检查
+npm run e2e            # 构建后串行运行 e2e/*.test.mjs
+```
+
+首次运行 e2e 前安装浏览器：`npx playwright install chromium`（Linux 上加 `--with-deps`）。每个 e2e 文件会在空闲端口上启动一个隔离的后端夹具（`../backend/scripts/browser_fixture.py`，临时 SQLite、脚本模型、只监听 127.0.0.1），不调用真实模型。夹具默认用 `../backend/.venv` 里的 Python，也可以用 `SOLOMEAL_PYTHON` 指定。截图写到被忽略的 `.tmp-e2e/`。
+
+`e2e/deployed-*.mjs` 两个脚本不属于自动套件，是针对已部署环境手动运行的检查。

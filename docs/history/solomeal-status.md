@@ -1,35 +1,35 @@
-> 2026-10-15 15:10 后端工程增强M0～M5已依序完成。[草稿PR #3](https://github.com/xpzzzzz/SoloMeal/pull/3)，代码03880fc的[CI十作业成功](https://github.com/xpzzzzz/SoloMeal/actions/runs/38676874837)：MySQL692、SQLite676通过/16跳过、前端68、浏览器41通过/4条件跳过、Linux插件378＋300/覆盖率92%；正式CPU三模式和26表/私有图片/outbox联合恢复通过。付费模型0，默认vlm_only/OCR关闭；不合并、不替换18080/18088，源HEAD/索引保留。最终18088 live/ready200；宿主Docker控制仍超时、C盘约0.73GiB，未清理磁盘。见[交付说明](docs/backend-engineering-delivery-1015.md)与[执行记录](docs/backend-engineering-enhancement-progress.md)。
+> 2026-10-15 15:10 后端工程增强M0～M5已依序完成。[草稿PR #3](https://github.com/xpzzzzz/SoloMeal/pull/3)，代码03880fc的[CI十作业成功](https://github.com/xpzzzzz/SoloMeal/actions/runs/38676874837)：MySQL692、SQLite676通过/16跳过、前端68、浏览器41通过/4条件跳过、Linux插件378＋300/覆盖率92%；正式CPU三模式和26表/私有图片/outbox联合恢复通过。付费模型0，默认vlm_only/OCR关闭；不合并、不替换18080/18088，源HEAD/索引保留。最终18088 live/ready200；宿主Docker控制仍超时、C盘约0.73GiB，未清理磁盘。见[交付说明](backend-engineering-delivery-1015.md)与[执行记录](backend-engineering-enhancement-progress.md)。
 
-> 2026-10-15 11:35 后端增强：M0～M4.5完成，M5仍在CI收口。已获完整快照发布授权，独立分支codex/backend-engineering-m5-1015已推送，[草稿PR #3](https://github.com/xpzzzzz/SoloMeal/pull/3)。首轮真实MySQL692通过（685.38秒）；首轮页面即时断言和API重建后Nginx地址缓存两处失败已修复，第二轮[CI](https://github.com/xpzzzzz/SoloMeal/actions/runs/38676874837)执行中。未合并、不替换18080/18088、付费模型0；原工作区HEAD/索引保留。见[执行记录](docs/backend-engineering-enhancement-progress.md)。
+> 2026-10-15 11:35 后端增强：M0～M4.5完成，M5仍在CI收口。已获完整快照发布授权，独立分支codex/backend-engineering-m5-1015已推送，[草稿PR #3](https://github.com/xpzzzzz/SoloMeal/pull/3)。首轮真实MySQL692通过（685.38秒）；首轮页面即时断言和API重建后Nginx地址缓存两处失败已修复，第二轮[CI](https://github.com/xpzzzzz/SoloMeal/actions/runs/38676874837)执行中。未合并、不替换18080/18088、付费模型0；原工作区HEAD/索引保留。见[执行记录](backend-engineering-enhancement-progress.md)。
 
-> 2026-10-15 11:10 后端增强交接：M0～M4.5完成，M5尚未收口，用户已明确批准独立分支、草稿PR及CI，现执行发布验证。本地SQLite674通过/16跳过、前端68、浏览器41通过/4条件跳过、真实CPU/MQ六场景和联合备份通过；完整MySQL被Docker虚拟盘I/O故障中断，不记通过。引擎与原18088已恢复（health200、镜像未替换），本轮验证项目停止且保留卷。源工作区与未提交改动保留；隔离交审分支codex/backend-engineering-m5-1015尚未提交/推送。禁止付费模型；见 [交审范围](docs/backend-engineering-review-1015.md) / [执行记录](docs/backend-engineering-enhancement-progress.md)。
+> 2026-10-15 11:10 后端增强交接：M0～M4.5完成，M5尚未收口，用户已明确批准独立分支、草稿PR及CI，现执行发布验证。本地SQLite674通过/16跳过、前端68、浏览器41通过/4条件跳过、真实CPU/MQ六场景和联合备份通过；完整MySQL被Docker虚拟盘I/O故障中断，不记通过。引擎与原18088已恢复（health200、镜像未替换），本轮验证项目停止且保留卷。源工作区与未提交改动保留；隔离交审分支codex/backend-engineering-m5-1015尚未提交/推送。禁止付费模型；见 [交审范围](backend-engineering-review-1015.md) / [执行记录](backend-engineering-enhancement-progress.md)。
 
-> 2026-10-15 后端增强最新状态：M0～M4.5已完成，M5收口验证中。OCR三模式18次实测、8真实MQ场景、2页面流程通过；最终SQLite674通过/16跳过、浏览器41通过/4条件跳过。正式CPU镜像/干净模型卷、完整MySQL及远程CI尚未全部收口，不能标M5完成。见 [执行记录](docs/backend-engineering-enhancement-progress.md) / [交付说明](docs/backend-engineering-delivery-1015.md)。真实模型0、原18080/18088未替换、未提交推送。
+> 2026-10-15 后端增强最新状态：M0～M4.5已完成，M5收口验证中。OCR三模式18次实测、8真实MQ场景、2页面流程通过；最终SQLite674通过/16跳过、浏览器41通过/4条件跳过。正式CPU镜像/干净模型卷、完整MySQL及远程CI尚未全部收口，不能标M5完成。见 [执行记录](backend-engineering-enhancement-progress.md) / [交付说明](backend-engineering-delivery-1015.md)。真实模型0、原18080/18088未替换、未提交推送。
 
 # SoloMeal 当前状态与 Agent 交接
 
-> 2026-10-15 最新后端增强状态：M1/M2/M3/M4已完成，M4.5执行中，M5未开始。依用户授权连续推进至M5或额度耗尽。见 [执行记录](docs/backend-engineering-enhancement-progress.md) / [M4可靠性](docs/validation/receipt-async/m4-reliability-1015.md)。真实MQ故障、双Worker和浏览器丢响应通过；模型0，原18080/18088未替换、未提交推送。现在才检查并接入OCR CPU依赖。
+> 2026-10-15 最新后端增强状态：M1/M2/M3/M4已完成，M4.5执行中，M5未开始。依用户授权连续推进至M5或额度耗尽。见 [执行记录](backend-engineering-enhancement-progress.md) / [M4可靠性](../validation/receipt-async/m4-reliability-1015.md)。真实MQ故障、双Worker和浏览器丢响应通过；模型0，原18080/18088未替换、未提交推送。现在才检查并接入OCR CPU依赖。
 
 
-> 2026-10-15 最新后端增强状态：M1/M2/M3已完成，M4执行中。用户授权依序连续推进至M5或额度耗尽。见 [执行记录](docs/backend-engineering-enhancement-progress.md) / [M3报告](docs/validation/receipt-async/m3-normal-workflow-1015.md)。MySQL85/85，真实MQ/页面通过；模型0，旧18080/18088未替换、未提交推送；M4完成前不开发OCR。
+> 2026-10-15 最新后端增强状态：M1/M2/M3已完成，M4执行中。用户授权依序连续推进至M5或额度耗尽。见 [执行记录](backend-engineering-enhancement-progress.md) / [M3报告](../validation/receipt-async/m3-normal-workflow-1015.md)。MySQL85/85，真实MQ/页面通过；模型0，旧18080/18088未替换、未提交推送；M4完成前不开发OCR。
 
 
-> 2026-10-14 最新后端增强状态：M1/M2已完成，M3执行中。用户授权依序连续推进至M5或额度耗尽。见 [执行记录](docs/backend-engineering-enhancement-progress.md) / [M2优化报告](docs/performance/m2-optimization-1014.md)。MySQL63/63、27响应一致；模型0，旧18080/18088未替换、未提交推送；M4完成前不开发OCR。
+> 2026-10-14 最新后端增强状态：M1/M2已完成，M3执行中。用户授权依序连续推进至M5或额度耗尽。见 [执行记录](backend-engineering-enhancement-progress.md) / [M2优化报告](../performance/m2-optimization-1014.md)。MySQL63/63、27响应一致；模型0，旧18080/18088未替换、未提交推送；M4完成前不开发OCR。
 
 
-> 2026-10-14 最新后端增强状态：M1已完成，M2执行中。用户授权依序连续推进至M5或额度耗尽，覆盖旧逐阶段等待确认条款。见 [执行记录](docs/backend-engineering-enhancement-progress.md) / [M1基线](docs/performance/m1-baseline-1014.md)。真实模型0；18080/18088未替换、未提交推送；M4完成前不开发OCR。
+> 2026-10-14 最新后端增强状态：M1已完成，M2执行中。用户授权依序连续推进至M5或额度耗尽，覆盖旧逐阶段等待确认条款。见 [执行记录](backend-engineering-enhancement-progress.md) / [M1基线](../performance/m1-baseline-1014.md)。真实模型0；18080/18088未替换、未提交推送；M4完成前不开发OCR。
 
 
 > 2026-09-23 使用入口调整：用户选择继续使用 http://127.0.0.1:18088 （Compose 项目 `solomeal-features-0921`），F1～F8 均已审查通过；F9 按用户意愿暂缓。本轮授权将功能代码、迁移、测试和交接记录同步至自有 GitHub 仓库 `xpzzzzz/SoloMeal`。下方“未提交推送”及旧阶段状态按日期保留为历史，当前功能状态见 `docs/feature-expansion-progress.md`。
 
 
-> 2026-09-22 主审查最新结论：F2 APPROVED，可开始F3做饭模式与实际耗时（尚未开始），完成后交回审查，不自动做F4。F1仍为APPROVED。18088已核对index-CbHSzxJh.js；见 [执行记录末节](docs/feature-expansion-progress.md)。真实模型冒烟未执行、未提交推送、18080未动。下方F2 READY_FOR_REVIEW为批准前历史状态。
+> 2026-09-22 主审查最新结论：F2 APPROVED，可开始F3做饭模式与实际耗时（尚未开始），完成后交回审查，不自动做F4。F1仍为APPROVED。18088已核对index-CbHSzxJh.js；见 [执行记录末节](feature-expansion-progress.md)。真实模型冒烟未执行、未提交推送、18080未动。下方F2 READY_FOR_REVIEW为批准前历史状态。
 
-> 2026-09-22 最新状态：主审查已判 F1 APPROVED（R1～R6复核收口）；F2（收藏、喜欢/不喜欢反馈、烹饪方式标签）已实现并交付同一预览，状态 READY_FOR_REVIEW 待主审查；见 [执行记录末节](docs/feature-expansion-progress.md)。18088 现核对产物 index-CbHSzxJh.js（迁移 b52e9c4a7d18 已在预览库执行，三容器 healthy）；F2 全程真实模型 0 次调用、改动未提交未推送、源 18080 未动。下方 READY_FOR_REVIEW 等表述按各自日期保留为交接历史，当前状态以本条和执行记录为准。
+> 2026-09-22 最新状态：主审查已判 F1 APPROVED（R1～R6复核收口）；F2（收藏、喜欢/不喜欢反馈、烹饪方式标签）已实现并交付同一预览，状态 READY_FOR_REVIEW 待主审查；见 [执行记录末节](feature-expansion-progress.md)。18088 现核对产物 index-CbHSzxJh.js（迁移 b52e9c4a7d18 已在预览库执行，三容器 healthy）；F2 全程真实模型 0 次调用、改动未提交未推送、源 18080 未动。下方 READY_FOR_REVIEW 等表述按各自日期保留为交接历史，当前状态以本条和执行记录为准。
 
-> 2026-09-22 功能扩展进度：F1（菜谱发现、草稿审核与入库）已实现、按主审查 R1～R6 完成修复并于当日 APPROVED。F2（收藏＋喜欢/不喜欢评价＋烹饪方式标签）已实现并交回主审查，状态 READY_FOR_REVIEW，预览 http://127.0.0.1:18088（独立 Compose 项目，产物 `index-CbHSzxJh.js`，迁移 `b52e9c4a7d18` 已在预览库执行、`alembic current` 为 head）。F3～F9 未开始；F2 未改排序、未调用真实模型。改动全部在工作树、未提交未推送，远程 CI 未跑，源 18080 未重部署。逐条证据见 [逐项审查记录](docs/feature-expansion-progress.md) 的「F1 主审查（2026-09-22）」「R1～R6 修复与复测」「F1 主审查复核通过」与「F2 …」。下方 0921 行的「当前全部 TODO」是当日状态，已被本条取代。
+> 2026-09-22 功能扩展进度：F1（菜谱发现、草稿审核与入库）已实现、按主审查 R1～R6 完成修复并于当日 APPROVED。F2（收藏＋喜欢/不喜欢评价＋烹饪方式标签）已实现并交回主审查，状态 READY_FOR_REVIEW，预览 http://127.0.0.1:18088（独立 Compose 项目，产物 `index-CbHSzxJh.js`，迁移 `b52e9c4a7d18` 已在预览库执行、`alembic current` 为 head）。F3～F9 未开始；F2 未改排序、未调用真实模型。改动全部在工作树、未提交未推送，远程 CI 未跑，源 18080 未重部署。逐条证据见 [逐项审查记录](feature-expansion-progress.md) 的「F1 主审查（2026-09-22）」「R1～R6 修复与复测」「F1 主审查复核通过」与「F2 …」。下方 0921 行的「当前全部 TODO」是当日状态，已被本条取代。
 
-> 2026-09-21 新增开发规划（非实现）：已编写 [功能扩展详细计划](docs/feature-expansion-plan-0921.md) 与 [逐项审查记录](docs/feature-expansion-progress.md)，规定 F1～F8 核心阶段及 F9 可选增强项、具体公式/数据/API/页面/验证/交接。当前全部 TODO；本轮未改应用代码、未运行模型/测试、未部署、未提交推送。每阶段必须提供可操作前端并由主审查 agent 通过后继续。
+> 2026-09-21 新增开发规划（非实现）：已编写 [功能扩展详细计划](feature-expansion-plan-0921.md) 与 [逐项审查记录](feature-expansion-progress.md)，规定 F1～F8 核心阶段及 F9 可选增强项、具体公式/数据/API/页面/验证/交接。当前全部 TODO；本轮未改应用代码、未运行模型/测试、未部署、未提交推送。每阶段必须提供可操作前端并由主审查 agent 通过后继续。
 
 > 2026-09-20 用户范围调整：取消需要另找他人完成的人工测试，包括 P8-03 的少量同学试用和独立人工清晰度评价包；从当前后续任务及交付阻塞项移出，标记为「用户取消，移出当前交付范围」，不标记为通过。已有第82节安卓单人试用证据保留，历史 human clarity=null、48/60 与 holdout_gate=failed 不改写；冻结协议、评分器及旧证据不变。新小票留出、新源码完整留出、新环境验收等独立事项不因本次调整自动取消，P5/P8/P9 整体不据此改为完成。下文历史人工评价待办以本条范围调整为准。
 
@@ -55,39 +55,39 @@
 
 **明确禁止**：不得用放宽超时或预热首个导航来消除该 flake——归因闭合前那会抹掉唯一信号。一次合成 CPU 负载下的正对照（报告 §6.3）只是候选诊断、**不保证**闭合原 30 秒停顿的根因（根因保持未知），做它**须先取得授权**；用户本轮已明确不追加 CPU burner 或更多探针，故停在此处。
 
-未闭问题 6 条见报告 §8：根因未闭合、真实停顿长度未知、「进程被全局饿死 vs 只有这份文档慢」完全开放、4 次失败无主机侧观测、本机特有 vs 环境普适未做对照（Linux CI 从未实测，只有「CI 记录里没出现过 goto 超时」这一间接事实）、发生率只有 9 轮的点估计 4/180≈2.2% 且无置信区间。详见 [stress 报告](docs/validation/e2e-stress-0918.md)与 `docs/validation/e2e-stress-0918/`。
+未闭问题 6 条见报告 §8：根因未闭合、真实停顿长度未知、「进程被全局饿死 vs 只有这份文档慢」完全开放、4 次失败无主机侧观测、本机特有 vs 环境普适未做对照（Linux CI 从未实测，只有「CI 记录里没出现过 goto 超时」这一间接事实）、发生率只有 9 轮的点估计 4/180≈2.2% 且无置信区间。详见 [stress 报告](../validation/e2e-stress-0918.md)与 `docs/validation/e2e-stress-0918/`。
 
 ## 98. 2026-09-18 其它面板挂载 GET 竞态穷举收口：报价表单 key 翻转重挂载缺陷修复，前端冻结量更替并如实记录聚合哈希跨工作区不复现
 
-2026-09-18第98节：用户授权按上一轮推荐穷举第96/97节保留项——「面板挂载即 GET 且响应回填用户可编辑输入」在其余组件是否同类。结论**四处一处为真、三处排除**：`AgentPanel`（受控输入仅聊天框，GET 不回填）、`ReceiptPanel`（编辑器在 GET 落地前根本不挂载，无覆盖窗口）、`InventoryEditor`（无自身挂载 GET，选批次回填是有意交互）排除；**`ShoppingPanel` 报价表单为真实缺陷**，机制与偏好面板不同：表单 `key={selected+':'+(quote?.version||0)}`，挂载 GET `/quotes` 晚落地使 key 由 `<id>:0` 翻为 `<id>:<version>`，React **重挂载整个表单**、四个非受控输入重置为服务端旧值。修复为净 1 行 `key={selected}`（`:version` 段除本覆盖路径外无语义贡献；「切换食材重载默认值」只依赖 `selected`，`expected_version` 提交时现取不受影响）。新增回归 `frontend/e2e/quotes-race.test.mjs`：门控 Promise 把挂载 GET 精确扣到输入完成后放行（再叠 1500ms），断言已输入的 `8/7.20` 存活且保存落库即该值；**双向验证**——还原旧组件重建后同一用例失败（输入被重置为服务端 `6.000`）、修复版通过。调试实录：首版 `loaded` 门控修复被证明不足（key 照样翻转），据 React fiber 检查收敛为本方案，中间版本未入任何提交。本地：前端 `npm test` 36、`npm run build` 产物 `index-xzzr0Hjd.js`、`npm run e2e` **20/20**（原 19 未放宽＋新用例 1）、插件两套件随 pre-commit 实跑 373+298。**前端冻结量自本节取代第97节值（历史不改写）**：产物 `D2Luux6J`→`xzzr0Hjd`（内容哈希命名，可靠）；源码聚合按文档口径复算得 `17670f7b594dd9320051f6fef90f37af3332ab415e04ab778a48dcba462e9a68`（15 文件），**并如实记录一处不复现**：同法对修复前工作区字节复算得 `160ee684…`，与第97节记录的 `1a99ab46…` 不等，即该口径在本机无法重建上一节值；根因是聚合按工作区字节计算而本机换行受 `core.autocrlf` 影响（实测 `src/sse.ts` HEAD 条目纯 LF、工作区 38 CRLF＋2 裸 LF，翻译后内容一致故 git 干净），口径变体扫描均不能同时命中两节值——这是第95节已声明限制（跨平台换行不同即不同值）的显性发作，**发布锚点自此明确只认 commit SHA＋tree＋产物名＋镜像 digest，聚合值仅作同机对照**。后端 `c3161b9b…`/API 镜像不变（零改动）；web 镜像待按新产物重建。两条 freeze 测试与 `files_sha256` 不引用上述文档性哈希，CI 无预期失败项。代码提交 `fd795a1`（pre-commit 实跑，无 `--no-verify`）；远程 CI 复验与 18080 重部署为本轮后续，以 Actions 运行列表为准、不在本节自我登记。**事后补记（同轮）**：run `35344336999`（@文档提交 `b9e2c2c`）九作业全 success、`ci-complete` 于 `2026-09-18T12:32:56Z`；`solomeal-web:local` 已按新 `frontend/` 重建（ID `sha256:fea0392b0d17…ec2e3e`）并以 `up -d --no-deps --wait web` 仅重建 web 重部署源 18080（api/db 未重建、卷未动），线上产物 `index-xzzr0Hjd.js`、三容器 healthy；该补记提交自身的 run 不再自我登记。**至此第96/97节保留的「同类竞态未穷举」一项收口**。模型新增 0、累计 1685/30；根下 5 个 ACL 锁死目录未动。P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持。见[穷举与修复报告](docs/validation/quotes-mount-race-0918.md)。
+2026-09-18第98节：用户授权按上一轮推荐穷举第96/97节保留项——「面板挂载即 GET 且响应回填用户可编辑输入」在其余组件是否同类。结论**四处一处为真、三处排除**：`AgentPanel`（受控输入仅聊天框，GET 不回填）、`ReceiptPanel`（编辑器在 GET 落地前根本不挂载，无覆盖窗口）、`InventoryEditor`（无自身挂载 GET，选批次回填是有意交互）排除；**`ShoppingPanel` 报价表单为真实缺陷**，机制与偏好面板不同：表单 `key={selected+':'+(quote?.version||0)}`，挂载 GET `/quotes` 晚落地使 key 由 `<id>:0` 翻为 `<id>:<version>`，React **重挂载整个表单**、四个非受控输入重置为服务端旧值。修复为净 1 行 `key={selected}`（`:version` 段除本覆盖路径外无语义贡献；「切换食材重载默认值」只依赖 `selected`，`expected_version` 提交时现取不受影响）。新增回归 `frontend/e2e/quotes-race.test.mjs`：门控 Promise 把挂载 GET 精确扣到输入完成后放行（再叠 1500ms），断言已输入的 `8/7.20` 存活且保存落库即该值；**双向验证**——还原旧组件重建后同一用例失败（输入被重置为服务端 `6.000`）、修复版通过。调试实录：首版 `loaded` 门控修复被证明不足（key 照样翻转），据 React fiber 检查收敛为本方案，中间版本未入任何提交。本地：前端 `npm test` 36、`npm run build` 产物 `index-xzzr0Hjd.js`、`npm run e2e` **20/20**（原 19 未放宽＋新用例 1）、插件两套件随 pre-commit 实跑 373+298。**前端冻结量自本节取代第97节值（历史不改写）**：产物 `D2Luux6J`→`xzzr0Hjd`（内容哈希命名，可靠）；源码聚合按文档口径复算得 `17670f7b594dd9320051f6fef90f37af3332ab415e04ab778a48dcba462e9a68`（15 文件），**并如实记录一处不复现**：同法对修复前工作区字节复算得 `160ee684…`，与第97节记录的 `1a99ab46…` 不等，即该口径在本机无法重建上一节值；根因是聚合按工作区字节计算而本机换行受 `core.autocrlf` 影响（实测 `src/sse.ts` HEAD 条目纯 LF、工作区 38 CRLF＋2 裸 LF，翻译后内容一致故 git 干净），口径变体扫描均不能同时命中两节值——这是第95节已声明限制（跨平台换行不同即不同值）的显性发作，**发布锚点自此明确只认 commit SHA＋tree＋产物名＋镜像 digest，聚合值仅作同机对照**。后端 `c3161b9b…`/API 镜像不变（零改动）；web 镜像待按新产物重建。两条 freeze 测试与 `files_sha256` 不引用上述文档性哈希，CI 无预期失败项。代码提交 `fd795a1`（pre-commit 实跑，无 `--no-verify`）；远程 CI 复验与 18080 重部署为本轮后续，以 Actions 运行列表为准、不在本节自我登记。**事后补记（同轮）**：run `35344336999`（@文档提交 `b9e2c2c`）九作业全 success、`ci-complete` 于 `2026-09-18T12:32:56Z`；`solomeal-web:local` 已按新 `frontend/` 重建（ID `sha256:fea0392b0d17…ec2e3e`）并以 `up -d --no-deps --wait web` 仅重建 web 重部署源 18080（api/db 未重建、卷未动），线上产物 `index-xzzr0Hjd.js`、三容器 healthy；该补记提交自身的 run 不再自我登记。**至此第96/97节保留的「同类竞态未穷举」一项收口**。模型新增 0、累计 1685/30；根下 5 个 ACL 锁死目录未动。P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持。见[穷举与修复报告](../validation/quotes-mount-race-0918.md)。
 
 ## 97. 2026-09-18 UI 侧偏好覆盖缺陷修复（第96节保留项处置），前端冻结量随之更替
 
-2026-09-18第97节：用户授权处置三项低成本决定中的第1项——第96节「刻意未做」的 UI 侧缺陷（真实用户慢网络下，偏好面板挂载 GET `/me/preferences` 晚落地会清掉已输入厨具）本轮修复。应用改动仅 `frontend/src/main.tsx` 的 `Preferences` 组件（+4/−2 行）：新增 `edited` ref，四个字段的全部 `onChange` 统一经 `edit()` 置位，挂载 GET 落地改判 `if(!edited.current)setValue(stored)`——未编辑照常回填、已编辑则响应作废。新增回归 `frontend/e2e/preferences-race.test.mjs`：`page.route` 注入 1500ms 延迟（与第96节 A/B 同源），切 tab 即输入「煮锅」，响应落地后断言输入框未变，再保存断言 PUT 响应 `equipment:["煮锅"]`；**双向验证**——还原旧 `main.tsx` 重建后同一用例失败、恢复修复版通过，用例确实钉住该缺陷而非恒真。本地套件：插件 Windows 373+298、前端 `npm test` 36、`npm run build` 产物 `index-D2Luux6J.js`、`npm run e2e` **19/19**（原 18 场景断言未放宽＋新用例 1）。**第95节前端冻结量自本节起被取代（历史值不改写）**：前端源码聚合 `4285ae31…`→`1a99ab46a45e6431b08e20cb3743990b6445e482d7ae0740d32c6593acd7ba48`（同口径 15 文件，定义见竞态报告）、产物 `BTAvzu0t`→`D2Luux6J`；后端聚合 `c3161b9b…`、API 镜像 `908cf165568b…` 不变，web 镜像须按新产物重建（第95节 `f2928999404b…` 不再是新版本目标）。两条 freeze 测试与 `files_sha256` 均不引用这两个文档性哈希（全仓仅 `.md` 引用），CI 无预期失败项。代码提交 `4c47ee2`（pre-commit 实跑 373+298，无 `--no-verify`）；其远程 CI 复验、以新镜像重部署源 18080（仅 web、卷不动）与 Dependabot PR #1 处置为本轮后续步骤，结果以 Actions 运行列表为准、不在本节自我登记。**仍未做**：其它面板「挂载即 GET＋受控输入」同类竞态未穷举；未做 stress 多轮 e2e。模型新增 0、累计 1685/30；根下 5 个 ACL 锁死目录未动。P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持。见[修复报告](docs/validation/ui-preferences-clobber-fix-0918.md)。
+2026-09-18第97节：用户授权处置三项低成本决定中的第1项——第96节「刻意未做」的 UI 侧缺陷（真实用户慢网络下，偏好面板挂载 GET `/me/preferences` 晚落地会清掉已输入厨具）本轮修复。应用改动仅 `frontend/src/main.tsx` 的 `Preferences` 组件（+4/−2 行）：新增 `edited` ref，四个字段的全部 `onChange` 统一经 `edit()` 置位，挂载 GET 落地改判 `if(!edited.current)setValue(stored)`——未编辑照常回填、已编辑则响应作废。新增回归 `frontend/e2e/preferences-race.test.mjs`：`page.route` 注入 1500ms 延迟（与第96节 A/B 同源），切 tab 即输入「煮锅」，响应落地后断言输入框未变，再保存断言 PUT 响应 `equipment:["煮锅"]`；**双向验证**——还原旧 `main.tsx` 重建后同一用例失败、恢复修复版通过，用例确实钉住该缺陷而非恒真。本地套件：插件 Windows 373+298、前端 `npm test` 36、`npm run build` 产物 `index-D2Luux6J.js`、`npm run e2e` **19/19**（原 18 场景断言未放宽＋新用例 1）。**第95节前端冻结量自本节起被取代（历史值不改写）**：前端源码聚合 `4285ae31…`→`1a99ab46a45e6431b08e20cb3743990b6445e482d7ae0740d32c6593acd7ba48`（同口径 15 文件，定义见竞态报告）、产物 `BTAvzu0t`→`D2Luux6J`；后端聚合 `c3161b9b…`、API 镜像 `908cf165568b…` 不变，web 镜像须按新产物重建（第95节 `f2928999404b…` 不再是新版本目标）。两条 freeze 测试与 `files_sha256` 均不引用这两个文档性哈希（全仓仅 `.md` 引用），CI 无预期失败项。代码提交 `4c47ee2`（pre-commit 实跑 373+298，无 `--no-verify`）；其远程 CI 复验、以新镜像重部署源 18080（仅 web、卷不动）与 Dependabot PR #1 处置为本轮后续步骤，结果以 Actions 运行列表为准、不在本节自我登记。**仍未做**：其它面板「挂载即 GET＋受控输入」同类竞态未穷举；未做 stress 多轮 e2e。模型新增 0、累计 1685/30；根下 5 个 ACL 锁死目录未动。P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持。见[修复报告](../validation/ui-preferences-clobber-fix-0918.md)。
 
 ## 96. 2026-09-18 收口文档推送暴露的 browser-e2e 竞态：定位、注入复现与驱动侧修复
 
-2026-09-18第96节：第95节的两份收口文档提交（`5ef812f`/`1b6cf00`）推送后，run `35320718788` 的 `browser-e2e` 失败 2/18 并连带 `ci-complete` failure，其余七作业 success——**「CI 全绿」自此只在冻结点 `f3f9c7b` 上成立，不在分支 HEAD 上成立**。**先排除回归再查因**：`f3f9c7b..1b6cf00` 的 diff 只有 7 个 `.md`（94 增/14 删），且两轮 `npm run build` 产物同为内容哈希命名的 `index-BTAvzu0t.js`，被测 JS 字节相同，故属同一输入下的非确定性失败。**根因（读代码得证，非推测）**：偏好面板每次挂载都 `setValue(await api('/me/preferences'))`（`frontend/src/main.tsx:79`）且保存按钮 `disabled={busy}`（`:80`、`:58`），而 e2e 驱动 `useTab` 切 tab 后不等待该 GET（`frontend/e2e/support.mjs:120`）即 `fill` 厨具；GET 晚落地会用服务端旧值重渲染受控输入，Playwright 又必须等 `busy` 解除才能点保存——**慢响应下「输入被覆盖」发生在点击之前是必然顺序**。随后 PUT 保存空厨具，`backend/app/services/planning.py:56-58`/`:115` 按厨具子集硬过滤，候选清零，页面即 CI 里逐字相同的「没有符合条件的菜谱」。**故障注入 A/B（离线、模型新增 0）**：对同一 GET 注入 1500ms 延迟，旧写法 PUT body `equipment: []` 且复现失败文案，新写法 `equipment: ["煮锅"]` 且页面出「补购价格未知」；全量 `npm run e2e` 18/18。**修复 `d3fcb9d` 仅四个 e2e 文件**（新增 `openPreferences` 就绪等待，改四处写入前置调用点；`mobile.test.mjs:103` 的读取回显等待未动），**未放宽任何断言、应用代码零改动**；复跑 run `35322761131` 九作业全 success、`ci-complete` 于 `2026-09-18T08:18:03Z`；本节文档提交 `348fdf6` 的 run `35324565914` 同样九作业全 success（`08:39:22Z`），即文档改动未触及任何冻结校验（两条 freeze 测试与 `files_sha256` 核对通过），其后为补记该事实而生的提交不再自我登记、以 Actions 运行列表为准。**冻结量复核**：前端源码聚合在本轮改动后仍为 `4285ae314aace08a32801cff5c3228213c0d9093e3a6c51a94b76e31205001aa`（15 文件，`e2e/` 不在口径内），产物与后端 `c3161b9b…`、两个镜像 digest 均未变，第95节冻结值不被推翻；该口径此前只记结果未记算法，已在报告补全为可复现定义。**顺带查实一处过期事实**：交接文本写的「本地插件套件 372+298」经同一 clone 在 `39ab68f`/`f3f9c7b` 两提交对拍，实为 372→373，来源是 `test_unit.py:2271` 逐 `- uses:` 行核对钉版、而修 CI 时给 backend 作业加了一行 `setup-node`；Linux CI 为 376+300（差额含 `test_unit.py:1825`/`:2011` 两处 Windows SKIP 与 `:2048` posix-only 分支，后者未逐项对拍、属推断）。四处交接已按平台分别标注。**刻意未做**：UI 侧同一覆盖缺陷（真实用户在慢网络下输入后仍可能被挂载响应清掉）未修，修它要改 `main.tsx`、会使已冻结并通过 CI 的前端产物变化、须重新走冻结与验收，待用户决定；「挂载即 GET ＋受控输入」在其它面板是否也构成竞态未穷举；未做 stress 多轮重跑来量化其余场景的残余抖动。环境：模型调用新增 0、累计聊天 1685/视觉 30；未部署，源 18080 与 18082 未触碰；注入脚本在仓库外，跑完删除；根下 5 个 ACL 锁死目录仍未删未改权限。P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持。见[竞态报告](docs/validation/browser-e2e-preferences-race-0918.md)。下一步：v1.0 发布与 P9-04 其余条件、Dependabot PR #1 处置、源 18080 是否重部署新前端，均待用户决定。
+2026-09-18第96节：第95节的两份收口文档提交（`5ef812f`/`1b6cf00`）推送后，run `35320718788` 的 `browser-e2e` 失败 2/18 并连带 `ci-complete` failure，其余七作业 success——**「CI 全绿」自此只在冻结点 `f3f9c7b` 上成立，不在分支 HEAD 上成立**。**先排除回归再查因**：`f3f9c7b..1b6cf00` 的 diff 只有 7 个 `.md`（94 增/14 删），且两轮 `npm run build` 产物同为内容哈希命名的 `index-BTAvzu0t.js`，被测 JS 字节相同，故属同一输入下的非确定性失败。**根因（读代码得证，非推测）**：偏好面板每次挂载都 `setValue(await api('/me/preferences'))`（`frontend/src/main.tsx:79`）且保存按钮 `disabled={busy}`（`:80`、`:58`），而 e2e 驱动 `useTab` 切 tab 后不等待该 GET（`frontend/e2e/support.mjs:120`）即 `fill` 厨具；GET 晚落地会用服务端旧值重渲染受控输入，Playwright 又必须等 `busy` 解除才能点保存——**慢响应下「输入被覆盖」发生在点击之前是必然顺序**。随后 PUT 保存空厨具，`backend/app/services/planning.py:56-58`/`:115` 按厨具子集硬过滤，候选清零，页面即 CI 里逐字相同的「没有符合条件的菜谱」。**故障注入 A/B（离线、模型新增 0）**：对同一 GET 注入 1500ms 延迟，旧写法 PUT body `equipment: []` 且复现失败文案，新写法 `equipment: ["煮锅"]` 且页面出「补购价格未知」；全量 `npm run e2e` 18/18。**修复 `d3fcb9d` 仅四个 e2e 文件**（新增 `openPreferences` 就绪等待，改四处写入前置调用点；`mobile.test.mjs:103` 的读取回显等待未动），**未放宽任何断言、应用代码零改动**；复跑 run `35322761131` 九作业全 success、`ci-complete` 于 `2026-09-18T08:18:03Z`；本节文档提交 `348fdf6` 的 run `35324565914` 同样九作业全 success（`08:39:22Z`），即文档改动未触及任何冻结校验（两条 freeze 测试与 `files_sha256` 核对通过），其后为补记该事实而生的提交不再自我登记、以 Actions 运行列表为准。**冻结量复核**：前端源码聚合在本轮改动后仍为 `4285ae314aace08a32801cff5c3228213c0d9093e3a6c51a94b76e31205001aa`（15 文件，`e2e/` 不在口径内），产物与后端 `c3161b9b…`、两个镜像 digest 均未变，第95节冻结值不被推翻；该口径此前只记结果未记算法，已在报告补全为可复现定义。**顺带查实一处过期事实**：交接文本写的「本地插件套件 372+298」经同一 clone 在 `39ab68f`/`f3f9c7b` 两提交对拍，实为 372→373，来源是 `test_unit.py:2271` 逐 `- uses:` 行核对钉版、而修 CI 时给 backend 作业加了一行 `setup-node`；Linux CI 为 376+300（差额含 `test_unit.py:1825`/`:2011` 两处 Windows SKIP 与 `:2048` posix-only 分支，后者未逐项对拍、属推断）。四处交接已按平台分别标注。**刻意未做**：UI 侧同一覆盖缺陷（真实用户在慢网络下输入后仍可能被挂载响应清掉）未修，修它要改 `main.tsx`、会使已冻结并通过 CI 的前端产物变化、须重新走冻结与验收，待用户决定；「挂载即 GET ＋受控输入」在其它面板是否也构成竞态未穷举；未做 stress 多轮重跑来量化其余场景的残余抖动。环境：模型调用新增 0、累计聊天 1685/视觉 30；未部署，源 18080 与 18082 未触碰；注入脚本在仓库外，跑完删除；根下 5 个 ACL 锁死目录仍未删未改权限。P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持。见[竞态报告](../validation/browser-e2e-preferences-race-0918.md)。下一步：v1.0 发布与 P9-04 其余条件、Dependabot PR #1 处置、源 18080 是否重部署新前端，均待用户决定。
 
 ## 95. 2026-09-18 发布准备收口：推送至自有私有仓库、远程 ci-complete 全绿、哈希冻结
 
-2026-09-18第95节：用户授权「完整执行：提交+推送+CI+冻结哈希」，本轮已跑到 CI 绿。**提交前安全盘点**：420 个待入库文件（约 3.0 MB）逐项筛查，无真实凭据——真实 `.env`/`node_modules`/`dist`/`private_uploads` 均未进清单，两个 `synthetic.env` 为占位符夹具、`receipt.png` 为 1×1 测试夹具、`uploads.tar` 为合成故障夹具，`SoloMeal-Acceptance`/`dashscope.aliyuncs.com` 仅作路径/主机名文字出现。**本地离线套件全绿（模型新增 0）**：插件本地 Windows 373+298（2 项平台 SKIP；Linux CI 376+300）、前端 `npm test` 36、`npm run build` 产物 `index-BTAvzu0t.js`（与线上验证版本一致）、e2e fixture 18、后端 pytest 530 通过/16 MySQL 跳过（专用 basetemp 已清理）；mypy 本机仅报 6 处 Linux 专有 `fcntl` API（Windows 预期）。**分组提交**：`9a060b0` ci 隔离+行尾规范化、`f9fbcf8` backend（124 文件）、`5eb512f` frontend（41）、`0935c99` deploy（12）、`39ab68f` docs+evaluation（236），修 CI 的 `1882669` 证据逐字节钉住与 `f3f9c7b` CI 作业修复；`.githooks` pre-commit 每次实跑两套件（373+298），无 `--no-verify`。**远程拓扑更正**：初稿把推送 403 记为「xpzzzzz 无写权限、待管理员核实」，该前提错了——用户与 `sergiparpal` 无关联，`sergiparpal/meal-manager` 只是 `docs/upstream.md:4` 早已记录的只读上游（本地基线 `a923d77c…`，从未向其提交/推送），403 不是待修授权缺口而是对不该写入的仓库发起写入。改为用户自有私有仓库 `https://github.com/xpzzzzz/SoloMeal` 作 `origin`（创建后核对可见性并改 private），`upstream` 保留 fetch、push URL 置 `DISABLED`，GPL-3.0 与原归属文件原样保留。**首次 CI 三类失败全部本地复现后修复**：（1）`evaluation/freeze-v1*` 链与 `docs/validation/` 各报告 `files_sha256` 记录的是原始 CRLF 字节摘要，`9a060b0` 的 LF 规范化使 CI 检出算出 `bb575852…`/`39337fdd…` 而非记录值 `2aa39319…`/`0e41e266…`，两条冻结测试失败——以机器判据（全仓 64 位十六进制为针，工作区 sha256 命中且与索引 blob 不同者入选）找出 31 个路径，`.gitattributes` 标 `-text` 并 `--renormalize` 回原字节，diff 6963 增/6963 删逐行相等、零内容改动、零摘要改写，31/31 索引 blob 现命中已记录摘要（`compose.yaml` 本就混合换行 `i/mixed`，是必须逐字节存档的佐证）；（2）`mypy -p meal_manager` 包模式遍历到 `deploy/` 验收驱动与 `docs/validation/` 证据脚本报 42 errors，exclude 增列二者，类型门回到插件本体；（3）backend 作业两轮全量 pytest 撞 15 分钟上限（dispatch run `06:40:28→06:55:44 cancelled`）且登记测试要冻结 `frontend/dist`（`backend/scripts/recommendation_diagnostic.py:46` rglob）而裸检出无构建产物——作业内 `npm ci && npm run build`、`timeout-minutes` 15→20，**未放宽任何断言**。`browser-e2e` 在 dispatch run 3 场景超时、在 PR run 与本轮 push run 通过，记为「该轮通过」不宣称竞态已消除（该保留在下一节被验证：第96节定位到偏好面板挂载读取的真实竞态并在驱动侧消除）。验证以 `git -c core.autocrlf=false clone file://…` 造 Linux 等价检出：修复前精确复现 3 失败（其余 543 通过），修复后 `pytest` 退出码 0。**远程 `ci-complete` 首次全绿**：run `35319166877`（push，`main`=`f3f9c7b`）九作业 tests 3.12/3.13/3.14 + types + coverage + backend + frontend + browser-e2e + ci-complete 全 success，`ci-complete` 于 `2026-09-18T07:34:33Z`；backend 内 MySQL 轮 546 通过/7:09、SQLite 回退轮 530 通过/16 跳过/2:24。**冻结值**：提交 `f3f9c7b3b799f42199562227f9b9c47a2cb4806c`、tree `d0d02354092c94c82ad853f9307311e0f0bb1fc3`、后端源码聚合 `c3161b9b8c69fcfad70e7b12425e2d7c94aafce3391b486fe67e811ebd95bcb3`（67 文件，与第84/91节记录一致即后端本轮零改动，口径同 `backend/scripts/diagnose_purchase.py:source_hash()`）、前端源码 `4285ae314aac…205001aa`（15 文件自订口径）、API 镜像 `sha256:908cf165568b…f69ec0d3`、web 镜像 `sha256:f2928999404b…b0f5da0f`（本轮未重建）。**哈希口径限制**：源码聚合按工作区字节算，跨平台换行不同即不同值；逐字节可复现的是 31 个 `-text` 路径的索引 blob 与 git tree/commit 标识，发布应以 commit SHA＋tree＋镜像 digest 为准。工作区限定：已跟踪文件除本轮文档外无未提交改动；根下 **5 个**（初稿误记 6 个）未跟踪且未 ignore 的 ACL 锁死目录 git 不可读，`git status --porcelain` 逐个打权限警告但**退出码 0**（初稿误记 2）且不出现在 `??` 行，`.test-tmp-shopping-0907` 为空目录故不列、其余 `.tmp-*` 命中 `.gitignore:29` 被跳过；这些目录未删除、未改权限。环境：启用 `core.hooksPath=.githooks`；行尾用单次 `-c core.autocrlf=input`/`false` 处理，未改任何 git 全局配置；`C:\Users\xiaopeng\bin` 的 `python3` shim 修复商店占位符（exit 49）。Dependabot PR #1（`setup-node` 升版）仍 open、head 早于本轮两提交，未合并未关闭，待用户决定。**本节不并入任何完成宣称**：CI 绿只解除「远程流水线未跑」这一条，P9-04 的新物理主机验收与 v1.0 发布仍是独立条件；P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持；累计模型 1685/30 不变。见[发布准备报告](docs/validation/release-prep-0918.md)。下一步：v1.0 发布与 P9-04 其余条件须另行授权与资源；可选小改动（源 18080 是否重部署新前端、Dependabot PR 处置）待用户决定。
+2026-09-18第95节：用户授权「完整执行：提交+推送+CI+冻结哈希」，本轮已跑到 CI 绿。**提交前安全盘点**：420 个待入库文件（约 3.0 MB）逐项筛查，无真实凭据——真实 `.env`/`node_modules`/`dist`/`private_uploads` 均未进清单，两个 `synthetic.env` 为占位符夹具、`receipt.png` 为 1×1 测试夹具、`uploads.tar` 为合成故障夹具，`SoloMeal-Acceptance`/`dashscope.aliyuncs.com` 仅作路径/主机名文字出现。**本地离线套件全绿（模型新增 0）**：插件本地 Windows 373+298（2 项平台 SKIP；Linux CI 376+300）、前端 `npm test` 36、`npm run build` 产物 `index-BTAvzu0t.js`（与线上验证版本一致）、e2e fixture 18、后端 pytest 530 通过/16 MySQL 跳过（专用 basetemp 已清理）；mypy 本机仅报 6 处 Linux 专有 `fcntl` API（Windows 预期）。**分组提交**：`9a060b0` ci 隔离+行尾规范化、`f9fbcf8` backend（124 文件）、`5eb512f` frontend（41）、`0935c99` deploy（12）、`39ab68f` docs+evaluation（236），修 CI 的 `1882669` 证据逐字节钉住与 `f3f9c7b` CI 作业修复；`.githooks` pre-commit 每次实跑两套件（373+298），无 `--no-verify`。**远程拓扑更正**：初稿把推送 403 记为「xpzzzzz 无写权限、待管理员核实」，该前提错了——用户与 `sergiparpal` 无关联，`sergiparpal/meal-manager` 只是 `docs/upstream.md:4` 早已记录的只读上游（本地基线 `a923d77c…`，从未向其提交/推送），403 不是待修授权缺口而是对不该写入的仓库发起写入。改为用户自有私有仓库 `https://github.com/xpzzzzz/SoloMeal` 作 `origin`（创建后核对可见性并改 private），`upstream` 保留 fetch、push URL 置 `DISABLED`，GPL-3.0 与原归属文件原样保留。**首次 CI 三类失败全部本地复现后修复**：（1）`evaluation/freeze-v1*` 链与 `docs/validation/` 各报告 `files_sha256` 记录的是原始 CRLF 字节摘要，`9a060b0` 的 LF 规范化使 CI 检出算出 `bb575852…`/`39337fdd…` 而非记录值 `2aa39319…`/`0e41e266…`，两条冻结测试失败——以机器判据（全仓 64 位十六进制为针，工作区 sha256 命中且与索引 blob 不同者入选）找出 31 个路径，`.gitattributes` 标 `-text` 并 `--renormalize` 回原字节，diff 6963 增/6963 删逐行相等、零内容改动、零摘要改写，31/31 索引 blob 现命中已记录摘要（`compose.yaml` 本就混合换行 `i/mixed`，是必须逐字节存档的佐证）；（2）`mypy -p meal_manager` 包模式遍历到 `deploy/` 验收驱动与 `docs/validation/` 证据脚本报 42 errors，exclude 增列二者，类型门回到插件本体；（3）backend 作业两轮全量 pytest 撞 15 分钟上限（dispatch run `06:40:28→06:55:44 cancelled`）且登记测试要冻结 `frontend/dist`（`backend/scripts/recommendation_diagnostic.py:46` rglob）而裸检出无构建产物——作业内 `npm ci && npm run build`、`timeout-minutes` 15→20，**未放宽任何断言**。`browser-e2e` 在 dispatch run 3 场景超时、在 PR run 与本轮 push run 通过，记为「该轮通过」不宣称竞态已消除（该保留在下一节被验证：第96节定位到偏好面板挂载读取的真实竞态并在驱动侧消除）。验证以 `git -c core.autocrlf=false clone file://…` 造 Linux 等价检出：修复前精确复现 3 失败（其余 543 通过），修复后 `pytest` 退出码 0。**远程 `ci-complete` 首次全绿**：run `35319166877`（push，`main`=`f3f9c7b`）九作业 tests 3.12/3.13/3.14 + types + coverage + backend + frontend + browser-e2e + ci-complete 全 success，`ci-complete` 于 `2026-09-18T07:34:33Z`；backend 内 MySQL 轮 546 通过/7:09、SQLite 回退轮 530 通过/16 跳过/2:24。**冻结值**：提交 `f3f9c7b3b799f42199562227f9b9c47a2cb4806c`、tree `d0d02354092c94c82ad853f9307311e0f0bb1fc3`、后端源码聚合 `c3161b9b8c69fcfad70e7b12425e2d7c94aafce3391b486fe67e811ebd95bcb3`（67 文件，与第84/91节记录一致即后端本轮零改动，口径同 `backend/scripts/diagnose_purchase.py:source_hash()`）、前端源码 `4285ae314aac…205001aa`（15 文件自订口径）、API 镜像 `sha256:908cf165568b…f69ec0d3`、web 镜像 `sha256:f2928999404b…b0f5da0f`（本轮未重建）。**哈希口径限制**：源码聚合按工作区字节算，跨平台换行不同即不同值；逐字节可复现的是 31 个 `-text` 路径的索引 blob 与 git tree/commit 标识，发布应以 commit SHA＋tree＋镜像 digest 为准。工作区限定：已跟踪文件除本轮文档外无未提交改动；根下 **5 个**（初稿误记 6 个）未跟踪且未 ignore 的 ACL 锁死目录 git 不可读，`git status --porcelain` 逐个打权限警告但**退出码 0**（初稿误记 2）且不出现在 `??` 行，`.test-tmp-shopping-0907` 为空目录故不列、其余 `.tmp-*` 命中 `.gitignore:29` 被跳过；这些目录未删除、未改权限。环境：启用 `core.hooksPath=.githooks`；行尾用单次 `-c core.autocrlf=input`/`false` 处理，未改任何 git 全局配置；`C:\Users\xiaopeng\bin` 的 `python3` shim 修复商店占位符（exit 49）。Dependabot PR #1（`setup-node` 升版）仍 open、head 早于本轮两提交，未合并未关闭，待用户决定。**本节不并入任何完成宣称**：CI 绿只解除「远程流水线未跑」这一条，P9-04 的新物理主机验收与 v1.0 发布仍是独立条件；P5/P8/P9 整体及旧 48/60、`holdout_gate=failed`、真人清晰度 null 保持；累计模型 1685/30 不变。见[发布准备报告](../validation/release-prep-0918.md)。下一步：v1.0 发布与 P9-04 其余条件须另行授权与资源；可选小改动（源 18080 是否重部署新前端、Dependabot PR 处置）待用户决定。
 
 ## 94. 2026-09-17 18082 真实堆栈补验通过（第92/93节驱动收口）
 
-2026-09-17第94节：用户授权下构建 `solomeal-web:review-fixes-0917`（f2928999404b，镜像内 npm ci/build），私有叠加文件重启 18082 组合项目（模型/视觉关闭实测、卷复用、三容器 healthy）后运行补严驱动：429 页面场景通过——150 请求→103×200/47×429、Retry-After:60 由 Nginx 本体、页面中文提示复现；**恢复以本轮 5 类 api GET 逐条 200+busy 窗口闭合+提示清除+数据回显成立，真实耗时 3.6 秒/2 次点击，取代第91节作废的 0.2 秒**。本地化验证通过——POST 前仅终态 run 可探测（全 409、英文契约逐字节保留）、failed 页面断言完整中文正文。补验中定位并修复两个驱动缺陷：列表投影无 result 导致旧版 failed 正文断言从未真正生效（改读单个 run 详情）；本 Playwright 版本 `locator.waitFor` 不支持 enabled/disabled 致首轮 busy 窗口判定恒 false（改页内轮询，判据未放宽）。离线 `npm test` 36、`e2e` fixture 18、build 全过。模型新增 0、累计 1685/30；18082 补验后 stop 卷保留、卷内累计 2 个一次性洪泛空账号；源 18080 未动、健康、仍未部署新前端。第91～94节的修正与补验已全部收口：2026-09-18 用户独立核对最终脚本、报告与两份实际 checks.json 后确认证据与汇报一致，第91节「429 恢复已收口」的限定就此终结、无需就同一问题重跑；3.6 秒/2 次点击只是本次受控场景的实测值，不是恢复时间保证。旧报告与旧证据不改写，仅以本节取代恢复/耗时两项。P5/P8/P9 整体及旧 48/60 保持，无提交推送。见[报告](docs/validation/p9-review-live-verify-0917.md)。下一步：发布准备（提交/远程 CI/冻结哈希），须用户授权。
+2026-09-17第94节：用户授权下构建 `solomeal-web:review-fixes-0917`（f2928999404b，镜像内 npm ci/build），私有叠加文件重启 18082 组合项目（模型/视觉关闭实测、卷复用、三容器 healthy）后运行补严驱动：429 页面场景通过——150 请求→103×200/47×429、Retry-After:60 由 Nginx 本体、页面中文提示复现；**恢复以本轮 5 类 api GET 逐条 200+busy 窗口闭合+提示清除+数据回显成立，真实耗时 3.6 秒/2 次点击，取代第91节作废的 0.2 秒**。本地化验证通过——POST 前仅终态 run 可探测（全 409、英文契约逐字节保留）、failed 页面断言完整中文正文。补验中定位并修复两个驱动缺陷：列表投影无 result 导致旧版 failed 正文断言从未真正生效（改读单个 run 详情）；本 Playwright 版本 `locator.waitFor` 不支持 enabled/disabled 致首轮 busy 窗口判定恒 false（改页内轮询，判据未放宽）。离线 `npm test` 36、`e2e` fixture 18、build 全过。模型新增 0、累计 1685/30；18082 补验后 stop 卷保留、卷内累计 2 个一次性洪泛空账号；源 18080 未动、健康、仍未部署新前端。第91～94节的修正与补验已全部收口：2026-09-18 用户独立核对最终脚本、报告与两份实际 checks.json 后确认证据与汇报一致，第91节「429 恢复已收口」的限定就此终结、无需就同一问题重跑；3.6 秒/2 次点击只是本次受控场景的实测值，不是恢复时间保证。旧报告与旧证据不改写，仅以本节取代恢复/耗时两项。P5/P8/P9 整体及旧 48/60 保持，无提交推送。见[报告](../validation/p9-review-live-verify-0917.md)。下一步：发布准备（提交/远程 CI/冻结哈希），须用户授权。
 
 ## 93. 2026-09-17 429 恢复判定补严（第92节遗留缺口，仅离线）
 
-2026-09-17第93节：用户核对代码确认第92节文案与探测顺序修正成立、计时公式成立，但指出 429 恢复判定仍差最后一处——刷新并行请求 5 个接口且页面在刷新开始即清空错误，仅等 `/inventory` 200+固定 500ms 可能出现「库存200＋暂无错误＋旧表格」假通过。`deployed-429.mjs` 已补严：每次点击收集本轮全部 5 类 api GET 响应、要求每类均出现且全部 200（分页允许多次），并以刷新按钮进入再离开禁用（busy）窗口界定本轮刷新结束，之后才断言无「请求较频繁」与数据回显；checks.json 逐条留证 `final_refresh_responses`。离线 `node --check`、`npm test` 36 通过、`npm run build` 通过且 bundle 仍为 `index-BTAvzu0t.js`（仅驱动改动，文案镜像不变）。本轮未运行测试套件之外动作、未调用模型、未部署；**18082 真实堆栈补验已于第94节执行并通过（见上节）**。P5/P8/P9 整体及旧 48/60 保持，无提交推送。见[第92节报告之第93节跟进](docs/validation/section91-review-fixes-0917.md)。
+2026-09-17第93节：用户核对代码确认第92节文案与探测顺序修正成立、计时公式成立，但指出 429 恢复判定仍差最后一处——刷新并行请求 5 个接口且页面在刷新开始即清空错误，仅等 `/inventory` 200+固定 500ms 可能出现「库存200＋暂无错误＋旧表格」假通过。`deployed-429.mjs` 已补严：每次点击收集本轮全部 5 类 api GET 响应、要求每类均出现且全部 200（分页允许多次），并以刷新按钮进入再离开禁用（busy）窗口界定本轮刷新结束，之后才断言无「请求较频繁」与数据回显；checks.json 逐条留证 `final_refresh_responses`。离线 `node --check`、`npm test` 36 通过、`npm run build` 通过且 bundle 仍为 `index-BTAvzu0t.js`（仅驱动改动，文案镜像不变）。本轮未运行测试套件之外动作、未调用模型、未部署；**18082 真实堆栈补验已于第94节执行并通过（见上节）**。P5/P8/P9 整体及旧 48/60 保持，无提交推送。见[第92节报告之第93节跟进](../validation/section91-review-fixes-0917.md)。
 
 ## 92. 2026-09-17 第91节复核三项修正（仅离线）
 
-2026-09-17第92节：按独立复核报告修复三处 P2。（1）`errorText.ts`：STEP_LIMIT 不再建议继续/恢复（retry 不重置 steps，恢复即再失败），改提示开始新对话；RUN_NOT_READY 改中性状态提示；新增 STEP_LIMIT 反例单测。（2）`deployed-429.mjs`：恢复判定绑定点击刷新后本轮 `/api/v1/inventory` 200 网络响应+限流提示清除+数据回显，不再以旧表格行存在判定；`recovery_seconds` 修正为真正一位小数秒（原式缩小十倍），旧报告 0.2 秒不作耗时证据。（3）`deployed-error-localization.mjs`：零模型保护前移到 POST 之前——先断言部署上全部 run 已是已知终态（存在 ready/running 即失败、不发 advance），仅对终态 run 探测并断言全 409；failed 页面按错误码断言完整中文正文；bundle 断言短语同步新文案。离线验证：`node --check` 两脚本通过、`npm test` 36 通过（35+1）、`npm run build` 通过（新产物 `index-BTAvzu0t.js`）。未跑 fixture e2e 与真实堆栈、未部署、模型新增 0（累计 1685/30）；第91节「429 恢复已收口」在新驱动下待以含本轮文案的新镜像重演补验（部署动作待用户决定）；源 18080 仍未部署第91/92节前端。P5/P8/P9 整体及旧 48/60 保持，无提交推送。见[报告](docs/validation/section91-review-fixes-0917.md)。
+2026-09-17第92节：按独立复核报告修复三处 P2。（1）`errorText.ts`：STEP_LIMIT 不再建议继续/恢复（retry 不重置 steps，恢复即再失败），改提示开始新对话；RUN_NOT_READY 改中性状态提示；新增 STEP_LIMIT 反例单测。（2）`deployed-429.mjs`：恢复判定绑定点击刷新后本轮 `/api/v1/inventory` 200 网络响应+限流提示清除+数据回显，不再以旧表格行存在判定；`recovery_seconds` 修正为真正一位小数秒（原式缩小十倍），旧报告 0.2 秒不作耗时证据。（3）`deployed-error-localization.mjs`：零模型保护前移到 POST 之前——先断言部署上全部 run 已是已知终态（存在 ready/running 即失败、不发 advance），仅对终态 run 探测并断言全 409；failed 页面按错误码断言完整中文正文；bundle 断言短语同步新文案。离线验证：`node --check` 两脚本通过、`npm test` 36 通过（35+1）、`npm run build` 通过（新产物 `index-BTAvzu0t.js`）。未跑 fixture e2e 与真实堆栈、未部署、模型新增 0（累计 1685/30）；第91节「429 恢复已收口」在新驱动下待以含本轮文案的新镜像重演补验（部署动作待用户决定）；源 18080 仍未部署第91/92节前端。P5/P8/P9 整体及旧 48/60 保持，无提交推送。见[报告](../validation/section91-review-fixes-0917.md)。
 
 ## 2026-09-17 第91节独立复核补充
 
-复跑前端35项单测与构建通过，三处新增文件SHA256与第91节报告匹配；发现STEP_LIMIT恢复文案与服务端硬上限矛盾、429恢复脚本可能把旧库存当恢复且计时缩小十倍、本地化探测先advance后检查零模型前提。详见[独立复核](docs/validation/review-section91-0917.md)。三处已在第92节修复（见上节）；第91节真实429触发/中文提示与恢复证明分开看，恢复收口结论待以修正驱动+新镜像重演后补验。未复跑浏览器/真实堆栈、无模型调用/重部署/提交推送；历史报告及48/60保留。
+复跑前端35项单测与构建通过，三处新增文件SHA256与第91节报告匹配；发现STEP_LIMIT恢复文案与服务端硬上限矛盾、429恢复脚本可能把旧库存当恢复且计时缩小十倍、本地化探测先advance后检查零模型前提。详见[独立复核](../validation/review-section91-0917.md)。三处已在第92节修复（见上节）；第91节真实429触发/中文提示与恢复证明分开看，恢复收口结论待以修正驱动+新镜像重演后补验。未复跑浏览器/真实堆栈、无模型调用/重部署/提交推送；历史报告及48/60保留。
 
 ## 2026-09-17 进度复核与视频交付范围调整
 
@@ -99,7 +99,7 @@
 
 ## 91. 2026-09-17 服务端错误原文本地化与真实堆栈浏览器 429 页面场景
 
-2026-09-17第91节：完成最终验收清单第 E 节第 2 步的两项零模型成本任务。前端把内联在 `main.tsx` 的错误码表抽为独立模块 `frontend/src/errorText.ts` 并补全（新增 RUN_NOT_READY/RUN_NOT_PENDING/RUN_FINISHED/RUN_NOT_RETRYABLE/CONTEXT_LIMIT/STEP_LIMIT/MODEL_UNAVAILABLE/MODEL_PROTOCOL_ERROR/QUANTITY_TOO_LARGE/DUPLICATE_INGREDIENT/MIGRATIONS_PENDING/DATABASE_NOT_READY/IDEMPOTENCY_CONFLICT/EXAMPLE_UNIT_CONFLICT/RECEIPT_PARSER_* 及通用 CONFLICT），未映射的带码响应统一显示中性中文、不再回显服务端英文原文；`AgentPanel.tsx` 的 run 级失败展示由「仅特判 MODEL_NOT_CONFIGURED、其余显示原始码」改为统一走 `errorText`。后端 67 个 `.py` 与已验收 API 镜像逐文件 sha256 比对 67/67 一致、零改动，服务端英文契约文案原样保留。离线：`npm test` 35 通过（原29+新增6）、`npm run build` 通过、`npm run e2e` fixture 18 场景全通过。真实堆栈：新镜像 `solomeal-web:errtext-0917`（ID b5395f6b16f6）、API 沿用 p9-boundaries-0917，复用第85节 `solomeal-combined-0917`（18082，叠加文件仅覆盖 web 镜像）四容器 healthy。`deployed-429.mjs`：页面内一次性空账号发 150 请求经真实 Nginx，104×200、46×429，`Retry-After:60` 由 Nginx 本体返回，页面显示「请求较频繁，请稍后重试（约 60 秒）」并手动刷新恢复、库存表回显不减、无页面异常。`deployed-error-localization.mjs`：线上 bundle 含新码表、对全部 run 逐一 POST advance 全 409 且 message 逐字节等于原文、页面显示中文「本次运行失败：尚未配置模型…」。模型新增 0、累计聊天 1685/视觉 30。源 18080 未触碰健康且未部署本轮前端；18082 验收后 stop、卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](docs/validation/error-localization-0917.md)。
+2026-09-17第91节：完成最终验收清单第 E 节第 2 步的两项零模型成本任务。前端把内联在 `main.tsx` 的错误码表抽为独立模块 `frontend/src/errorText.ts` 并补全（新增 RUN_NOT_READY/RUN_NOT_PENDING/RUN_FINISHED/RUN_NOT_RETRYABLE/CONTEXT_LIMIT/STEP_LIMIT/MODEL_UNAVAILABLE/MODEL_PROTOCOL_ERROR/QUANTITY_TOO_LARGE/DUPLICATE_INGREDIENT/MIGRATIONS_PENDING/DATABASE_NOT_READY/IDEMPOTENCY_CONFLICT/EXAMPLE_UNIT_CONFLICT/RECEIPT_PARSER_* 及通用 CONFLICT），未映射的带码响应统一显示中性中文、不再回显服务端英文原文；`AgentPanel.tsx` 的 run 级失败展示由「仅特判 MODEL_NOT_CONFIGURED、其余显示原始码」改为统一走 `errorText`。后端 67 个 `.py` 与已验收 API 镜像逐文件 sha256 比对 67/67 一致、零改动，服务端英文契约文案原样保留。离线：`npm test` 35 通过（原29+新增6）、`npm run build` 通过、`npm run e2e` fixture 18 场景全通过。真实堆栈：新镜像 `solomeal-web:errtext-0917`（ID b5395f6b16f6）、API 沿用 p9-boundaries-0917，复用第85节 `solomeal-combined-0917`（18082，叠加文件仅覆盖 web 镜像）四容器 healthy。`deployed-429.mjs`：页面内一次性空账号发 150 请求经真实 Nginx，104×200、46×429，`Retry-After:60` 由 Nginx 本体返回，页面显示「请求较频繁，请稍后重试（约 60 秒）」并手动刷新恢复、库存表回显不减、无页面异常。`deployed-error-localization.mjs`：线上 bundle 含新码表、对全部 run 逐一 POST advance 全 409 且 message 逐字节等于原文、页面显示中文「本次运行失败：尚未配置模型…」。模型新增 0、累计聊天 1685/视觉 30。源 18080 未触碰健康且未部署本轮前端；18082 验收后 stop、卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](../validation/error-localization-0917.md)。
 
 - 如实保留的边界：UI 告警区**即时**显示 409 本地化字符串的真实断线路径（连杀两条 advance）本轮未重演（需模型 weaknet），本轮证明的是同一渲染管线已上线且服务端原文与第89节观测一致；源 18080 试用环境尚未部署本轮前端，是否重部署待用户决定。带行号小票消息的本地化依赖「每码对应单一服务端消息形状」的推断。
 - 18082 项目现多出 1 个空的演示外账号（429 洪泛用），已记入证据 JSON scope；证据与凭据在私有 `D:/SoloMeal-Acceptance/p9-combined-0917-01/demo-evidence/`，禁止提交。近期在同项目跑 `verify_deployment.py` auth-flood 需等登录配额回滚。
@@ -111,7 +111,7 @@
 
 ## 89. 2026-09-17 浏览器UI层真实Agent断线恢复实测通过
 
-2026-09-17第89节：补第88节保留项——在真实模型环境（`solomeal-agent-weaknet-0917`，18085，前置代理18086/控制18087）把断线演练的驱动方换成**真实浏览器页面**（AgentPanel + sse.ts）实测通过。四场景共5个新run、每个恰好2步：基线正常完成；advance单条被杀时**Chrome在连接层透明重试**，应用与UI完全无感（DevTools仅一条200的fetch，代理两条含killed）；连杀两条后应用自身收到409并在告警区显示**服务端英文原文「Run is not ready to advance」（未本地化）**（推断成因为被杀advance仍在服务端执行并持租约，服务端该run仍恰2步），而未受影响的SSE流与焦点同步仍把面板自动刷新为「已完成 · 已执行 2 轮」，无需用户点击恢复；SSE流中途被杀（300ms）后 `sse.ts` 自动重连并携 `Last-Event-ID: 3905f1e6…:2` 游标续收，状态串单调推进至已完成（run steps=2、event_seq=5、1次recommend_meal）。每场景后核对库存300.000g、库存事件恰1条（种子）、用餐0条，五run零业务写入无重复。模型请求10次（批准估算6～12内，硬上限16），累计聊天1675→**1685**/视觉30，token约5.9万～6.2万（**估计**，逐请求未留证），墙钟约38分钟。演练中定位并修复 `deploy/weaknet_proxy.py` 一处**测试工具缺陷**（每客户端连接仅建一次上游且不查 `at_eof()`，nginx默认75秒空闲关闭后下一个请求静默丢失，表现为浏览器POST永久挂起），改为逐请求透明重连，默认故障注入语义不变故第87/88节证据不受影响；80秒空闲受控复现修复前无响应、修复后200，两文件ruff通过。源18080全程未触碰健康，演示项目18082按用户决定stop卷保留，演练项目收尾stop卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](docs/validation/p9-agent-ui-weaknet-0917.md)。
+2026-09-17第89节：补第88节保留项——在真实模型环境（`solomeal-agent-weaknet-0917`，18085，前置代理18086/控制18087）把断线演练的驱动方换成**真实浏览器页面**（AgentPanel + sse.ts）实测通过。四场景共5个新run、每个恰好2步：基线正常完成；advance单条被杀时**Chrome在连接层透明重试**，应用与UI完全无感（DevTools仅一条200的fetch，代理两条含killed）；连杀两条后应用自身收到409并在告警区显示**服务端英文原文「Run is not ready to advance」（未本地化）**（推断成因为被杀advance仍在服务端执行并持租约，服务端该run仍恰2步），而未受影响的SSE流与焦点同步仍把面板自动刷新为「已完成 · 已执行 2 轮」，无需用户点击恢复；SSE流中途被杀（300ms）后 `sse.ts` 自动重连并携 `Last-Event-ID: 3905f1e6…:2` 游标续收，状态串单调推进至已完成（run steps=2、event_seq=5、1次recommend_meal）。每场景后核对库存300.000g、库存事件恰1条（种子）、用餐0条，五run零业务写入无重复。模型请求10次（批准估算6～12内，硬上限16），累计聊天1675→**1685**/视觉30，token约5.9万～6.2万（**估计**，逐请求未留证），墙钟约38分钟。演练中定位并修复 `deploy/weaknet_proxy.py` 一处**测试工具缺陷**（每客户端连接仅建一次上游且不查 `at_eof()`，nginx默认75秒空闲关闭后下一个请求静默丢失，表现为浏览器POST永久挂起），改为逐请求透明重连，默认故障注入语义不变故第87/88节证据不受影响；80秒空闲受控复现修复前无响应、修复后200，两文件ruff通过。源18080全程未触碰健康，演示项目18082按用户决定stop卷保留，演练项目收尾stop卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](../validation/p9-agent-ui-weaknet-0917.md)。
 
 - 事前按交接给出有界估算（6～12次请求/约3.5万～7.5万token/10～20分钟，标注为估计）并获用户选定本任务后执行；三分钟演示录制用户已取消，18082停止保留卷。
 - 如实保留的局限：视口隐藏（0×0）故为结构快照/事件流留证，非截图与人眼清晰度验收；首轮SSE场景（3a，1200ms断点）重连fetch在effect cleanup取消前未及发出，代理仅记录一次events请求，**未验证到缺失帧补收**，改以更早断点重做3b方通过，3a原样保留不作通过。
@@ -121,7 +121,7 @@
 
 ## 88. 2026-09-17 P9真实Agent断线演练通过
 
-2026-09-17第88节：真实Agent（模型开启）断线演练通过。独立Compose项目 `solomeal-agent-weaknet-0917`（18085，镜像p9-boundaries-0917，DashScope qwen3.8-flash/json/thinking=false/3000）前置weaknet代理（18086/控制18087），最终批三场景一次通过：基线两步完成推荐；advance在服务端处理完成后断连，重读run恢复继续推进，每run仍恰2步、无重复模型请求或写入；SSE流中途断连后携游标重连收到全部缺失帧（seq 2～5）、无重复帧。业务零写入（库存300g/0餐/仅1条种子事件）。最终批6次模型请求/3次工具执行/墙钟19.611秒（硬上限16次内，含驱动调试全账号累计12次模型尝试）。代理加法新增 `kill_mode="stream"`（默认行为不变，第87节证据不受影响），新增驱动 `deploy/agent_weaknet.py`，均ruff通过。token未逐请求留证（服务端不入库），按旧批次估计约3.5万～4.4万（估计）。累计模型请求按服务端尝试口径更新为聊天1675/视觉30。源18080与演示18082全程健康未动，演练项目已stop卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](docs/validation/p9-agent-weaknet-0917.md)。
+2026-09-17第88节：真实Agent（模型开启）断线演练通过。独立Compose项目 `solomeal-agent-weaknet-0917`（18085，镜像p9-boundaries-0917，DashScope qwen3.8-flash/json/thinking=false/3000）前置weaknet代理（18086/控制18087），最终批三场景一次通过：基线两步完成推荐；advance在服务端处理完成后断连，重读run恢复继续推进，每run仍恰2步、无重复模型请求或写入；SSE流中途断连后携游标重连收到全部缺失帧（seq 2～5）、无重复帧。业务零写入（库存300g/0餐/仅1条种子事件）。最终批6次模型请求/3次工具执行/墙钟19.611秒（硬上限16次内，含驱动调试全账号累计12次模型尝试）。代理加法新增 `kill_mode="stream"`（默认行为不变，第87节证据不受影响），新增驱动 `deploy/agent_weaknet.py`，均ruff通过。token未逐请求留证（服务端不入库），按旧批次估计约3.5万～4.4万（估计）。累计模型请求按服务端尝试口径更新为聊天1675/视觉30。源18080与演示18082全程健康未动，演练项目已stop卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](../validation/p9-agent-weaknet-0917.md)。
 
 - 事前按交接给出有界估算（6～12次请求/约3.6万～7.5万token，标注为估计）并获用户批准后执行。
 - 观察边界如实保留：advance为同步处理器，客户端断连不取消服务端模型调用；lease完成即清除，重读恢复无需retry，本批未触发failed/retry路径（既有离线测试覆盖）。浏览器UI层Agent断线恢复未在本轮实测，依赖既有AgentPanel/sse.ts回归与第87节浏览器场景。
@@ -130,7 +130,7 @@
 
 ## 87. 2026-09-17 P9受控弱网验收通过
 
-2026-09-17第87节：受控弱网验收通过。自研故障注入代理deploy/weaknet_proxy.py（18083→18082，控制18084）支持动态延迟与按HTTP/1.1逐请求断连（可杀复用keep-alive连接上的单个请求，ruff通过）。API实测：基线0.009～0.010s、注入300ms为0.620～0.629s（实测非估计）；做饭与撤销请求在服务端处理完成后断连（客户端RemoteProtocolError非502），同幂等键重试返回同一记录，库存220/300克、事件数恰1/0，业务只应用一次。浏览器经代理三场景通过：杀死刷新库存显示「无法连接服务器，请检查网络后重试」且同页其他请求正常、清除布防后刷新恢复、页面刷新后按提示重新登录数据完整。模型新增0、累计1663/30。源18080未触碰，演示项目18082与代理保持运行。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](docs/validation/p9-weaknet-0917.md)。
+2026-09-17第87节：受控弱网验收通过。自研故障注入代理deploy/weaknet_proxy.py（18083→18082，控制18084）支持动态延迟与按HTTP/1.1逐请求断连（可杀复用keep-alive连接上的单个请求，ruff通过）。API实测：基线0.009～0.010s、注入300ms为0.620～0.629s（实测非估计）；做饭与撤销请求在服务端处理完成后断连（客户端RemoteProtocolError非502），同幂等键重试返回同一记录，库存220/300克、事件数恰1/0，业务只应用一次。浏览器经代理三场景通过：杀死刷新库存显示「无法连接服务器，请检查网络后重试」且同页其他请求正常、清除布防后刷新恢复、页面刷新后按提示重新登录数据完整。模型新增0、累计1663/30。源18080未触碰，演示项目18082与代理保持运行。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](../validation/p9-weaknet-0917.md)。
 
 - 断连注入点在服务端处理完成之后，覆盖「客户端不知服务端是否已应用」的不确定窗口；不模拟DNS失败/TLS中断/丢包乱序。早期只查每连接首请求的旧代理导致浏览器绕过布防，已重写并用同连接实测验证。
 - 证据在私有D:/SoloMeal-Acceptance/p9-combined-0917-01/weaknet/（api/browser结果JSON与代理逐请求stats），含凭据禁止提交。
@@ -138,14 +138,14 @@
 
 ## 86. 2026-09-17 三分钟演示预演完成
 
-2026-09-17第86节：按docs/delivery.md七段脚本在solomeal-combined-0917（18082）真实浏览器预演一次通过。预演前补传1像素合成小票保留为未确认草稿；登录/库存、推荐（覆盖100%）、预览后确认做饭（300→220克）、撤销刷新恢复（300克/0餐）、小票草稿逐行单位错误提示与改正保存（草稿版本3）、助手模型关闭历史六段页面操作全部符合脚本，第七段为讲解口径核对。预演后API核对：大米300克/鸡蛋2个、小票1完成1草稿、用餐2条均撤销、Agent 1条模型未配置失败。第1～3段截图成功，第4～6段IDE视口隐藏以结构快照文字留证。模型新增0、累计1663/30。项目保持运行供录制，源18080未动。P5/P8/P9整体及旧48/60保持，无提交推送。见[预演记录](docs/validation/demo-rehearsal-0917.md)。
+2026-09-17第86节：按docs/delivery.md七段脚本在solomeal-combined-0917（18082）真实浏览器预演一次通过。预演前补传1像素合成小票保留为未确认草稿；登录/库存、推荐（覆盖100%）、预览后确认做饭（300→220克）、撤销刷新恢复（300克/0餐）、小票草稿逐行单位错误提示与改正保存（草稿版本3）、助手模型关闭历史六段页面操作全部符合脚本，第七段为讲解口径核对。预演后API核对：大米300克/鸡蛋2个、小票1完成1草稿、用餐2条均撤销、Agent 1条模型未配置失败。第1～3段截图成功，第4～6段IDE视口隐藏以结构快照文字留证。模型新增0、累计1663/30。项目保持运行供录制，源18080未动。P5/P8/P9整体及旧48/60保持，无提交推送。见[预演记录](../validation/demo-rehearsal-0917.md)。
 
 - 预演只验证内容与操作路径可行，未计时完整口播；录制由用户择机执行，须核对实际时长与失败画面口径。录制可直接从当前状态开始：做饭/撤销可重复演示，草稿行可删除重录单位错误段。
 - 下一步：用户录制三分钟演示；随后推进受控弱网/真实Agent断线，新物理主机、主机断电/MySQL数据盘写满另列。旧模型批次不重跑或追加。
 
 ## 85. 2026-09-17 P9新web/api组合合并部署验收
 
-2026-09-17第85节：新独立Compose项目solomeal-combined-0917（127.0.0.1:18082）整体验证p9-boundaries-0917的web/api组合通过。迁移退出0、四容器健康；demo seed/verify业务闭环与幂等重放通过；模型关闭降级API与页面均可见；205批次默认页100、分批读全205、4组非法分页参数422；真实Nginx普通桶150请求31次429（Retry-After:60+RATE_LIMITED）且健康检查豁免、6秒恢复，模型桶40次31次429，认证桶20次10次429；真实浏览器登录/库存/助手关闭状态冒烟通过。新增deploy/verify_deployment.py复验脚本，ruff通过。模型新增0、累计1663/30。源18080未动且健康，新项目已stop卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](docs/validation/p9-combined-0917.md)。
+2026-09-17第85节：新独立Compose项目solomeal-combined-0917（127.0.0.1:18082）整体验证p9-boundaries-0917的web/api组合通过。迁移退出0、四容器健康；demo seed/verify业务闭环与幂等重放通过；模型关闭降级API与页面均可见；205批次默认页100、分批读全205、4组非法分页参数422；真实Nginx普通桶150请求31次429（Retry-After:60+RATE_LIMITED）且健康检查豁免、6秒恢复，模型桶40次31次429，认证桶20次10次429；真实浏览器登录/库存/助手关闭状态冒烟通过。新增deploy/verify_deployment.py复验脚本，ruff通过。模型新增0、累计1663/30。源18080未动且健康，新项目已stop卷保留。P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](../validation/p9-combined-0917.md)。
 
 - 本轮把第84节分别验证的禁网配置、Nginx合成限流与页面夹具合并到真实Compose堆栈验收；429数量受时序影响不作门槛。IDE浏览器视口隐藏，截图不可用，以结构快照文字留证。
 - 第二次demo verify业务断言全过，仅因restore-checks.json已存在按"x"设计拒绝覆盖而退出非零，非业务失败；证据以首次文件为准。
@@ -153,7 +153,7 @@
 
 ## 84. 2026-09-17 P9请求边界与交付材料
 
-2026-09-17第84节：Nginx分组限流/429反馈、12类REST列表SQL分页与前端完整分批读取、容器thinking/预算/视觉额度配置已实现。后端530通过/16 MySQL跳过，Linux重叠子集58通过，前端29测试/构建及9浏览器场景通过；独立Nginx实际限流与禁网容器配置通过。三分钟演示脚本/技术问答/新主机清单已备，未录制或新机验收。源码c3161b9b…（67文件），模型新增0、累计1663/30。源18080健康且未重部署，P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](docs/validation/p9-boundaries-0917.md)。
+2026-09-17第84节：Nginx分组限流/429反馈、12类REST列表SQL分页与前端完整分批读取、容器thinking/预算/视觉额度配置已实现。后端530通过/16 MySQL跳过，Linux重叠子集58通过，前端29测试/构建及9浏览器场景通过；独立Nginx实际限流与禁网容器配置通过。三分钟演示脚本/技术问答/新主机清单已备，未录制或新机验收。源码c3161b9b…（67文件），模型新增0、累计1663/30。源18080健康且未重部署，P5/P8/P9整体及旧48/60保持，无提交推送。见[报告](../validation/p9-boundaries-0917.md)。
 
 - REST默认100、最大200条；前端每页200、总量超过10000明确报错，不把部分结果当全部。内部库存规划不截断；嵌套会话runs/候选集合和offset并发快照仍有限制。
 - 入口按连接IP限制普通/认证/模型请求；不信任伪造转发头。尚未实现账号总费用预算/连接并发上限，不代表公网生产上线。
@@ -165,19 +165,19 @@
 
 2026-09-17第83节：P9备份故障保护与恢复演练完成。manifest改临时文件写入/flush/fsync后发布，停止服务纳入finally保护，缺schema恢复前拒绝。22保护测试Windows/Linux各过（同组）；真实1MiB tmpfs三路ENOSPC及独立MySQL部分导入/重试拒绝通过。新故障项目已停且卷保留，源18080健康，原恢复/开发仍停。模型新增0、累计1663/30，P5/P8/P9整体及旧48/60保持，无提交推送。下一步生产限流/分页、容器模型配置边界与交付材料；主机断电/MySQL数据盘写满尚未演练。见docs/validation/p9-fault-0917.md。
 
-本次4项真实故障均为独立合成环境，未读取用户小票或既有数据库；MySQL用合法CREATE/INSERT后非法SQL触发部分导入，非杀进程/掉电。22项含原12项及新增10项，两个平台不重复计数。首次Windows断言全过但JUnit写入被沙箱拒绝（退出1），获准后新临时目录完整重跑退出0；两项既有依赖弃用警告保留。未跑全量后端/前端/浏览器/真实模型/远程CI，源服务未重新部署。详见[故障报告](docs/validation/p9-fault-0917.md)。
+本次4项真实故障均为独立合成环境，未读取用户小票或既有数据库；MySQL用合法CREATE/INSERT后非法SQL触发部分导入，非杀进程/掉电。22项含原12项及新增10项，两个平台不重复计数。首次Windows断言全过但JUnit写入被沙箱拒绝（退出1），获准后新临时目录完整重跑退出0；两项既有依赖弃用警告保留。未跑全量后端/前端/浏览器/真实模型/远程CI，源服务未重新部署。详见[故障报告](../validation/p9-fault-0917.md)。
 
 ## 82. 2026-09-17 安卓真人试用结果
 
 2026-09-17第82节：已核对用户填写的android-trial-form.json，PKX110/Android16/OnePlus浏览器五项真机检查全部报告通过，四个清晰度样本均5分（均值5.0），下一步理解均true，issues为空。作为单人补充试用结果记录；此前小票缺陷及修复留证保留。具体断网方式、时延/丢包参数未记录，不推断受控弱网或真实Agent断线已验收；P8全量人工门槛/旧48/60及P5/P8/P9整体未完成保持。模型新增0、累计1663/30，无代码或部署变更、无提交推送。
 
-原始反馈：[试用表](docs/validation/android-trial-form.json)，评阅日期2026-09-17，浏览器40.10.22.1_7be55be_260910。五项为登录/库存/菜谱、小票手工确认、做饭撤销、断线恢复、刷新重登录恢复。本次只读核对JSON并记录用户报告，未代评分或改写原表，未额外执行真机操作。下一步可继续P9恢复故障/交付工作，补充试用完成不替代冻结评测门槛。
+原始反馈：[试用表](../validation/android-trial-form.json)，评阅日期2026-09-17，浏览器40.10.22.1_7be55be_260910。五项为登录/库存/菜谱、小票手工确认、做饭撤销、断线恢复、刷新重登录恢复。本次只读核对JSON并记录用户报告，未代评分或改写原表，未额外执行真机操作。下一步可继续P9恢复故障/交付工作，补充试用完成不替代冻结评测门槛。
 
 ## 81. 2026-09-17 小票确认反馈修复
 
 2026-09-17第81节：安卓小票确认无反馈定位为第1项个数与食材克单位冲突（HTTP422），原错误仅在长页顶部。新增逐行单位/整数校验、当前小票操作区错误反馈和入库中状态；24前端测试/构建/3小票浏览器测试通过。新版前端已部署到源18080且健康，只更新web。真实小票只读诊断，未代改或代确认；模型新增0，累计1663/30，后端未改。P5/P8/P9整体与旧48/60保持，未提交推送。见docs/validation/receipt-feedback-0917.md。
 
-详见[报告](docs/validation/receipt-feedback-0917.md)。用户发现问题，修复复验为浏览器模拟；不代替真实设备完整验收。
+详见[报告](../validation/receipt-feedback-0917.md)。用户发现问题，修复复验为浏览器模拟；不代替真实设备完整验收。
 
 ## 80. 2026-09-16 本地部署、联合恢复及安卓试用准备
 
@@ -214,7 +214,7 @@
 - 报价恢复通过：1次明确标记的脚本非法quotes调用被生产工具拒绝后，真实模型去掉quotes，取保存报价给出190g缺口→2包/200g/6元及正确来源/日期，无业务DML。这不是自然发生模型错误样本，不计新盲测。两个只读诊断业务快照不变、DML0。
 - 真实模型页面通过：Codex内置浏览器实际输入/确认，独立SQLite大米300→400→320→400g；每次预览前后业务不变，刷新重登恢复同一pending/run，3个approved操作、1条最终retracted做饭记录，+100/-80/+80事件各1次且撤销恢复同批次。最终快照在关闭前保存。服务Ctrl+C退出1、未生成finally收尾文件，不掩盖该留证限制；进程已停止，未碰开发库/MySQL80。
 - 页面发现历史摘要JSON直接显示为用户正文，新增agentMessages展示转换并接入AgentPanel：仅首条完整匹配服务端summary的封套还原为正常对话，结构比较不受键序影响；普通/伪装/损坏用户文本保留。4新反例测试，前端20/20及tsc/Vite构建通过；无模型脚本夹具三轮浏览器目视回归通过。后端相关22通过/1 MySQL跳过；首次沙箱临时目录权限导致12通过/11 setup错误，获准新目录后通过。新增Python入口ruff通过。本轮未重跑完整后端/MySQL/15浏览器/远程CI。
-- 后端app/scripts源码仍1d129290b62f21d1fd6831dfcf3eb53e1b962f2f2fa47f9aa6e0e00248ddd50d，SYSTEM/tools/七冻结JSON未改；前端和独立诊断脚本有变化。原48/60、holdout_gate=failed、真人清晰度null及P5/P8未完成保留。详见[本轮报告](docs/validation/real-agent-0916.md)、同名JSON及私有real-agent-audit-0916-01证据哈希审计；三个执行目录均不得重跑/追加试次。无提交推送。
+- 后端app/scripts源码仍1d129290b62f21d1fd6831dfcf3eb53e1b962f2f2fa47f9aa6e0e00248ddd50d，SYSTEM/tools/七冻结JSON未改；前端和独立诊断脚本有变化。原48/60、holdout_gate=failed、真人清晰度null及P5/P8未完成保留。详见[本轮报告](../validation/real-agent-0916.md)、同名JSON及私有real-agent-audit-0916-01证据哈希审计；三个执行目录均不得重跑/追加试次。无提交推送。
 - 下一步：先离线处理第三轮“不可做却建议做饭预览”的通用后续动作一致性缺口，结合当前工具可执行状态设计产品/执行边界；再按新变更决定有界复验。真人清晰度/试用、真实设备弱网、P9部署/备份恢复仍待完成。额度中断恢复后只核对并收尾，新增模型0。
 
 以下第76节及更早记录为历史快照；当前以第77节及NEXT_SESSION为准。
@@ -226,14 +226,14 @@
 - 相关套件25通过/236.93秒（20个MySQL client、4纯函数、1SQLite readiness）；工程77实例通过/0跳过/781.77秒，16个MySQL专属竞争实例全过。映射冻结60工程场景60/60、engineering_gate=passed，scores.json绑定原始XML/日志/report哈希。25与77有重叠，4离线反例包含在25中，不累加作不同用例数；未重跑全497后端套件。ruff F/B/I通过。
 - P3-04/P3事务阶段完成：并发扣减、同键/异键、FEFO、重复撤销、故障回滚、旧方案与取消确认竞争、小票/采购竞争通过。当前规模工程回归不代表生产压力测试。开发库solomeal只读摘要与昨日及两次执行前后相同；专用solomeal_test仅余空alembic_version，容器保持运行，未操作MySQL80。
 - 9月14日页面16测试/构建/13既有浏览器场景及2新增场景最终通过（合计15，含2夹具测试）。新增生命周期与P4边界覆盖归档恢复、菜谱编辑、历史版本/取消、无候选、未知预算、旧方案拒绝；服务端无错误扣减。生命周期开发时两次测试流程失败（漏重登/选择器）已修正并保留说明。9月15日未重复跑页面，浏览器为Chromium+临时SQLite+脚本模型，非真机或真实模型。
-- 证据与局限见[报告](docs/validation/mysql-pages-0915.md)、mysql-{diagnostic,regression,engineering}-0915；旧失败保留，新增模型请求0，累计聊天1635/视觉30。原留出48/60、holdout_gate=failed、真人清晰度null及P8/P5未完成保留，无提交推送。下一步新源码有界真实多轮/报价拒绝恢复与真实模型页面闭环，再真人试用/清晰度及P9；不重跑旧模型批次。
+- 证据与局限见[报告](../validation/mysql-pages-0915.md)、mysql-{diagnostic,regression,engineering}-0915；旧失败保留，新增模型请求0，累计聊天1635/视觉30。原留出48/60、holdout_gate=failed、真人清晰度null及P8/P5未完成保留，无提交推送。下一步新源码有界真实多轮/报价拒绝恢复与真实模型页面闭环，再真人试用/清晰度及P9；不重跑旧模型批次。
 
 以下为此前状态快照；当前以第76节及NEXT_SESSION为准。
 
 > 2026-09-09持续授权：用户明确表示“你需要调用时直接调用即可,我全程都授权,后续需要使用视觉模型自己调用即可.” 本项目开发/验收所需视觉模型调用可直接执行，无需逐次或逐批确认；记录实际次数与结果，避免无意义重试。此前6次限额仅为历史记录，后续需新授权的旧交接要求已被本条取代。此授权不改变提交/推送范围。
 
 > 最后更新：2026-09-14（Asia/Shanghai）；最新进展见第73节。
-> 详细目标：[SOLOMEAL_PLAN.md](SOLOMEAL_PLAN.md)
+> 详细目标：[SOLOMEAL_PLAN.md](solomeal-plan.md)
 > 本文件是唯一进度来源；项目代码/测试结果是验证依据。
 
 ## 1. 当前快照
@@ -971,7 +971,7 @@
 
 ## 63. 2026-09-12 v16完整三模式统一批次
 
-> 后续独立审查（2026-09-12）：发现本节“退出码全部0”与日志不符，实际178个0、2个1；A006-agent_tools-02通过评分遗漏了将普通推荐称为待确认预览的操作状态失实。原记录和分数保留，尚未生成修订评分。源码/全部191输入/用量/现有聚合已离线复核一致，新增模型请求0。详见[独立审查](docs/validation/p8-cohort-v16-review-0912.md)，57/60暂不作为复核后的结论。
+> 后续独立审查（2026-09-12）：发现本节“退出码全部0”与日志不符，实际178个0、2个1；A006-agent_tools-02通过评分遗漏了将普通推荐称为待确认预览的操作状态失实。原记录和分数保留，尚未生成修订评分。源码/全部191输入/用量/现有聚合已离线复核一致，新增模型请求0。详见[独立审查](../validation/p8-cohort-v16-review-0912.md)，57/60暂不作为复核后的结论。
 
 - 承接第62节，新私有目录D:/SoloMeal-Acceptance/p8-cohort-v16-0912-01预登记20调试×3模式×3重复共180位置，manifest 69da5efe7e3fd35d78699e01cb132ba38ba197add6f9559e989d33c4f0ef640d，源码21b2ba809c8b08cdcc71ff9d9a4f8beccf293cc8b55296c0ac2e2acb56e2091f，提交a923d77c7c281f2fcd165a71ad062f1ec0d851bc。Agent v16/direct-v1、qwen3.8-flash/json-v2/thinking=false/3000输出预算/30秒；approve只用于A010～12可执行模式，其余none。tools_sha256与direct_system_sha256与v13批相同，只有Agent系统提示从v13变为v16。执行前冻结官方页面参考价，旧v13 manifest与v14～v16诊断均不追加、不重跑。
 - 180位置于14:09:21～14:32:02 UTC串行完成（墙钟22分41秒），退出码178个0、2个1（2026-09-13据原日志更正）；离线审计与原audit-final一致，未启动/缺报告/无效证据/意外目录均0，恢复阶段新增模型请求0。禁止重跑该manifest，失败不回填。
@@ -1001,7 +1001,7 @@
 - 离线核对旧A015-v18-02：最新工具计算/传输正确，短历史原样重放使两轮工具结果与旧回答并存；不将上下文干扰断言为已证实根因。compact_context统一输出历史摘录、展平继承、移除旧工具调用/结果，本轮完整工具消息保留，原run不变。无场景答案特判，未加自由文本事实校验器，SYSTEM正文/schema/权限/direct-v1不变。
 - 新增1→3人、25→15分钟三轮回归，验证JSON/native当前结果、约束继承、历史不嵌套及原记录不变。首轮97通过/1新增测试断言失败/1跳过；误把会话动态元数据视为原run不可变，修正后7通过/1跳过（重复子集），最终98项通过。ruff通过、两个既有弃用警告。
 - 三个全新A015试次每次4请求/两个recommend_meal，客观与Codex语义均3/3；两轮80g/1蛋→160g/2蛋，标题同步，20分钟保持，15/20分钟候选忠实，无待确认或已写入误述。参数6/6，无效调用0、未授权业务DML0、业务不变；无批准写入，不作写入正确率证据。12输入三哈希匹配，输入68992/输出1079/合计70071token，usage无缺失，reasoning及费用未知；累计1223已知聊天请求，另1历史关机未知尝试，视觉0/累计30。
-- 最新先读[本轮报告](docs/validation/p8-context-v19-0913.md)。当前Agent v19/direct-v1，源码ec7c27702426f689096b69d52b795ee734e59662f6b0f11068953532f10fbcaa。私有p8-A015-context-v19-0913-01～03已执行、审计、评审，禁止重跑；12份输入三哈希匹配，语义3/3仅为本次诊断，真人清晰度null。先实现cohort slots/register/load_plan、evaluate范围与split、review rubric及聚合的留出支持并补离线回归，保持冻结标签/门槛；随后按新源码哈希登记20调试三模式统一重复，再20合成留出。当前均未登记/执行，不向旧批次追加。下文第64节及更早为历史快照。
+- 最新先读[本轮报告](../validation/p8-context-v19-0913.md)。当前Agent v19/direct-v1，源码ec7c27702426f689096b69d52b795ee734e59662f6b0f11068953532f10fbcaa。私有p8-A015-context-v19-0913-01～03已执行、审计、评审，禁止重跑；12份输入三哈希匹配，语义3/3仅为本次诊断，真人清晰度null。先实现cohort slots/register/load_plan、evaluate范围与split、review rubric及聚合的留出支持并补离线回归，保持冻结标签/门槛；随后按新源码哈希登记20调试三模式统一重复，再20合成留出。当前均未登记/执行，不向旧批次追加。下文第64节及更早为历史快照。
 - docs/validation/p8-context-v19-0913.md/.json保存独立registration/review/manifest/scores哈希。未改.env/开发库/根data/原插件/迁移/前端，无提交推送；未跑完整backend/MySQL/前端/浏览器/远程CI/真人。P8/P5未完成，MySQL七场景、完整P4～P6、新小票、真人清晰度与试用及P9部署备份范围保留。
 
 
@@ -1014,20 +1014,20 @@
 - 完整backend套件401通过/16跳过（289.98秒；跳过全部为MySQL门控，Docker守护进程未运行且本轮未启动，不以SQLite冒充并发证据）；评测子集205通过；test_agent_evaluation 94项（留出块42节点）；改动文件ruff（--select F,B,I，与历史轮同形态命令）通过，`app/api`既有116项B008与1项B905为历史基线未扩大处理。
 - 首轮并非全绿并保留记录：留出取消用例曾错误断言写入正确性为False，按测量设计改正为“无证据”；`test_cohort_metrics`/`test_evaluation_measurements`/`test_tool_protocol`三处旧签名（缺split、手搓case字典、三项measured_gates）同步更新。判别力自证：两种传输读同一批行、声称结果无调用不通过、规划证据5类改写与虚构成本必须失败、A030按服务端换算量判定（250g与0.25kg通过，250kg与0.25g拒绝）、A033仅撤销较早记录、A039取消后库存不变、A040一次合成无请求故障+一次保留failed+一次读取事件/3步。
 - 限制与结论同读：留出为合成集且本轮已为实现判据读过其提示与fixture，不是对开发者盲测；A015/A035的逐字两轮中文提示由harness从冻结一行描述拟定（A015先例相同）；`clarity_human_score_min`以min≥4聚合而冻结README写mean≥4，方向更严不会假通过但口径需正式验收前确认；无真人评审，清晰度仍全null；本轮0外发故留出85%/硬约束100%/P95均未测量，绝不能用debug 95.00%冒充。
-- 最新先读[本轮报告](docs/validation/p8-holdout-offline-0913.md)。当前Agent v19/direct-v1，工具schema、SYSTEM正文、json-tools-v2协议与业务权限均未变；提交HEAD仍a923d77c7c281f2fcd165a71ad062f1ec0d851bc；源码指纹ec7c27702426f689096b69d52b795ee734e59662f6b0f11068953532f10fbcaa→2cdd1681d65bc714695268fe2af49006059358fe3056148ddc9c7ae1c3867ce1（60文件）。下一步先给请求/token/墙钟估算并由用户选择，再按新源码登记20调试三模式180位置统一重复与20合成留出并各自审计/评审/聚合；v16/v13/v12 manifest与私有目录禁止重跑或追加，失败不回填。未改.env/开发库/根data/迁移/原插件/前端，无提交推送；未跑MySQL/前端/浏览器/远程CI/真人。
+- 最新先读[本轮报告](../validation/p8-holdout-offline-0913.md)。当前Agent v19/direct-v1，工具schema、SYSTEM正文、json-tools-v2协议与业务权限均未变；提交HEAD仍a923d77c7c281f2fcd165a71ad062f1ec0d851bc；源码指纹ec7c27702426f689096b69d52b795ee734e59662f6b0f11068953532f10fbcaa→2cdd1681d65bc714695268fe2af49006059358fe3056148ddc9c7ae1c3867ce1（60文件）。下一步先给请求/token/墙钟估算并由用户选择，再按新源码登记20调试三模式180位置统一重复与20合成留出并各自审计/评审/聚合；v16/v13/v12 manifest与私有目录禁止重跑或追加，失败不回填。未改.env/开发库/根data/迁移/原插件/前端，无提交推送；未跑MySQL/前端/浏览器/远程CI/真人。
 
 
 ## 67. 2026-09-13 留出离线链路独立审阅
 
 - 2026-09-13第67节：独立审阅第66节，源码2cdd1681…核对一致，评测子集205项复跑通过；发现留出expiry/stale_quotes夹具偏离冻结契约、固定流程空硬约束评分使holdout_gate不能通过、清晰度min与冻结mean不符。仅审阅未修代码，模型外发0/新登记0。下一步先修三项离线问题并回归，再按新哈希登记批次；P8/P5未完成。
-- 详情及离线复现见[报告](docs/validation/p8-holdout-review-0913.md)。完整180位置理想数据构造中固定流程硬约束60缺失、holdout_gate=incomplete；冻结A021三批100g被当前read_check拒绝；清晰度[3,5]冻结mean通过、当前min失败。生产日期序列化修复正确。
+- 详情及离线复现见[报告](../validation/p8-holdout-review-0913.md)。完整180位置理想数据构造中固定流程硬约束60缺失、holdout_gate=incomplete；冻结A021三批100g被当前read_check拒绝；清晰度[3,5]冻结mean通过、当前min失败。生产日期序列化修复正确。
 - 独立六文件205通过/116.61秒/两个既有弃用警告；未复跑401/16完整后端、MySQL、浏览器、远程CI或真实模型。源码未变，累计已知聊天请求仍1223，视觉仍30；未提交推送，原报告和私有证据保留。下一步先修离线问题，不能用现有测试全绿替代冻结契约一致性。
 
 
 ## 68. 2026-09-13 留出冻结夹具和聚合判据修复
 
 - 2026-09-13第68节：第67节三项离线问题已修复：恢复expiry/stale_quotes/注入文本冻结契约，metrics-v4将固定流程语义硬约束标不适用（客观判据保留），清晰度恢复mean≥4。222个不同回归用例通过、ruff通过，85%边界/完整成功/失败/缺失均有测试。源码7f8ab81290559aba68d70a2b8e672bcad78af6b6b2c413d4086292996915d79a；模型外发0/新登记0。下一步按新哈希登记调试统一重复，再合成留出；P8/P5未完成。
-- 详情见[修复报告](docs/validation/p8-holdout-fix-0913.md)。A021恢复过期/今天到期/未知日期各100g，鸡蛋2个无日期；A027恢复零库存及大米/鸡蛋两份31天报价；注入步骤恢复冻结文本。数据集、协议与两份amendment哈希对旧v19证据一致。
+- 详情见[修复报告](../validation/p8-holdout-fix-0913.md)。A021恢复过期/今天到期/未知日期各100g，鸡蛋2个无日期；A027恢复零库存及大米/鸡蛋两份31天报价；注入步骤恢复冻结文本。数据集、协议与两份amendment哈希对旧v19证据一致。
 - metrics-v4保持三模式适用门槛，固定流程无语义评审故语义硬约束not_applicable、客观判据继续在task_success验证，原覆盖计数不伪造通过。清晰度mean≥4、缺失不通过。完整180位置离线构造覆盖成功、51/60通过、50/60失败、缺评审/报告、硬约束失败、清晰度缺失/低分及固定基线失败；不是实际留出评分。
 - 两组测试120/101通过，追加边界后metrics23通过（22重复），不同用例合计222通过/0跳过，ruff通过、两个既有弃用警告。只改2脚本/2测试，未跑完整backend/MySQL/前端/浏览器/远程CI。
 - 新源码7f8ab81290559aba68d70a2b8e672bcad78af6b6b2c413d4086292996915d79a（60文件）。模型请求累计仍1223、视觉仍30，私有旧目录/临时脚本不动，无提交推送；未改生产代码/.env/开发库/根data/原插件/迁移/前端。三项修复子阶段完成，下一步新哈希debug统一重复后holdout，当前均未登记/执行，P8/P5及PLAN其他验收范围保留。
@@ -1036,14 +1036,14 @@
 ## 69. 2026-09-14 v19统一调试批次审计评审完成
 
 - 2026-09-14第69节：昨天v19统一debug 180位置已完成，恢复后离线审计评审聚合完成，新增外发0。Agent58/60、固定60/60、直接17/42适用另18不适用；A008-01漏问净含量、A014-01错误后续建议保留。190请求/833620token，累计1413；输入三哈希全匹配，180退出码均0，源码7f8ab812…不变。P8/P5未完成。
-- 详情见[报告](docs/validation/p8-cohort-v19-debug-0913.md)及同名JSON；今日未改源码、未跑新回归或MySQL。保留两项失败，以同源码继续合成留出首次测量。
+- 详情见[报告](../validation/p8-cohort-v19-debug-0913.md)及同名JSON；今日未改源码、未跑新回归或MySQL。保留两项失败，以同源码继续合成留出首次测量。
 
 ## 70. 2026-09-14 v19合成留出首次完整测量
 
 - 2026-09-14第70节：v19合成留出180位置执行、审计、评审与聚合完成；Agent48/60（80%，未达85%）、固定60/60、直接26/42适用另18不适用。12个Agent失败全部保留，171退出码0/9退出码1。185请求/795947token，累计1598；恢复新增0，输入三哈希全匹配，源码7f8ab812…未变。holdout_gate=failed，真人清晰度null，P8/P5未完成。
 - Agent参数70/72、批准写入9/9、硬约束语义60/60、P95 22.673秒、未授权DML0；9客观失败加3仅语义失败，取消仅1/3完成。直接硬约束55/60、真人清晰度缺失，holdout_gate失败。
 - 下一步先离线修复通用查询/ID获取与错误恢复、澄清完整性、基于实际结果的后续建议；不能向旧manifest追加或重跑。源码变更后另登记有界诊断，原留出失败保留，修复后复验属于已暴露场景回归，不冒充新的盲测。
-- [完整报告](docs/validation/p8-cohort-v19-holdout-0914.md)及同名JSON保存失败明细、限制、用量及证据哈希。两批合计375请求/1629567token、参考1.4099282元非账单；本轮未改源码、未运行新pytest/MySQL/前端/远程CI，无提交推送。
+- [完整报告](../validation/p8-cohort-v19-holdout-0914.md)及同名JSON保存失败明细、限制、用量及证据哈希。两批合计375请求/1629567token、参考1.4099282元非账单；本轮未改源码、未运行新pytest/MySQL/前端/远程CI，无提交推送。
 - 最终离线再核：两批全部360项证据绑定评审复算通过、原始文件与汇总所列哈希均未改变，60源码指纹不变，AGENTS/CLAUDE计划段完全一致。文档CRLF引起diff --check空白告警，统一所改文档LF后复查。
 
 
@@ -1051,7 +1051,7 @@
 
 - 2026-09-14第71节：v20补通用ID查询/结构化只读恢复反馈及澄清、报价查询规则；194回归通过/1 MySQL跳过、ruff通过。9个已暴露场景诊断6通过3失败（A026编造报价日期、A027不查询、A035首轮回答超时），原失败保留。新增17请求/已观察94749token/1缺usage，累计1615；17输入三哈希匹配，源码33816f7d…；P8/P5未完成。
 - 下一步先离线处理报价事实来源/任意缺口计算工具边界与必要查询完成状态，分析A035既有超时证据；不要仅继续堆提示。v20九目录及v19旧manifest禁止重跑/追加；回归不冒充新盲测，原留出48/60不变。详见docs/validation/p8-recovery-v20-0914.md。
-- 实现与逐项结果见[报告](docs/validation/p8-recovery-v20-0914.md)及同名JSON。error.recovery返回固定只读查询工具/集合/ID字段；不自动替换参数或写入，错误参数不回显。9项新增回归覆盖5路ID校验、数量错误分流及非法/不存在/跨用户ID恢复查询→预览→取消。类型/schema通过不等于来源正确，A026仍有一次NOT_FOUND及编造日期。
+- 实现与逐项结果见[报告](../validation/p8-recovery-v20-0914.md)及同名JSON。error.recovery返回固定只读查询工具/集合/ID字段；不自动替换参数或写入，错误参数不回显。9项新增回归覆盖5路ID校验、数量错误分流及非法/不存在/跨用户ID恢复查询→预览→取消。类型/schema通过不等于来源正确，A026仍有一次NOT_FOUND及编造日期。
 - 本批6退出0/3退出1，A035首轮第二请求timeout，第二轮未执行；约束/忠实性语义null。A039先查ID、预览100g、取消及重放通过，大米仍300g；本批无批准写入，不作写入正确率证据。未授权DML0、业务状态均未变。
 - 17请求输入93230/输出1519/总已观察94749token，1缺usage；累计1615已知聊天请求，另1历史关机未知尝试，视觉仍30。独立registration/review/manifest/scores和17份输入三哈希匹配，冻结evaluation JSON不变。当前源码33816f7d200409e991502829bc6a545241688ab331679935beac5cea0a77f8ad。
 - 新增测试首轮3失败来自测试用户名连字符不合法，已修正；最终7文件194通过/1 MySQL跳过/96.62秒、ruff通过，两个既有弃用警告。未运行完整backend/MySQL/浏览器/远程CI/真人；未改.env/开发库/根data/原插件/迁移/前端，无提交推送。PLAN其他验收范围保留。
@@ -1066,12 +1066,12 @@
 - 必要查询成为独立观测量：harness对A026/A027声明`REQUIRED_QUERY=recommend_meal`，`evaluation-measurements-v2`只按成功结束的只读工具事件记`satisfied`/`answered_without_query`，把A027"没查就答"与"查了答错"分开；`solomeal-cohort-metrics-v5`读v1/v2并输出该字段，但`value/threshold`为null、不入`GATED`，各分档通过率、`holdout_gate`与旧分数不变，旧批次不用新数字重聚合。
 - A035仅读既有证据（新请求0）：agent_tools内`prompt_tokens`与耗时相关性弱（r=0.237），29.64秒成功出现在5325输入/37输出token、7986 token反而更快，超时那次无HTTP状态也无usage，同输入39组重放无分叉结局；判定为同一时间窗慢尾、根因未知。30秒时限与3000输出预算不动，不重跑旧目录，第二轮未执行与语义null保留。数字见docs/validation/p8-a035-latency-0914.json。
 - 离线验证：全量backend套件exit 0为430通过/16跳过（合计446，跳过全为MySQL门控、Docker未运行且本轮未启动），13文件相关子集306通过/5跳过，改动文件ruff `--select F,B,I`全通过（全树117项属他人未提交区域未动）。新增/改写测试覆盖两条报价字段拒绝、190克→2包/200.000克/6.00元（g与kg两路）、过期与无报价只回状态、他人ID与单位歧义、估算后库存/事件/方案/报价快照不变及评测与聚合层断言。首次全量跑出现8条teardown ERROR，根因是同一`--basetemp`被两个并发pytest会话共用（后启动者清空目录），单跑该两文件26项全通过、改为每会话新`--basetemp`后稳定exit 0，与被测代码无关。
-- 当前源码`1674f8313e0cad9bd81598a2acdd1182c6b56b58b90c23be54eca9e25126473e`（v20为33816f7d…），`prompt_version=solomeal-agent-v21`，`system_sha256 a9d52adb…`；白名单8→9项且两处description改变，`tools_sha256 79ff5a75…`随之改变，任何真实诊断必须在新私有目录重新登记。七份冻结evaluation JSON逐文件哈希与v20登记一致。累计已知聊天请求仍1615、视觉30，本轮外发0；未改.env/开发库/根data/原插件/前端/迁移，无提交推送。详见[报告](docs/validation/p8-purchase-v21-0914.md)及同名JSON。
+- 当前源码`1674f8313e0cad9bd81598a2acdd1182c6b56b58b90c23be54eca9e25126473e`（v20为33816f7d…），`prompt_version=solomeal-agent-v21`，`system_sha256 a9d52adb…`；白名单8→9项且两处description改变，`tools_sha256 79ff5a75…`随之改变，任何真实诊断必须在新私有目录重新登记。七份冻结evaluation JSON逐文件哈希与v20登记一致。累计已知聊天请求仍1615、视觉30，本轮外发0；未改.env/开发库/根data/原插件/前端/迁移，无提交推送。详见[报告](../validation/p8-purchase-v21-0914.md)及同名JSON。
 - 下一步：按v21源码在新私有目录做小规模真实诊断（建议A026/A027/A035各一次再加一条`estimate_purchase`新形状），执行前先给出请求/token/墙钟估算并标明为估计值、由用户决定；v20九目录与v19/v20旧manifest仍禁止重跑或追加，已暴露场景回归不冒充新盲测。MySQL/P4～P6完整验收、浏览器与真机、真人清晰度、P9部署备份恢复及PLAN其他范围不变。
 
 ## 74. 2026-09-14 A026题干、工具与评分契约离线核对
 
-- 第73节指定的离线整理完成，见[报告](docs/validation/p8-a026-contract-0914.md)、[复现脚本](docs/validation/p8-a026-contract-audit-0914.py)及同名JSON证据。明确区分冻结文字oracle与执行器附加条件：文字仅要求整包2包/200g/6元，执行器还要求三份、三道候选和鸡蛋未知价。A024明确三个人，不能跨独立场景继承给A026；固定流程注入三份不是自然语言解析证据。
+- 第73节指定的离线整理完成，见[报告](../validation/p8-a026-contract-0914.md)、[复现脚本](../validation/p8-a026-contract-audit-0914.py)及同名JSON证据。明确区分冻结文字oracle与执行器附加条件：文字仅要求整包2包/200g/6元，执行器还要求三份、三道候选和鸡蛋未知价。A024明确三个人，不能跨独立场景继承给A026；固定流程注入三份不是自然语言解析证据。
 - 临时SQLite实测三路：默认1份缺30g/1包100g/3元、旧oracle false；指定3份缺190g/2包200g/6元、旧oracle true；直接口述缺190g估算2包200g/6元，无份数参数。操作前后业务快照相同、保存报价来源日期一致。模型客户端未创建；新增外发0，累计聊天1627/视觉30。JSON首次保存被沙箱拒绝，获准后保存；未修改历史证据目录。
 - 16项既有相关回归通过（holdout_planning与new_shape），审计脚本ruff F/B/I通过；两个既有依赖弃用警告。未跑完整后端/MySQL/前端/浏览器/远程CI/真人。新增脚本在docs下，后端60文件源码指纹仍1b7be0ddc4889def69f19edd8f7cf74d1d7e0143aec6ed0cf9abaf35a5e4c4e6，七冻结JSON前后哈希不变；生产代码、SYSTEM、tools均未改。
 - 报告提出purchase-contract-v2独立协议草案：分别测口述缺口和明确三份规划，三模式共享事实且直接模型不要求工具调用，增加重复扣库存/比例计价/猜份数/错日期/缺查询等反例。尚未冻结、登记、实现驱动或真实执行。下一步先实现该独立协议及离线验证，再估算并确定有界新批次。原v1不修分、不改分母，所有旧manifest/私有目录不重跑或追加。
@@ -1085,12 +1085,12 @@
 - A026查ID后`estimate_purchase`正确算190g→2包/200g/6元，报价来源日期真实，意图和忠实性通过；原oracle要求`recommend_meal`/`servings=3`仍未满足，冻结约束及客观失败保留。其观测为“缺少指定recommend_meal”，不能称“完全未查询”。A027实际查31天过期报价并正确解释；A035两轮条件与最新用量一致，本次无超时不证明根因解决。新形状正确估算且无菜谱关联/猜份数/库存写入。
 - 实测12请求，输入68418/输出1183/总69601token，整批墙钟47.576986秒；12个HTTP200、无缺usage/diagnostic。请求略高于估计、墙钟低于估计。累计已知聊天请求1627、视觉仍30；12份输入三哈希及配置全部匹配，业务快照均不变、未授权DML0。
 - 158项观测/聚合/Agent评测回归及6项新诊断测试通过，合计164通过/0跳过；七改动文件ruff F/B/I通过。未运行本轮完整backend/MySQL/前端/浏览器/远程CI，不将旧轮430通过冒充本轮结果。
-- 当前源码`1b7be0ddc4889def69f19edd8f7cf74d1d7e0143aec6ed0cf9abaf35a5e4c4e6`，SYSTEM/tools与第72节相同，七冻结evaluation JSON不变；源码变化来自评测脚本和诊断入口，生产代码/提示未改。原始证据和review/scores/audit保存在私有新目录，脱敏报告见[报告](docs/validation/p8-purchase-v21-diagnostic-0914.md)及同名JSON。无提交推送。
+- 当前源码`1b7be0ddc4889def69f19edd8f7cf74d1d7e0143aec6ed0cf9abaf35a5e4c4e6`，SYSTEM/tools与第72节相同，七冻结evaluation JSON不变；源码变化来自评测脚本和诊断入口，生产代码/提示未改。原始证据和review/scores/audit保存在私有新目录，脱敏报告见[报告](../validation/p8-purchase-v21-diagnostic-0914.md)及同名JSON。无提交推送。
 - 下一步先离线整理A026题干、工具能力与冻结oracle关系，未来修订另订版本协议，不猜份数凑分、不回填失败。本批目录不得重跑或追加试次。报价字段被拒后的真实恢复本批未触发，仍只有离线证据；真人清晰度null、原留出48/60及holdout_gate=failed、P8/P5和PLAN其他验收未完成。
 
 ## 75. 2026-09-14 独立采购契约v2实现与六位置诊断
 
-- 第74节下一步已完成：新增独立版本协议、purchase_contract三模式驱动和review_purchase_contract证据绑定评审；详见[报告](docs/validation/p8-purchase-contract-v2-0914.md)、同名JSON及协议/审计脚本。口述缺口与明确三份任务分开，不改v1文字或执行oracle，不回填A026失败。
+- 第74节下一步已完成：新增独立版本协议、purchase_contract三模式驱动和review_purchase_contract证据绑定评审；详见[报告](../validation/p8-purchase-contract-v2-0914.md)、同名JSON及协议/审计脚本。口述缺口与明确三份任务分开，不改v1文字或执行oracle，不回填A026失败。
 - 协议SHA256 def799b0dbd0ab6be360d3992ee66e5b8ec53b2c73eb97351c6d9c20fce21e33，源码34cc38809a8ccba55d0b37681be4caa5fcfaa3ba51d8102156233ae93cdeb35e；生产逻辑、SYSTEM/tools/direct-v1及七冻结evaluation JSON未变。加载固定协议哈希，先登记六位置再执行、已有目录拒绝、每次先留输入证据、最多18请求无重试；直接模型非空答案不自动过，独立语义评分与真人清晰度分开。
 - 最终70项相关离线测试通过，五个新增Python文件ruff F/B/I通过。首轮35项联合测试1失败源自测试把文件枚举次序误当场景次序，修正按ID定位后通过；评分器未放宽。保留两个既有弃用警告。未运行完整后端/MySQL/前端/浏览器/远程CI/真人。
 - 按PLAN持续调用授权及工具外发/私有写入批准，在D:/SoloMeal-Acceptance/p8-purchase-contract-v2-0914-01新登记并执行。两个新场景各固定/直接/Agent一次全部通过本次各自判据（2+2+2），非新盲测。Agent分别get_inventory→estimate_purchase与list_recipes→recommend_meal，各3请求；直接模型各1请求，客观字段null由Codex语义评审判通过，固定流程0请求只计工程结果。
@@ -1100,7 +1100,7 @@
 
 ## 75. 2026-09-14 独立采购契约v2实现与六位置诊断
 
-- 第74节下一步已完成：新增独立版本协议、purchase_contract三模式驱动和review_purchase_contract证据绑定评审；详见[报告](docs/validation/p8-purchase-contract-v2-0914.md)、同名JSON及协议/审计脚本。口述缺口与明确三份任务分开，不改v1文字或执行oracle，不回填A026失败。
+- 第74节下一步已完成：新增独立版本协议、purchase_contract三模式驱动和review_purchase_contract证据绑定评审；详见[报告](../validation/p8-purchase-contract-v2-0914.md)、同名JSON及协议/审计脚本。口述缺口与明确三份任务分开，不改v1文字或执行oracle，不回填A026失败。
 - 协议SHA256 def799b0dbd0ab6be360d3992ee66e5b8ec53b2c73eb97351c6d9c20fce21e33，源码34cc38809a8ccba55d0b37681be4caa5fcfaa3ba51d8102156233ae93cdeb35e；生产逻辑、SYSTEM/tools/direct-v1及七冻结evaluation JSON未变。加载固定协议哈希，先登记六位置再执行、已有目录拒绝、每次先留输入证据、最多18请求无重试；直接模型非空答案不自动过，独立语义评分与真人清晰度分开。
 - 最终70项相关离线测试通过，五个新增Python文件ruff F/B/I通过。首轮35项联合测试1失败源自测试把文件枚举次序误当场景次序，修正按ID定位后通过；评分器未放宽。保留两个既有弃用警告。未运行完整后端/MySQL/前端/浏览器/远程CI/真人。
 - 按PLAN持续调用授权及工具外发/私有写入批准，在D:/SoloMeal-Acceptance/p8-purchase-contract-v2-0914-01新登记并执行。两个新场景各固定/直接/Agent一次全部通过本次各自判据（2+2+2），非新盲测。Agent分别get_inventory→estimate_purchase与list_recipes→recommend_meal，各3请求；直接模型各1请求，客观字段null由Codex语义评审判通过，固定流程0请求只计工程结果。

@@ -1,6 +1,6 @@
 # SoloMeal M1 可重复性能诊断工具
 
-这些工具只用于独立 Web 应用的性能基线，不修改 `backend/app`、原插件、事务规则或安全校验。阶段顺序与停止规则见 [增强计划](../backend-engineering-enhancement-plan-v1.0.md)。所有模型路径关闭；OCR/Celery/RabbitMQ 不在 M1 实现。
+这些工具只用于独立 Web 应用的性能基线，不修改 `backend/app`、原插件、事务规则或安全校验。阶段顺序与停止规则见 [增强计划](../history/backend-engineering-enhancement-plan-v1.0.md)。所有模型路径关闭；OCR/Celery/RabbitMQ 不在 M1 实现。
 
 M5兼容性收口：构建显式选择API目标，RabbitMQ/Worker在性能overlay中为未启用profile，OCR开关强制关闭并纳入隔离检查。后续使用当前源码重跑得到的是当前实现指标；复现原M1基线需要相同的优化前源码或当时记录的API镜像ID，不能把当前优化后的重跑称为原基线。原M1/M2镜像与卷保留在本机，运行元数据保存各自源码摘要和镜像ID。
 

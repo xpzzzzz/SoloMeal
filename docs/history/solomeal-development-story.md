@@ -70,4 +70,4 @@
 
 ---
 
-事实参考：[架构决策](architecture.md)、[上游复用边界](upstream.md)、[MySQL 验收](validation/mysql-pages-0915.md)、[报价边界修复](validation/p8-purchase-v21-0914.md)、[推荐响应诊断](validation/recommendation-diagnostic-0916.md)、[小票反馈修复](validation/receipt-feedback-0917.md)、[部署恢复](validation/deployment-restore-0916.md)、[最新状态](../SOLOMEAL_STATUS.md)。
+事实参考：[架构决策](../architecture.md)、[上游复用边界](../upstream.md)、[MySQL 验收](../validation/mysql-pages-0915.md)、[报价边界修复](../validation/p8-purchase-v21-0914.md)、[推荐响应诊断](../validation/recommendation-diagnostic-0916.md)、[小票反馈修复](../validation/receipt-feedback-0917.md)、[部署恢复](../validation/deployment-restore-0916.md)、[最新状态](solomeal-status.md)。

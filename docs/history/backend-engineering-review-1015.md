@@ -4,7 +4,7 @@
 
 ## 范围
 
-初始338个新增/修改文件、约32MB，大部分体积来自合成压测原始证据。机器清单及摘要见[change-manifest.json](validation/backend-m5-1015-01/change-manifest.json)。已在隔离Git工作树核对并发布，原工作区和已有未提交改动保留。清单对应初始交审快照，后续代理/测试修复及最终文档由PR提交记录追踪。
+初始338个新增/修改文件、约32MB，大部分体积来自合成压测原始证据。机器清单及摘要见[change-manifest.json](../validation/backend-m5-1015-01/change-manifest.json)。已在隔离Git工作树核对并发布，原工作区和已有未提交改动保留。清单对应初始交审快照，后续代理/测试修复及最终文档由PR提交记录追踪。
 
 - 推荐/首页/菜谱的批量读取与请求内复用，性能脚本及原始对照。
 - MySQL持久任务/outbox、RabbitMQ/Celery、执行令牌与重试、微秒精度迁移。
@@ -12,7 +12,7 @@
 - 小票页面状态、模式及人工核对；同时包含此前已经保留并测试过的前端精简改动及相关记录，避免把未经完整验证的拼接版本送入CI。
 - 正式Compose/分目标镜像、备份/恢复保护、CI集成、自动化和交付文档。
 
-不含私有env/凭据、原始小票/OCR正文、Docker虚拟盘备份或五个历史ACL锁定目录。初始扫描记录保留；最终扫描覆盖全部发布文件与新增M5证据，排除已在main存在的固定字符占位密码后，无私有值或私有图片/备份命中，见[最终扫描](validation/backend-m5-1015-01/final-credential-scan.json)。
+不含私有env/凭据、原始小票/OCR正文、Docker虚拟盘备份或五个历史ACL锁定目录。初始扫描记录保留；最终扫描覆盖全部发布文件与新增M5证据，排除已在main存在的固定字符占位密码后，无私有值或私有图片/备份命中，见[最终扫描](../validation/backend-m5-1015-01/final-credential-scan.json)。
 
 ## 已取得的证据
 
@@ -34,7 +34,7 @@ Docker原盘已保留，停机副本经SHA256校验存于仓库外私有目录�
 
 本地联合备份已实际完成并包含12条任务及模式/OCR证据列，manifest和归档摘要通过；未执行恢复验收。验证项目随后停止保留卷，原18088仍live/ready200。
 
-CI的`receipt-pipeline`已经接入正式镜像构建、空权重卷、MySQL/RabbitMQ/Celery/CPU三模式、冲突与失败、人工入库、采购/做饭/撤销，以及在空Broker中恢复未发布任务。视觉端只使用封闭合成Mock。本次已实际执行通过，摘要见[最终CI](validation/backend-m5-1015-01/ci-r2-complete.json)与[集成恢复](validation/backend-m5-1015-01/ci-r2-pipeline.json)。
+CI的`receipt-pipeline`已经接入正式镜像构建、空权重卷、MySQL/RabbitMQ/Celery/CPU三模式、冲突与失败、人工入库、采购/做饭/撤销，以及在空Broker中恢复未发布任务。视觉端只使用封闭合成Mock。本次已实际执行通过，摘要见[最终CI](../validation/backend-m5-1015-01/ci-r2-complete.json)与[集成恢复](../validation/backend-m5-1015-01/ci-r2-pipeline.json)。
 
 ## 提交与PR草案
 
