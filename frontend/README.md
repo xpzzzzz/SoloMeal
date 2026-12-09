@@ -40,4 +40,4 @@ npm run e2e            # 构建后串行运行 e2e/*.test.mjs
 
 首次运行 e2e 前安装浏览器：`npx playwright install chromium`（Linux 上加 `--with-deps`）。每个 e2e 文件会在空闲端口上启动一个隔离的后端夹具（`../backend/scripts/browser_fixture.py`，临时 SQLite、脚本模型、只监听 127.0.0.1），不调用真实模型。夹具默认用 `../backend/.venv` 里的 Python，也可以用 `SOLOMEAL_PYTHON` 指定。截图写到被忽略的 `.tmp-e2e/`。
 
-`e2e/deployed-*.mjs` 两个脚本不属于自动套件，是针对已部署环境手动运行的检查。
+`e2e/deployed-*.mjs` 和 `e2e/deployment-smoke.mjs` 不属于自动套件，是针对已部署环境手动运行的检查；`receipt-*-live` 几个用例只在提供真实部署地址时运行，否则跳过。

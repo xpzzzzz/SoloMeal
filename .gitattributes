@@ -33,8 +33,6 @@
 /evaluation/freeze-v1.2.json -text
 /evaluation/freeze-v1.json -text
 /evaluation/scenarios-v1.json -text
-/frontend/src/AgentPanel.tsx -text
-/frontend/src/main.tsx -text
 #
 # The section 99 stress archive is pinned for the same reason: docs/validation/
 # e2e-stress-0918.md records every file's exact byte length and sha256, and the

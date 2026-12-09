@@ -41,7 +41,7 @@ npm run e2e                            # 构建后跑 Playwright（需要 npx pl
 2. **不碰用户本机正在使用的环境**：`127.0.0.1:18080`（Compose 项目 `solomeal-acceptance-0916a`）和 `127.0.0.1:18088`（`solomeal-features-0921`）。验证时另起新的 Compose 项目名和端口，不要对含数据的项目执行 `down -v`。
 3. **`main` 受保护**：只能走分支 → PR → `ci-complete` 通过 → 合并。合并、删远程分支、关 PR 前先问用户。
 4. **CI 约定**：`.github/workflows/tests.yml` 里新增的作业必须加进 `ci-complete` 的 `needs:`；Action 必须钉到完整 commit SHA 并在行尾注释版本号。两条都由 `backend/tests/test_ci_workflow.py` 检查。
-5. **冻结文件不改字节**：`evaluation/` 下的 `scenarios-v1.json`、`protocol-v1.json`、`README.md`、`amendments-*.json`、`freeze-*.json` 被 `backend/tests/test_evaluation.py` 等按 sha256 校验；`.gitattributes` 里标了 `-text` 的路径也是按原字节存档的证据。
+5. **冻结文件不改字节**：`evaluation/` 下的 `scenarios-v1.json`、`protocol-v1.json`、`README.md`、`amendments-*.json`、`freeze-*.json` 被 `backend/tests/test_evaluation.py` 等按 sha256 校验；`.gitattributes` 里标了 `-text` 的路径按原字节存档，不要改换行符。
 6. **历史记录只增不改**：`docs/validation/` 和 `docs/history/` 是当时的记录，不要回头改写其中的数字和结论；新的验证写新报告。
 7. **密钥不进仓库**：`backend/.env`、部署用的 env 文件、备份和 `credentials.json` 都放在仓库外或已被忽略的位置。
 8. **MySQL 测试只连 `solomeal_test`**，不要指向开发库 `solomeal`；共享数据库的测试不能并行。

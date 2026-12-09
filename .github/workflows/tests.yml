@@ -86,6 +86,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked frontend dependencies
         run: npm ci --prefix frontend
+      - name: Check formatting
+        run: npm run format:check --prefix frontend
       - name: Test network and session boundaries
         run: npm test --prefix frontend
       - name: Typecheck and build
