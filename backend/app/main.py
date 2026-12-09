@@ -52,7 +52,7 @@ def create_app(settings: Settings | None = None):
             finally:
                 engine.dispose()
 
-    app = FastAPI(title="SoloMeal", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="SoloMeal", version="1.0.0", lifespan=lifespan)
     app.add_middleware(MemoryDiagnosticsMiddleware)
     app.state.settings = settings
     app.state.proactivity_clock = lambda: datetime.now(timezone.utc)
