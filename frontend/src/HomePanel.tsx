@@ -5,6 +5,8 @@ import RecommendationPanel from './RecommendationPanel';
 import ProactiveInbox from './features/proactivity/ProactiveInbox';
 import type { Action as ProactiveAction } from './features/proactivity/api';
 import { RecipeArt } from './ui';
+import NutritionTargets from './NutritionTargets';
+import { coverageText, enoughData, reasonText } from './nutritionText';
 import {
   attentionSummary,
   attentionText,
@@ -30,12 +32,13 @@ type Home = {
 type Rating = 'neutral' | 'like' | 'dislike';
 type Saved = { favorite: boolean; rating: Rating; version: number };
 
-const ORDER = ['attention', 'recommendations', 'shopping', 'recent'];
+const ORDER = ['attention', 'recommendations', 'shopping', 'recent', 'nutrition'];
 const HINTS: Record<string, string> = {
   attention: '三天内到期与已过期',
   recommendations: '按你的库存与偏好',
   shopping: '未完成的采购清单',
   recent: '最近完成的用餐记录',
+  nutrition: '关注项与剩余',
 };
 const text = (e: unknown) =>
   e instanceof Error && e.message ? e.message : '这一栏暂时读不到，请稍后重试';
@@ -132,7 +135,9 @@ export default function HomePanel({
     setBusy(true);
     setNotice('');
     try {
-      const data: Home = await api('/home?sections=' + READ_ONLY_SECTIONS.join(','));
+      // The nutrition block only exists while nutrition is on; keep refreshing it if shown.
+      const names = [...READ_ONLY_SECTIONS, ...(home.sections.nutrition ? ['nutrition'] : [])];
+      const data: Home = await api('/home?sections=' + names.join(','));
       ORDER.filter((n) => n !== 'recommendations' && data.sections[n]).forEach((n) =>
         apply(n, data.sections[n]),
       );
@@ -192,7 +197,30 @@ export default function HomePanel({
   };
   const attention = sections?.attention?.data,
     shopping = sections?.shopping?.data,
-    recent = sections?.recent?.data;
+    recent = sections?.recent?.data,
+    nutrition = sections?.nutrition;
+  const showNutrition = !!nutrition && (nutrition.status !== 'ok' || nutrition.data?.enabled);
+  async function eatLeftover(row: any) {
+    const portion = Math.min(1, Number(row.remaining));
+    setBusy(true);
+    setNotice('');
+    try {
+      // One key per cooking and amount already eaten: a retry cannot log the same serving twice.
+      const key = 'leftover-' + row.cooking_id + '-' + String(row.eaten).replace('.', '_');
+      await api(
+        '/meals',
+        'POST',
+        { source: { type: 'cooking', cooking_id: row.cooking_id, portion: String(portion) } },
+        key,
+      );
+      say('已记下吃了 ' + portion + ' 份「' + row.title + '」');
+      await retry('nutrition');
+    } catch (e) {
+      if (!(e instanceof SessionChangedError)) say(text(e));
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
   return (
     <div className="home">
       <section className="panel home-head">
@@ -268,6 +296,55 @@ export default function HomePanel({
         />,
       )}
       <div className="home-aside">
+        {showNutrition &&
+          block(
+            'nutrition',
+            <>
+              <p className="muted">
+                {nutrition?.data?.meals
+                  ? coverageText(nutrition.data.coverage) +
+                    (enoughData(nutrition.data.coverage) ? '' : '，数据不足')
+                  : '今天还没有记录。'}
+              </p>
+              <NutritionTargets
+                rows={nutrition?.data?.targets || []}
+                hideEnergy={!!nutrition?.data?.hide_energy}
+              />
+              {nutrition?.data?.missing?.length > 0 && (
+                <p className="footnote">
+                  缺数据：
+                  {nutrition?.data.missing
+                    .map((item: any) => item.name + '（' + reasonText(item.reason) + '）')
+                    .join('、')}
+                </p>
+              )}
+            </>,
+            <>
+              {nutrition?.data?.leftovers?.length > 0 && (
+                <ul className="home-leftovers">
+                  {nutrition?.data.leftovers.map((row: any) => (
+                    <li key={row.cooking_id} className="row">
+                      <span>
+                        {row.title} · 还剩 {Number(row.remaining)} 份
+                      </span>
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => void eatLeftover(row)}
+                      >
+                        吃了 {Math.min(1, Number(row.remaining))} 份
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="row">
+                <button className="secondary" onClick={() => goTo('nutrition')}>
+                  记一餐
+                </button>
+              </div>
+            </>,
+          )}
         {block(
           'attention',
           attention?.items?.length ? (

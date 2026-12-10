@@ -33,8 +33,13 @@ import {
 import LoginScreen from './LoginScreen';
 import { hashFor, pageFromHash, type Page } from './route';
 import PreferencesPanel from './PreferencesPanel';
+import NutritionPage from './NutritionPage';
+import NutritionSettings from './NutritionSettings';
+import RecipeNutrition from './RecipeNutrition';
 import RecipeEditor from './RecipeEditor';
 import { methodName } from './cookingMethods';
+const NUTRITION_OFF = { enabled: false, hide_energy: false };
+
 export default function App() {
   const refreshSequence = useRef(0);
   const sessionToken = useRef(''),
@@ -56,6 +61,7 @@ export default function App() {
     setRecipes([]);
     setHistory([]);
     setPlans([]);
+    setNutrition(NUTRITION_OFF);
     setPlanHistory({});
     setRecommendations(null);
     setEditingRecipe(null);
@@ -116,6 +122,7 @@ export default function App() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [history, setHistory] = useState<Cook[]>([]);
+  const [nutrition, setNutrition] = useState(NUTRITION_OFF);
   const [plans, setPlans] = useState<any[]>([]);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [planHistory, setPlanHistory] = useState<Record<string, any[]>>({});
@@ -252,12 +259,13 @@ export default function App() {
   }
   async function refresh() {
     const sequence = ++refreshSequence.current;
-    const [i, b, r, h, p] = await Promise.all([
+    const [i, b, r, h, p, n] = await Promise.all([
       api('/ingredients'),
       api('/inventory'),
       api('/recipes'),
       api('/cooking'),
       api('/plans'),
+      api('/nutrition/profile'),
     ]);
     if (sequence !== refreshSequence.current) return;
     setItems(i);
@@ -265,6 +273,7 @@ export default function App() {
     setRecipes(r);
     setHistory(h);
     setPlans(p);
+    setNutrition({ enabled: n.enabled, hide_energy: n.hide_energy });
   }
   async function openProactiveAction(action: ProactiveAction, itemId: string) {
     if (action.type === 'open_plan_flow') {
@@ -433,6 +442,7 @@ export default function App() {
           {(
             [
               ['today', '今天'],
+              ...(nutrition.enabled ? [['nutrition', '营养']] : []),
               ['inventory', '食材库存'],
               ['recipes', '我的菜谱'],
               ['shopping', '报价与采购'],
@@ -519,6 +529,7 @@ export default function App() {
                     shopping: '采购清单',
                     receipts: '食材库存',
                     history: '用餐记录',
+                    nutrition: '营养',
                     settings: '厨房偏好',
                   } as Record<string, string>
                 )[tab]
@@ -782,6 +793,13 @@ export default function App() {
                         ))}
                       </ol>
                     </details>
+                    {nutrition.enabled && (
+                      <RecipeNutrition
+                        api={api}
+                        recipeId={r.id}
+                        hideEnergy={nutrition.hide_energy}
+                      />
+                    )}
                     <div className="row feedback-row">
                       <button
                         className={fbOf(r).favorite ? 'chosen' : ''}
@@ -1085,6 +1103,16 @@ export default function App() {
             onChanged={refresh}
           />
         )}
+        {tab === 'nutrition' && (
+          <NutritionPage
+            api={api}
+            mutation={mutation}
+            perform={perform}
+            busy={busy}
+            items={items}
+            onInventoryChanged={refresh}
+          />
+        )}
         {tab === 'history' && (
           <HistoryPage
             meals={history}
@@ -1100,7 +1128,18 @@ export default function App() {
           />
         )}
         {tab === 'settings' && (
-          <PreferencesPanel api={api} perform={perform} busy={busy} items={items} />
+          <>
+            <PreferencesPanel api={api} perform={perform} busy={busy} items={items} />
+            <NutritionSettings
+              api={api}
+              mutation={mutation}
+              perform={perform}
+              busy={busy}
+              onSaved={(saved) =>
+                setNutrition({ enabled: saved.enabled, hide_energy: saved.hide_energy })
+              }
+            />
+          </>
         )}
         {pending && (
           <div className="modal-backdrop">

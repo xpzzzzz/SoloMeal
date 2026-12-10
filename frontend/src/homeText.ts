@@ -10,6 +10,7 @@ const titles: Record<string, string> = {
   recommendations: '今天推荐',
   shopping: '待采购',
   recent: '最近做过',
+  nutrition: '今日营养',
 };
 export const HOME_SECTIONS = ['attention', 'recommendations', 'shopping', 'recent'] as const;
 export const READ_ONLY_SECTIONS = ['attention', 'shopping', 'recent'] as const;
