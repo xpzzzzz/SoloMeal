@@ -10,7 +10,7 @@ import {
   mobileContext,
   openPage,
   shot,
-  signIn,
+  reloadSignedIn,
   signUp,
   startFixture,
   useTab,
@@ -146,8 +146,7 @@ test('收藏与喜欢/不喜欢在刷新后仍在，删除菜谱不影响用餐�
       [],
     );
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await signIn(page, 'ui_fb_owner_0922', PASSWORD);
+    await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
     await useTab(page, '我的菜谱');
     assert.equal(await pressed(page, FIRST, '收藏'), 'true', '重新登录后收藏仍在');
     assert.equal(await pressed(page, FIRST, '不喜欢'), 'false', '重新登录后评价也仍在');

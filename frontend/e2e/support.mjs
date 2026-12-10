@@ -169,8 +169,8 @@ export async function signIn(page, username, password) {
 }
 
 // A reload keeps the login: the page restores it from the HttpOnly session cookie.
-export async function reloadSignedIn(page) {
-  await page.reload();
+export async function reloadSignedIn(page, options) {
+  await page.reload(options);
   await page.waitForSelector('nav[aria-label="主导航"], .login-card');
   assert.equal(await page.locator('.login-card').count(), 0, '刷新后应保持登录');
 }

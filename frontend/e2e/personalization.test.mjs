@@ -5,7 +5,7 @@ import {
   launchBrowser,
   makeApi,
   openPage,
-  signIn,
+  reloadSignedIn,
   signUp,
   startFixture,
   useTab,
@@ -71,8 +71,7 @@ test('recommendations show real preference reasons and feedback text', async () 
     });
     await api.call(token, '/cooking', 'POST', { recipe_id: first.id, servings: 1 }, 'f5-cook-0001');
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await signIn(page, username, PASSWORD);
+    await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
     await useTab(page, '我的菜谱');
     await page
       .locator('.recipe')
