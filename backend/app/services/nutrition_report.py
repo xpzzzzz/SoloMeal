@@ -71,6 +71,7 @@ def profile_view(row):
         "targets": {key: {"kind": kind, "value": _text(value)} for key, (kind, value) in targets.items()},
         "focus": list(row.focus) if row else list(DEFAULT_FOCUS),
         "hide_energy": bool(row and row.hide_energy),
+        "remind_gap": bool(row and row.remind_gap),
         "version": row.version if row else 0,
     }
 
@@ -95,6 +96,7 @@ def update_profile(db, user_id, key, body):
         )
         row.focus = list(body.focus)
         row.hide_energy = body.hide_energy
+        row.remind_gap = body.remind_gap
         row.version += 1
         row.updated_at = utcnow()
         db.flush()

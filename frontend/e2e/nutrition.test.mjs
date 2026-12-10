@@ -190,3 +190,91 @@ test('补营养推荐、再加一样和助手记一餐', async () => {
     await server.stop();
   }
 });
+
+// The afternoon reminder is opt-in; it names what is short and opens the 补营养 scene.
+test('下午提醒今天还差多少营养，点开就是补营养推荐', async () => {
+  const server = await startFixture(0, { proactivityDemo: true });
+  let browser;
+  try {
+    const api = makeApi(server.url);
+    const user = 'ui_nutrition_gap_1210';
+    const password = 'nutrition-fixture-3';
+    const token = await api.signIn(user, password);
+    const call = async (path, method, body) => {
+      const response = await api.call(token, path, method, body);
+      assert.ok(
+        response.status < 300,
+        `${method || 'GET'} ${path}: ${JSON.stringify(response.data)}`,
+      );
+      return response.data;
+    };
+    await call('/nutrition/profile', 'PUT', {
+      enabled: true,
+      template: 'custom',
+      focus: ['protein_g', 'dairy_g'],
+      targets: { protein_g: { kind: 'min', value: '60' }, dairy_g: { kind: 'min', value: '300' } },
+      remind_gap: true,
+      expected_version: 0,
+    });
+    await call('/me/preferences', 'PUT', {
+      equipment: ['锅'],
+      excluded_ingredients: [],
+      default_servings: 1,
+      max_minutes: 45,
+    });
+    const chicken = (await call('/ingredients', 'POST', { name: '鸡胸肉', unit: 'g' })).id;
+    await call('/inventory', 'POST', { ingredient_id: chicken, quantity: '500', unit: 'g' });
+    await call('/recipes', 'POST', {
+      name: '白灼鸡胸',
+      servings: 1,
+      minutes: 10,
+      equipment: ['锅'],
+      steps: ['仅用于界面测试'],
+      source: 'P2 fixture',
+      ingredients: [{ ingredient_id: chicken, quantity: '100', unit: 'g' }],
+    });
+    // The fixture's reminder clock is 17:00 Shanghai time on today's UTC date.
+    await call('/meals', 'POST', {
+      eaten_on: new Date().toISOString().slice(0, 10),
+      meal_slot: 'lunch',
+      source: { type: 'food', reference_id: 'chicken-breast', grams: '50' },
+    });
+    const me = await call('/me');
+    const tick = await fetch(server.url + '/internal/tick', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Token': 'fixture-proactivity-token',
+      },
+      body: JSON.stringify({ user_id: me.id }),
+    });
+    assert.equal((await tick.json()).created, 1);
+
+    browser = await launchBrowser();
+    const context = await desktopContext(browser);
+    const page = await openPage(context, server.url);
+    await signIn(page, user, password);
+    const card = page.locator('.proactive-card');
+    await card
+      .getByRole('heading', { name: '今天奶类还差约 300 克，蛋白质还差约 49 克' })
+      .waitFor();
+    await card.getByText('为什么是现在').click();
+    await card.getByText('按 17:00 的记录 · 奶类只到目标的 0%').waitFor();
+    await card.getByRole('button', { name: '看看吃什么' }).click();
+    await page.waitForURL(/#\/recipes$/);
+    assert.equal(await page.getByLabel('推荐场景').inputValue(), 'nutrition');
+    await page
+      .locator('.recommendation-card', { hasText: '白灼鸡胸' })
+      .locator('.nutrition-tags .tag', { hasText: /^补蛋白质 \d+%$/ })
+      .waitFor();
+    await useTab(page, '今天');
+    await page.locator('.proactive-card').waitFor({ state: 'detached' });
+
+    await openPreferences(page);
+    assert.equal(await page.getByLabel('下午提醒我今天还差多少').isChecked(), true);
+    assert.equal(page.problems.length, 0, `页面不应出现未捕获异常：${page.problems.join('; ')}`);
+  } finally {
+    await browser?.close();
+    await server.stop();
+  }
+});

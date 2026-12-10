@@ -57,6 +57,7 @@ class MealGap:
     status: str  # ok | insufficient_data | no_targets
     meals_left: int
     entries: list  # dicts: key, kind, target, eaten, share
+    logged: bool = False  # anything with nutrition recorded today
 
     def usable(self):
         return self.status == "ok"
@@ -94,7 +95,7 @@ def meal_gap(db, user_id, now=None):
             "key": key, "kind": kind, "target": target, "eaten": eaten,
             "share": max(remaining, ZERO) / left,
         })
-    return MealGap(status=status, meals_left=left, entries=entries)
+    return MealGap(status=status, meals_left=left, entries=entries, logged=logged)
 
 
 def gap_view(gap):
@@ -183,7 +184,7 @@ def _after(gap, values):
     for entry in gap.entries:
         x = values.get(entry["key"]) or ZERO
         entries.append({**entry, "share": max(ZERO, entry["share"] - x)})
-    return MealGap(status=gap.status, meals_left=gap.meals_left, entries=entries)
+    return MealGap(status=gap.status, meals_left=gap.meals_left, entries=entries, logged=gap.logged)
 
 
 def _portion_quantity(amount, unit, item_unit, setting):
@@ -303,3 +304,50 @@ def addons(db, user_id, recipe_id=None, include_optional=False, now=None):
             if e["kind"] == "min" and e["key"] in FOOD_GROUP_TARGETS and e["share"] > 0
         ]
     return result
+
+
+# The opt-in afternoon reminder: after 16:00 Shanghai time, with today's records complete enough
+# to judge, any minimum focus target still under 40% of the day's target.
+REMIND_AFTER_HOUR = 16
+REMIND_BELOW = Decimal("0.4")
+
+
+def approx(key, value):
+    """Rounded the way the pages round: energy to 10 kcal, otherwise two significant figures."""
+    size = abs(value)
+    if key == "energy_kcal" or size >= 100:
+        value = (value / 10).quantize(Decimal(1), ROUND_HALF_UP) * 10
+    elif size >= 10:
+        value = value.quantize(Decimal(1), ROUND_HALF_UP)
+    else:
+        value = value.quantize(Decimal("0.1"), ROUND_HALF_UP)
+    return format(value.normalize(), "f")
+
+
+def gap_reminder(db, user_id, now):
+    """What today still lacks, for the reminder, or None when there is nothing worth saying."""
+    from .home import SHANGHAI
+    from .nutrition_report import _profile_row
+
+    row = _profile_row(db, user_id)
+    if row is None or not row.enabled or not row.remind_gap:
+        return None
+    local = now.astimezone(SHANGHAI)
+    if local.hour < REMIND_AFTER_HOUR:
+        return None
+    gap = meal_gap(db, user_id, local)
+    # Nothing logged reads as "forgot to log", not "ate nothing"; thin records are not judged.
+    if gap is None or not gap.usable() or not gap.logged:
+        return None
+    hidden = {"energy_kcal"} if row.hide_energy else set()
+    low = [
+        {**entry, "ratio": entry["eaten"] / entry["target"]}
+        for entry in gap.entries
+        if entry["kind"] == "min" and entry["key"] not in hidden and entry["target"] > 0
+        and entry["eaten"] / entry["target"] < REMIND_BELOW
+    ]
+    if not low:
+        return None
+    low.sort(key=lambda entry: (entry["ratio"], entry["key"]))
+    return {"profile": row, "local": local, "low": low,
+            "addons": [option["name"] for option in addons(db, user_id, now=local)["addons"]]}

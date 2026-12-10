@@ -75,6 +75,8 @@ class NutritionProfile(Base):
     targets: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     focus: Mapped[list] = mapped_column(JSON)
     hide_energy: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Opt-in afternoon reminder of what today's focus targets still lack (proactivity).
+    remind_gap: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

@@ -2,7 +2,8 @@ export type Api = (path: string, method?: string, body?: unknown, key?: string) 
 export type Action =
   | { type: 'open_plan_flow'; recipe_id: string; prefill: { servings: number } }
   | { type: 'open_shopping'; shopping_id: string }
-  | { type: 'open_inventory'; batch_id: string };
+  | { type: 'open_inventory'; batch_id: string }
+  | { type: 'recommend_nutrition' };
 export type Item = {
   id: string;
   kind: string;

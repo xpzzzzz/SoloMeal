@@ -36,7 +36,13 @@ export default function ProactiveInbox({
       {inbox?.meta.demo_mode &&
         Object.entries(inbox.meta.suppression_until).map(([kind, date]) => (
           <p key={kind} role="status">
-            {kind === 'shopping_stale' ? '采购草稿' : kind === 'expiring_batch' ? '临期食材' : kind}
+            {kind === 'shopping_stale'
+              ? '采购草稿'
+              : kind === 'expiring_batch'
+                ? '临期食材'
+                : kind === 'nutrition_gap'
+                  ? '营养缺口'
+                  : kind}
             提醒已暂停至 {date}
           </p>
         ))}

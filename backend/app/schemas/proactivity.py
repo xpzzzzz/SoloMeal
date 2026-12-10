@@ -43,7 +43,7 @@ class SimulateInput(Input):
 
 class ItemOut(BaseModel):
     id: str
-    kind: Literal["expiring_batch", "shopping_stale"]
+    kind: Literal["expiring_batch", "shopping_stale", "nutrition_gap"]
     priority: int
     title: str
     body: str

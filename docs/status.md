@@ -11,10 +11,10 @@
 | 核心闭环：库存、菜谱、推荐、报价采购、做饭与撤销 | 完成 | 设计见 [推荐与方案](planning.md)、[数据模型](data-model.md) |
 | 功能扩展 F1～F8 | 完成 | 菜谱发现、收藏与口味反馈、做饭模式与计时、个人用时估计、推荐场景、合并采购、今天首页；记录见 [功能执行记录](history/feature-expansion-progress.md) |
 | 后端工程增强 M0～M5 | 完成 | 推荐与首页 SQL 批量化、PaddleOCR + 视觉模型三种识别模式、Celery/RabbitMQ 异步小票任务、联合备份恢复；见 [交付说明](history/backend-engineering-delivery-1015.md) |
-| 主动提醒 M1 | 完成 | 临期和采购滞留信号、首页提醒与恢复、定时 tick；见 [主动提醒](proactivity.md) |
+| 主动提醒 M1 | 完成 | 临期、采购滞留和营养缺口（需单独打开）信号、首页提醒与恢复、定时 tick；见 [主动提醒](proactivity.md) |
 | Mem0 长期偏好 | 完成，默认关闭 | 见 [Mem0 集成说明](mem0-personalization.md) |
 | 单 Agent 助手 | 完成，默认关闭 | 效果评测未达门槛，见下方缺口 2 |
-| 个人营养助手 | P0～P2 完成，默认关闭 | 参考库、食材营养设置、菜谱每份营养、每日目标、饮食记录、单日/近 7 天对照、营养页和首页块；推荐的「补营养」场景和营养标签、「加一样」、助手的营养工具（P2）；主动提醒和按缺口补采购（P3）未做。见 [营养助手](nutrition.md)，验证见 [P0/P1 报告](validation/nutrition-assistant-1210.md)、[P2 报告](validation/nutrition-p2-1210.md) |
+| 个人营养助手 | P0～P2 完成，默认关闭 | 参考库、食材营养设置、菜谱每份营养、每日目标、饮食记录、单日/近 7 天对照、营养页和首页块；推荐的「补营养」场景和营养标签、「加一样」、助手的营养工具（P2）；营养缺口的下午提醒（需单独打开）；每周食物类别提醒和按缺口补采购未做。见 [营养助手](nutrition.md)，验证见 [P0/P1 报告](validation/nutrition-assistant-1210.md)、[P2 报告](validation/nutrition-p2-1210.md)、[提醒报告](validation/nutrition-gap-reminder-1210.md) |
 
 ## 最近一次验证
 

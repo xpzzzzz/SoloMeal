@@ -73,8 +73,9 @@ def main():
         if options.proactivity_demo:
             from pydantic import SecretStr
             app.state.settings.tick_token = SecretStr("fixture-proactivity-token")
-            # Keep the test in the Shanghai daytime without changing the calendar day.
-            app.state.proactivity_clock = lambda: datetime.now(timezone.utc).replace(hour=4, minute=0, second=0, microsecond=0)
+            # Keep the test at 17:00 Shanghai time without changing the calendar day: daytime, out of
+            # the default quiet hours, and late enough for the afternoon nutrition reminder.
+            app.state.proactivity_clock = lambda: datetime.now(timezone.utc).replace(hour=9, minute=0, second=0, microsecond=0)
 
         if options.receipt_parser:
             app.state.settings.receipt_vision_enabled = True
