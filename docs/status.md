@@ -33,7 +33,7 @@ v1.0.0 之前，[PR #6](https://github.com/xpzzzzz/SoloMeal/pull/6) 的 CI 全�
 
 ## 建议的下一步（按优先级）
 
-1. **拆分大文件**：`frontend/src/main.tsx`（所有页面和偏好、菜谱编辑都在里面）按页面拆分，并加上路由让刷新后停留在当前页；后端 `services/recipe_discovery.py`、`services/food.py`、`services/agent.py` 按职责拆小。
+1. **继续拆分大文件**：前端已按页面拆出库存、用餐记录、偏好、登录和菜谱编辑，并用 URL hash 记住当前页；剩下的菜谱页和 `App.tsx` 共用约 30 个状态，下一步把这些状态收进一个 hook 或 context 再拆。后端 `services/recipe_discovery.py`、`services/food.py`、`services/agent.py` 按职责拆小。
 2. **查清浏览器测试偶发超时**：在 CI 失败时保存 Playwright trace，用真实失败样本定位，而不是放宽超时。
 3. **依赖更新**：Dependabot 目前只管 GitHub Actions。建议给 `backend/requirements*.lock` 和 `frontend/package-lock.json` 也开月度、分组的更新。
 4. **如果要用于展示**：部署一个带 HTTPS 和演示账号的公网实例，比 README 更直观。

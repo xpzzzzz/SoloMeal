@@ -17,6 +17,7 @@ import {
   shoppingSummary,
   shoppingText,
 } from './homeText';
+import type { Page } from './route';
 
 type Api = (path: string, method?: string, body?: unknown, key?: string) => Promise<any>;
 type Section = { status: string; data?: any; error?: { code?: string; message?: string } };
@@ -58,7 +59,7 @@ export default function HomePanel({
   api: Api;
   emptyAccount: boolean;
   onImport: () => Promise<void>;
-  goTo: (tab: string) => void;
+  goTo: (target: Page | 'inventory-add' | 'recipes-add') => void;
   onHistory: (id: string) => void;
   preferenceText: (candidate: any) => string;
   onCook: (candidate: any) => void;

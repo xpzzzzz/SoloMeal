@@ -1,0 +1,1163 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Icon, RecipeArt, MoreActions, openSection } from './ui';
+import AgentPanel from './AgentPanel';
+import HistoryPage from './HistoryPage';
+import InventoryPage from './InventoryPage';
+import ShoppingPanel from './ShoppingPanel';
+import CombinedShoppingPanel from './CombinedShoppingPanel';
+import ReceiptPanel from './ReceiptPanel';
+import DiscoveryPanel from './DiscoveryPanel';
+import RecommendationPanel from './RecommendationPanel';
+import HomePanel from './HomePanel';
+import type { Action as ProactiveAction } from './features/proactivity/api';
+import CookingMode, { CookingStart } from './CookingMode';
+import { clearTimers } from './cookingTimer';
+import {
+  sessionJson,
+  SessionChangedError,
+  browserOnline,
+  watchBrowserOnline,
+  pagedList,
+} from './session';
+import { errorText } from './errorText';
+import {
+  fbOf,
+  preferenceText,
+  units,
+  type Batch,
+  type Cook,
+  type Ingredient,
+  type Rating,
+  type Recipe,
+} from './kitchen';
+import LoginScreen from './LoginScreen';
+import { hashFor, pageFromHash, type Page } from './route';
+import PreferencesPanel from './PreferencesPanel';
+import RecipeEditor from './RecipeEditor';
+import { methodName } from './cookingMethods';
+export default function App() {
+  const refreshSequence = useRef(0);
+  const sessionToken = useRef(''),
+    sessionEpoch = useRef(0);
+  function changeSession(next: string) {
+    if (userId) clearTimers(userId);
+    setUserId('');
+    setCookingStart(null);
+    sessionToken.current = next;
+    sessionEpoch.current++;
+    refreshSequence.current++;
+    retryKeys.current.clear();
+    proactiveKeys.current.clear();
+    setToken(next);
+    setRegister(false);
+    setNotice('');
+    setItems([]);
+    setBatches([]);
+    setRecipes([]);
+    setHistory([]);
+    setPlans([]);
+    setPlanHistory({});
+    setRecommendations(null);
+    setEditingRecipe(null);
+    setPending(null);
+    setDiscoverySeed(null);
+    setSavedFeedback(null);
+    setOnlyFavorites(false);
+    setRecipeQuery('');
+    setRecipeRating('all');
+    setInventoryQuery('');
+    if (!next) setTab('today', true);
+    setBasket([]);
+    setCombinationOperation(null);
+    combinationPending.current = null;
+    combinationInFlight.current = false;
+    setCombinationSaving(false);
+    setCombinationBudget('');
+    setHistoryFocus('');
+    setShoppingFocus('');
+  }
+  const retryKeys = useRef(new Map<string, string>());
+  const proactiveKeys = useRef(new Map<string, string>());
+  async function mutation(path: string, body?: unknown, method = 'POST') {
+    const signature = JSON.stringify([token, path, method, body]);
+    let key = retryKeys.current.get(signature);
+    if (!key) {
+      key = crypto.randomUUID();
+      retryKeys.current.set(signature, key);
+    }
+    const result = await api(path, method, body, key);
+    retryKeys.current.delete(signature);
+    return result;
+  }
+  const [token, setToken] = useState('');
+  const [userId, setUserId] = useState('');
+  const [cookingStart, setCookingStart] = useState<CookingStart | null>(null);
+  const [tab, setPage] = useState<Page>(() => pageFromHash(window.location.hash));
+  // Opening a page records it in the URL hash; `replace` avoids a history entry for resets.
+  function setTab(next: Page, replace = false) {
+    setPage(next);
+    const hash = hashFor(next);
+    if (window.location.hash !== hash)
+      window.history[replace ? 'replaceState' : 'pushState'](null, '', hash);
+  }
+  useEffect(() => {
+    const follow = () => setPage(pageFromHash(window.location.hash));
+    window.addEventListener('popstate', follow);
+    window.addEventListener('hashchange', follow);
+    return () => {
+      window.removeEventListener('popstate', follow);
+      window.removeEventListener('hashchange', follow);
+    };
+  }, []);
+  const [historyFocus, setHistoryFocus] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<Ingredient[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [history, setHistory] = useState<Cook[]>([]);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
+  const [planHistory, setPlanHistory] = useState<Record<string, any[]>>({});
+  const [recommendations, setRecommendations] = useState<any>(null);
+  const [discoverySeed, setDiscoverySeed] = useState<Record<string, unknown> | null>(null);
+  const [pending, setPending] = useState<{
+    recipe: Recipe;
+    key: string;
+    planId?: string;
+    version?: number;
+  } | null>(null);
+  const [savedFeedback, setSavedFeedback] = useState<{ id: string; text: string } | null>(null);
+  const [shoppingRefresh, setShoppingRefresh] = useState(0);
+  const [shoppingFocus, setShoppingFocus] = useState('');
+  const [combinationBudget, setCombinationBudget] = useState('');
+  const [combinationOperation, setCombinationOperation] = useState<any>(null);
+  const combinationPending = useRef<any>(null),
+    combinationInFlight = useRef(false);
+  const [combinationSaving, setCombinationSaving] = useState(false);
+  async function saveCombination(body?: unknown) {
+    if (combinationInFlight.current) return;
+    const epoch = sessionEpoch.current;
+    const operation = combinationPending.current || { body, key: crypto.randomUUID() };
+    if (!operation.body) return;
+    combinationPending.current = operation;
+    setCombinationOperation(operation);
+    combinationInFlight.current = true;
+    setCombinationSaving(true);
+    try {
+      await api('/shopping/combined', 'POST', operation.body, operation.key);
+      combinationPending.current = null;
+      setCombinationOperation(null);
+      setBasket([]);
+      setCombinationBudget('');
+      setShoppingRefresh((v) => v + 1);
+      setNotice('采购清单已保存，尚未入库。请勾选已买并核对。');
+      setTab('shopping');
+    } catch (e) {
+      // A definitive rejected request can be edited; an unknown result must retain its exact body and key.
+      if (
+        epoch === sessionEpoch.current &&
+        e instanceof Error &&
+        'status' in e &&
+        [400, 404, 409, 422].includes(Number(e.status))
+      ) {
+        combinationPending.current = null;
+        setCombinationOperation(null);
+      }
+      throw e;
+    } finally {
+      if (epoch === sessionEpoch.current) {
+        combinationInFlight.current = false;
+        setCombinationSaving(false);
+      }
+    }
+  }
+  const [basket, setBasket] = useState<any[]>([]);
+  function addToBasket(recipe: Recipe, servings = recipe.servings, include_optional = false) {
+    if (combinationPending.current) {
+      setNotice('上次采购保存结果待确认，请先返回采购组合重试保存');
+      return;
+    }
+    if (basket.some((r) => r.recipe_id === recipe.id)) {
+      document.getElementById('combination-' + recipe.id)?.focus();
+      setNotice('这道菜已在采购组合中，可修改人数');
+      return;
+    }
+    if (basket.length >= 10) {
+      setNotice('采购组合最多10道菜');
+      return;
+    }
+    setBasket([
+      ...basket,
+      {
+        recipe_id: recipe.id,
+        version: recipe.version,
+        name: recipe.name,
+        servings,
+        include_optional,
+      },
+    ]);
+    setNotice('已加入采购组合，可继续选菜');
+  }
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [recipeQuery, setRecipeQuery] = useState(''),
+    [recipeRating, setRecipeRating] = useState('all');
+  const [inventoryQuery, setInventoryQuery] = useState('');
+  const [register, setRegister] = useState(false);
+  const [online, setOnline] = useState(browserOnline);
+  useEffect(() => watchBrowserOnline(setOnline), []);
+  const offlineBar = !online && (
+    <p role="alert" className="offline-bar">
+      浏览器已离线，恢复网络后页面会自动同步
+    </p>
+  );
+  async function api(path: string, method = 'GET', body?: unknown, key?: string, session = token) {
+    const epoch = sessionEpoch.current;
+    const read = async (path: string) => {
+      const { response, data } = await sessionJson(
+        '/api/v1' + path,
+        {
+          method,
+          headers: {
+            'Content-Type': body instanceof Blob ? body.type : 'application/json',
+            // Lets the login and refresh endpoints use the HttpOnly session cookie.
+            'X-SoloMeal-Client': 'web',
+            ...(session ? { Authorization: 'Bearer ' + session } : {}),
+            ...(key ? { 'Idempotency-Key': key } : {}),
+          },
+          body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
+        },
+        () => epoch === sessionEpoch.current && session === sessionToken.current,
+        browserOnline,
+        path.endsWith('/file')
+          ? (response) => (response.ok ? response.blob() : response.json())
+          : undefined,
+      );
+      if (!response.ok) {
+        if (response.status === 401 && session) changeSession('');
+        throw Object.assign(
+          new Error(
+            response.status === 429
+              ? '请求较频繁，请稍后重试（约 ' +
+                  (response.headers.get('Retry-After') || '60') +
+                  ' 秒）'
+              : errorText(data?.error),
+          ),
+          { status: response.status, code: data?.error?.code },
+        );
+      }
+      return data;
+    };
+    return method === 'GET' ? pagedList(path, read) : read(path);
+  }
+  async function refresh() {
+    const sequence = ++refreshSequence.current;
+    const [i, b, r, h, p] = await Promise.all([
+      api('/ingredients'),
+      api('/inventory'),
+      api('/recipes'),
+      api('/cooking'),
+      api('/plans'),
+    ]);
+    if (sequence !== refreshSequence.current) return;
+    setItems(i);
+    setBatches(b);
+    setRecipes(r);
+    setHistory(h);
+    setPlans(p);
+  }
+  async function openProactiveAction(action: ProactiveAction, itemId: string) {
+    if (action.type === 'open_plan_flow') {
+      const key = 'proactive-plan-' + itemId;
+      await api(
+        '/plans',
+        'POST',
+        { recipe_id: action.recipe_id, constraints: { servings: action.prefill.servings } },
+        key,
+      );
+      await refresh();
+      setNotice('方案已保存，做完后可确认并更新库存。');
+      setTab('recipes');
+    } else if (action.type === 'open_shopping') {
+      setShoppingFocus(action.shopping_id);
+      setTab('shopping');
+    } else setTab('inventory');
+  }
+  async function perform(action: () => Promise<void>) {
+    setBusy(true);
+    setNotice('');
+    try {
+      await action();
+    } catch (e) {
+      if (!(e instanceof SessionChangedError))
+        setNotice(e instanceof Error ? e.message : '请求失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Discovery keeps its own stored conditions; re-recommending replays them without relaxing anything.
+  async function recommendWith(constraints: Record<string, any> | null) {
+    const stored = constraints || {};
+    const body = {
+      include_optional: false,
+      score_weights: { inventory: 60, expiry: 40, repetition: 10, purchase_cost: 0 },
+      use_saved_quotes: true,
+      ...(typeof stored.servings === 'number' ? { servings: stored.servings } : {}),
+      ...(typeof stored.max_minutes === 'number' ? { max_minutes: stored.max_minutes } : {}),
+      ...(Array.isArray(stored.equipment) ? { equipment: stored.equipment } : {}),
+      ...(Array.isArray(stored.excluded_ingredients)
+        ? { excluded_ingredients: stored.excluded_ingredients }
+        : {}),
+    };
+    setRecommendations({ ...(await api('/recommendations', 'POST', body)), request: body });
+    setTab('recipes');
+    openSection('recipe-recommendations');
+  }
+  useEffect(() => {
+    if (token) void perform(refresh);
+  }, [token]);
+  useEffect(() => {
+    if (!token) return;
+    const sync = () => {
+      if (document.visibilityState === 'visible') void perform(refresh);
+    };
+    window.addEventListener('focus', sync);
+    window.addEventListener('online', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      window.removeEventListener('focus', sync);
+      window.removeEventListener('online', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [token]);
+  const shownRecipes = recipes.filter(
+    (r) =>
+      (!onlyFavorites || fbOf(r).favorite) &&
+      (recipeRating === 'all' || fbOf(r).rating === recipeRating) &&
+      r.name.includes(recipeQuery.trim()),
+  );
+  // The whole state goes back every time, so switching a rating replaces it instead of stacking,
+  // and a saved answer is kept in the card rather than waiting for the next list refresh.
+  async function saveFeedback(recipe: Recipe, next: { favorite: boolean; rating: Rating }) {
+    const saved = await mutation(
+      '/recipes/' + recipe.id + '/feedback',
+      { ...next, expected_version: fbOf(recipe).version },
+      'PUT',
+    );
+    setRecipes((rows) => rows.map((r) => (r.id === recipe.id ? { ...r, feedback: saved } : r)));
+    setSavedFeedback({ id: recipe.id, text: '评价已保存，开启个性化推荐时会参考你的选择。' });
+    return saved;
+  }
+  // The home recommendation cards carry no feedback of their own, so the version comes from
+  // the recipe list already loaded for this account rather than a second read.
+  async function favoriteCandidate(candidate: any, next: { favorite: boolean; rating: Rating }) {
+    const known = recipes.find((r) => r.id === candidate.recipe.id);
+    if (!known) throw new Error('这道菜已不在你的菜谱里，请刷新后重试');
+    return await saveFeedback(known, next);
+  }
+  function openHistory(id: string) {
+    setTab('history');
+    setHistoryFocus(id);
+  }
+  useEffect(() => {
+    if (tab !== 'history' || !historyFocus) return;
+    const row = document.getElementById('meal-' + historyFocus);
+    if (!row) {
+      setNotice('这条记录已不在当前列表，请刷新后重试');
+      setHistoryFocus('');
+      return;
+    }
+    row.focus();
+    row.scrollIntoView({ block: 'center' });
+    setHistoryFocus('');
+  }, [tab, historyFocus]);
+  const submitLogin = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const f = new FormData(event.currentTarget);
+    void perform(async () => {
+      const body = { username: f.get('username'), password: f.get('password') };
+      if (register) await api('/auth/register', 'POST', body);
+      const session = await api('/auth/login', 'POST', body);
+      await startSession(session.access_token);
+    });
+  };
+  async function startSession(accessToken: string) {
+    changeSession(accessToken);
+    const me = await api('/me', 'GET', undefined, undefined, accessToken);
+    setUserId(me.id);
+  }
+  const [restoring, setRestoring] = useState(true);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const session = await api('/auth/refresh', 'POST');
+        if (active && !sessionToken.current) await startSession(session.access_token);
+      } catch {
+        // No saved login, or it expired: show the login form.
+      } finally {
+        if (active) setRestoring(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!token)
+    return (
+      <LoginScreen
+        restoring={restoring}
+        register={register}
+        busy={busy}
+        notice={notice}
+        offlineBar={offlineBar}
+        onSubmit={submitLogin}
+        onToggleRegister={() => {
+          setRegister(!register);
+          setNotice('');
+        }}
+      />
+    );
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="wordmark">
+          <span className="brand-icon">
+            <Icon name="leaf" />
+          </span>
+          <div>
+            SoloMeal<small>一人食，也认真吃</small>
+          </div>
+        </div>
+        <nav aria-label="主导航">
+          {(
+            [
+              ['today', '今天'],
+              ['inventory', '食材库存'],
+              ['recipes', '我的菜谱'],
+              ['shopping', '报价与采购'],
+            ] as [Page, string][]
+          ).map(([id, label]) => {
+            const active =
+              tab === id ||
+              (id === 'inventory' && tab === 'receipts') ||
+              (id === 'recipes' && tab === 'discovery');
+            return (
+              <button
+                key={id}
+                aria-label={label}
+                className={active ? 'active' : ''}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setTab(id)}
+              >
+                <Icon name={id} />
+                <span>{label}</span>
+                {id === 'shopping' && basket.length > 0 && (
+                  <span className="nav-count">{basket.length}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <button
+          aria-label="一人食助手"
+          className={'assistant-launch ' + (tab === 'agent' ? 'active' : '')}
+          onClick={() => setTab('agent')}
+        >
+          <Icon name="agent" />
+          <span>
+            一人食助手<small>把下一餐交给灵感</small>
+          </span>
+        </button>
+        <div className="aside-bottom">
+          <nav aria-label="厨房工具">
+            <button
+              className={tab === 'history' ? 'active' : ''}
+              title="用餐记录"
+              aria-label="用餐记录"
+              onClick={() => setTab('history')}
+            >
+              <Icon name="history" />
+              用餐记录
+            </button>
+            <button
+              className={tab === 'settings' ? 'active' : ''}
+              title="厨房偏好"
+              aria-label="厨房偏好"
+              onClick={() => setTab('settings')}
+            >
+              <Icon name="settings" />
+              厨房偏好
+            </button>
+          </nav>
+          <button
+            className="text-button logout"
+            onClick={() =>
+              void perform(async () => {
+                await api('/auth/logout', 'POST');
+                changeSession('');
+              })
+            }
+          >
+            退出登录
+          </button>
+        </div>
+      </aside>
+      <main>
+        <header className="app-header">
+          <div>
+            <p className="eyebrow">我的日常厨房</p>
+            <h1>
+              {
+                (
+                  {
+                    today: '今天做点什么',
+                    agent: '一起安排下一餐',
+                    inventory: '食材库存',
+                    recipes: '我的菜谱',
+                    discovery: '我的菜谱',
+                    shopping: '采购清单',
+                    receipts: '食材库存',
+                    history: '用餐记录',
+                    settings: '厨房偏好',
+                  } as Record<string, string>
+                )[tab]
+              }
+            </h1>
+          </div>
+          <button
+            className="secondary icon-button"
+            aria-label="刷新库存"
+            title="刷新厨房数据"
+            disabled={busy}
+            onClick={() => void perform(refresh)}
+          >
+            <Icon name="refresh" />
+            <span className="sr-only">刷新库存</span>
+          </button>
+        </header>
+        {(tab === 'inventory' || tab === 'receipts') && (
+          <div className="workspace-tabs" role="navigation" aria-label="库存功能">
+            <button
+              className={tab === 'inventory' ? 'active' : ''}
+              onClick={() => setTab('inventory')}
+            >
+              我的库存
+            </button>
+            <button
+              className={tab === 'receipts' ? 'active' : ''}
+              onClick={() => setTab('receipts')}
+            >
+              <Icon name="receipt" />
+              小票录入
+            </button>
+          </div>
+        )}
+        {(tab === 'recipes' || tab === 'discovery') && (
+          <div className="workspace-tabs" role="navigation" aria-label="菜谱功能">
+            <button className={tab === 'recipes' ? 'active' : ''} onClick={() => setTab('recipes')}>
+              菜谱库
+            </button>
+            <button
+              className={tab === 'discovery' ? 'active' : ''}
+              onClick={() => setTab('discovery')}
+            >
+              <Icon name="spark" />
+              发现菜谱
+            </button>
+          </div>
+        )}
+        <div role="status" className={notice ? 'notice' : 'notice hidden'}>
+          {notice || ' '}
+        </div>
+        {offlineBar}
+        {userId && (
+          <CookingMode
+            key={token}
+            userId={userId}
+            start={cookingStart}
+            onStartHandled={() => setCookingStart(null)}
+            api={api}
+            onDone={() => {
+              setTab('history');
+              setNotice('已记录，库存同步更新');
+              void perform(refresh);
+            }}
+          />
+        )}
+        {tab === 'today' && (
+          <HomePanel
+            key={'home:' + token}
+            api={api}
+            proactiveKeys={proactiveKeys.current}
+            onProactiveAction={openProactiveAction}
+            emptyAccount={!recipes.length && !batches.length}
+            onImport={async () => {
+              await api('/recipes/examples', 'POST');
+              await refresh();
+            }}
+            goTo={(next) => {
+              setTab(
+                next === 'inventory-add' ? 'inventory' : next === 'recipes-add' ? 'recipes' : next,
+              );
+              if (next === 'inventory-add') openSection('inventory-entry');
+              if (next === 'recipes-add') openSection('recipe-editor');
+            }}
+            onHistory={openHistory}
+            preferenceText={preferenceText}
+            onCook={(c) =>
+              setCookingStart({
+                recipe: c.recipe,
+                servings: c.servings,
+                includeOptional: c.include_optional,
+              })
+            }
+            onAdd={(c) => {
+              addToBasket(c.recipe, c.servings, c.include_optional);
+              setTab('shopping');
+            }}
+            onSave={async (c, request) => {
+              await mutation('/plans', { recipe_id: c.recipe.id, constraints: request });
+              await refresh();
+              setNotice('已保存方案，可在我的菜谱里确认或更新');
+            }}
+            onSettings={() => setTab('settings')}
+            onDiscover={(constraints) => {
+              setDiscoverySeed(constraints);
+              setTab('discovery');
+            }}
+            favorite={favoriteCandidate}
+          />
+        )}
+        {tab === 'agent' && <AgentPanel api={api} token={token} onChanged={refresh} />}
+        {tab === 'inventory' && (
+          <InventoryPage
+            items={items}
+            batches={batches}
+            meals={history}
+            query={inventoryQuery}
+            onQuery={setInventoryQuery}
+            busy={busy}
+            api={api}
+            mutation={mutation}
+            perform={perform}
+            refresh={refresh}
+            onReceipts={() => setTab('receipts')}
+          />
+        )}
+        {(tab === 'recipes' || tab === 'shopping') && basket.length > 0 && (
+          <CombinedShoppingPanel
+            key={'combination:' + token}
+            api={api}
+            basket={basket}
+            onBasket={setBasket}
+            budget={combinationBudget}
+            onBudget={setCombinationBudget}
+            operation={combinationOperation}
+            saving={combinationSaving}
+            onSave={saveCombination}
+          />
+        )}
+        {tab === 'recipes' && (
+          <>
+            <div className="page-toolbar">
+              <p className="muted">留下喜欢的菜，也发现一点新灵感。</p>
+              <div className="row">
+                <button
+                  onClick={() => {
+                    setEditingRecipe(null);
+                    openSection('recipe-editor');
+                  }}
+                >
+                  <Icon name="plus" />
+                  添加菜谱
+                </button>
+                <button className="secondary" onClick={() => openSection('recipe-recommendations')}>
+                  <Icon name="spark" />
+                  智能推荐
+                </button>
+              </div>
+            </div>
+            <div className="recipe-filter">
+              <label className="search-field">
+                搜索菜谱
+                <input
+                  type="search"
+                  placeholder="今天想做什么？"
+                  value={recipeQuery}
+                  onChange={(e) => setRecipeQuery(e.target.value)}
+                />
+              </label>
+              <label className="favorite-filter">
+                只看收藏
+                <input
+                  type="checkbox"
+                  checked={onlyFavorites}
+                  onChange={(e) => setOnlyFavorites(e.target.checked)}
+                />
+              </label>
+              <label>
+                评价筛选
+                <select value={recipeRating} onChange={(e) => setRecipeRating(e.target.value)}>
+                  <option value="all">全部评价</option>
+                  <option value="like">喜欢</option>
+                  <option value="dislike">不喜欢</option>
+                  <option value="neutral">尚未评价</option>
+                </select>
+              </label>
+            </div>
+            <details className="panel recipe-recommendations" id="recipe-recommendations">
+              <summary>智能推荐一餐</summary>
+              <RecommendationPanel
+                key={token}
+                api={api}
+                result={recommendations}
+                onResult={setRecommendations}
+                preferenceText={preferenceText}
+                onAdd={(c) => addToBasket(c.recipe, c.servings, c.include_optional)}
+                onCook={(c) =>
+                  setCookingStart({
+                    recipe: c.recipe,
+                    servings: c.servings,
+                    includeOptional: c.include_optional,
+                  })
+                }
+                onSave={async (c, request) => {
+                  await mutation('/plans', { recipe_id: c.recipe.id, constraints: request });
+                  await refresh();
+                  setNotice('已保存方案，可在待做餐食中查看');
+                  openSection('saved-plans');
+                }}
+                onSettings={() => setTab('settings')}
+                onDiscover={(constraints) => {
+                  setDiscoverySeed(constraints);
+                  setTab('discovery');
+                }}
+              />
+            </details>
+            <div className="recipe-grid">
+              {shownRecipes.length === 0 ? (
+                <section className="panel empty">
+                  <h2>{onlyFavorites ? '收藏里还没有菜谱' : '还没有菜谱'}</h2>
+                  <p>
+                    {onlyFavorites
+                      ? '先在下面的菜谱上点「收藏」，它就会留在这份清单里。'
+                      : '导入基础示例，或点「添加菜谱」记录你拿手的一道。'}
+                  </p>
+                </section>
+              ) : (
+                shownRecipes.map((r) => (
+                  <section className="panel recipe" key={r.id}>
+                    <RecipeArt names={r.ingredients.map((i) => i.name).join('、')} />
+                    <p className="eyebrow">
+                      {r.minutes} 分钟 · {r.servings} 人份
+                    </p>
+                    <h2>{r.name}</h2>
+                    <p>{r.equipment.join(' / ')}</p>
+                    {r.cooking_methods.length > 0 && (
+                      <p className="methods">
+                        {r.cooking_methods.map((m, n) => (
+                          <span className="tag" key={n}>
+                            {methodName(m)}
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                    <details className="recipe-contents">
+                      <summary>食材与做法</summary>
+                      <ul>
+                        {r.ingredients.map((i, n) => (
+                          <li key={n}>
+                            {i.name}
+                            {i.optional ? '（可选）' : ''}
+                            <span>
+                              {Number(i.quantity)} {units[i.unit]}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <ol>
+                        {r.steps.map((s, n) => (
+                          <li key={n}>{s}</li>
+                        ))}
+                      </ol>
+                    </details>
+                    <div className="row feedback-row">
+                      <button
+                        className={fbOf(r).favorite ? 'chosen' : ''}
+                        aria-pressed={fbOf(r).favorite}
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(() =>
+                            saveFeedback(r, {
+                              favorite: !fbOf(r).favorite,
+                              rating: fbOf(r).rating,
+                            }),
+                          )
+                        }
+                      >
+                        {fbOf(r).favorite ? '已收藏' : '收藏'}
+                      </button>
+                      <button
+                        className={fbOf(r).rating === 'like' ? 'chosen' : 'secondary'}
+                        aria-pressed={fbOf(r).rating === 'like'}
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(() =>
+                            saveFeedback(r, { favorite: fbOf(r).favorite, rating: 'like' }),
+                          )
+                        }
+                      >
+                        喜欢
+                      </button>
+                      <button
+                        className={fbOf(r).rating === 'dislike' ? 'chosen' : 'secondary'}
+                        aria-pressed={fbOf(r).rating === 'dislike'}
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(() =>
+                            saveFeedback(r, { favorite: fbOf(r).favorite, rating: 'dislike' }),
+                          )
+                        }
+                      >
+                        不喜欢
+                      </button>
+                      {fbOf(r).rating !== 'neutral' && (
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() =>
+                            void perform(() =>
+                              saveFeedback(r, { favorite: fbOf(r).favorite, rating: 'neutral' }),
+                            )
+                          }
+                        >
+                          清除评价
+                        </button>
+                      )}
+                    </div>
+                    {savedFeedback && savedFeedback.id === r.id && (
+                      <p role="status" className="footnote">
+                        {savedFeedback.text}
+                      </p>
+                    )}
+                    <div className="recipe-primary">
+                      <button
+                        disabled={busy || !userId}
+                        onClick={() => setCookingStart({ recipe: r })}
+                      >
+                        开始做饭
+                      </button>
+                      <MoreActions>
+                        <button className="secondary" onClick={() => addToBasket(r)}>
+                          加入采购组合
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => setPending({ recipe: r, key: crypto.randomUUID() })}
+                        >
+                          记录做完这道菜
+                        </button>
+                        <button
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingRecipe(r);
+                            openSection('recipe-editor');
+                          }}
+                        >
+                          编辑菜谱
+                        </button>
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              window.confirm('删除「' + r.name + '」？已有用餐与方案历史会保留。')
+                            )
+                              void perform(async () => {
+                                await api(
+                                  '/recipes/' + r.id,
+                                  'DELETE',
+                                  { expected_version: r.version },
+                                  crypto.randomUUID(),
+                                );
+                                if (editingRecipe?.id === r.id) setEditingRecipe(null);
+                                await refresh();
+                              });
+                          }}
+                        >
+                          删除菜谱
+                        </button>
+                      </MoreActions>
+                    </div>
+                  </section>
+                ))
+              )}
+            </div>
+            <details
+              className="panel saved-plans"
+              id="saved-plans"
+              open={plans.some((p) => p.status === 'pending') || undefined}
+            >
+              <summary>
+                待做餐食{' '}
+                <span className="muted">
+                  {plans.filter((p) => p.status === 'pending').length} 餐待确认
+                </span>
+              </summary>
+              <p className="muted">这里保存你选好的一餐；做完后确认，库存才会更新。</p>
+              {plans.length === 0 ? (
+                <p className="muted">选好但暂时不做的一餐，可以保存到这里；做完再确认记录。</p>
+              ) : (
+                plans.map((p) => (
+                  <div className="history-row" key={p.id}>
+                    <div>
+                      <h3>
+                        {p.snapshot.candidate.recipe.name} · {p.snapshot.candidate.servings} 人份
+                      </h3>
+                      <button
+                        className="text-button"
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(async () =>
+                            setPlanHistory({
+                              ...planHistory,
+                              [p.id]: await api('/plans/' + p.id + '/revisions'),
+                            }),
+                          )
+                        }
+                      >
+                        查看版本历史
+                      </button>
+                      {planHistory[p.id] && (
+                        <details open>
+                          <summary>历史版本（只读）</summary>
+                          {planHistory[p.id].map((v) => (
+                            <div key={v.version}>
+                              <b>
+                                版本 {v.version} · {v.snapshot.candidate.recipe.name}
+                              </b>
+                              <p>
+                                {v.snapshot.candidate.servings} 人份 · {v.snapshot.state.date} ·{' '}
+                                {v.snapshot.candidate.recipe.minutes} 分钟 ·{' '}
+                                {v.snapshot.candidate.can_cook_now
+                                  ? '当时库存足够'
+                                  : '当时需要补购'}
+                              </p>
+                              <small>
+                                评分 {v.snapshot.candidate.score} ·{' '}
+                                {v.snapshot.candidate.include_optional
+                                  ? '使用可选配料'
+                                  : '不使用可选配料'}
+                              </small>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                      <small>
+                        版本 {p.version} ·{' '}
+                        {p.status === 'completed'
+                          ? '已完成'
+                          : p.status === 'cancelled'
+                            ? '已取消'
+                            : '待确认'}
+                      </small>
+                    </div>
+                    {p.status === 'pending' && (
+                      <div className="row">
+                        {p.snapshot.candidate.shopping.length > 0 && (
+                          <button
+                            className="secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              void perform(async () => {
+                                await mutation('/shopping', {
+                                  plan_id: p.id,
+                                  expected_version: p.version,
+                                });
+                                setTab('shopping');
+                              })
+                            }
+                          >
+                            准备采购
+                          </button>
+                        )}
+                        <button
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            void perform(async () => {
+                              await mutation('/plans/' + p.id + '/revisions', {
+                                recipe_id: p.snapshot.candidate.recipe.id,
+                                constraints: p.snapshot.request,
+                                expected_version: p.version,
+                              });
+                              await refresh();
+                              setNotice('方案已按最新库存更新');
+                            })
+                          }
+                        >
+                          按当前库存更新
+                        </button>
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() =>
+                            void perform(async () => {
+                              await mutation('/plans/' + p.id + '/cancel', {
+                                expected_version: p.version,
+                              });
+                              await refresh();
+                              setNotice('已取消待做餐食，库存未改变');
+                            })
+                          }
+                        >
+                          取消方案
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            setPending({
+                              recipe: {
+                                ...p.snapshot.candidate.recipe,
+                                servings: p.snapshot.candidate.servings,
+                              },
+                              key: crypto.randomUUID(),
+                              planId: p.id,
+                              version: p.version,
+                            })
+                          }
+                        >
+                          确认做完
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </details>
+            <RecipeEditor
+              key={editingRecipe?.id || 'new'}
+              initial={editingRecipe}
+              onClose={() => setEditingRecipe(null)}
+              items={items}
+              api={api}
+              perform={perform}
+              busy={busy}
+              refresh={refresh}
+            />
+            <details className="panel examples-panel" open={!recipes.length || undefined}>
+              <summary>基础示例菜谱</summary>
+              <p>导入3道原创定量示例，仅添加食材种类和菜谱，不添加库存。重复导入不会重复创建。</p>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    await api('/recipes/examples', 'POST');
+                    await refresh();
+                    setNotice('示例菜谱已就绪，请按实际数量录入库存');
+                  })
+                }
+              >
+                导入示例菜谱
+              </button>
+            </details>
+          </>
+        )}
+        {tab === 'receipts' && <ReceiptPanel api={api} items={items} onChanged={refresh} />}
+        {tab === 'discovery' && (
+          <DiscoveryPanel
+            api={api}
+            items={items}
+            seed={discoverySeed}
+            onChanged={refresh}
+            onRecommend={recommendWith}
+          />
+        )}
+        {tab === 'shopping' && (
+          <ShoppingPanel
+            key={'shopping:' + token}
+            refreshSignal={shoppingRefresh}
+            focusId={shoppingFocus}
+            api={api}
+            items={items}
+            onChanged={refresh}
+          />
+        )}
+        {tab === 'history' && (
+          <HistoryPage
+            meals={history}
+            busy={busy}
+            api={api}
+            mutation={mutation}
+            perform={perform}
+            refresh={refresh}
+            onDurationSaved={(id, data) => {
+              setHistory((rows) => rows.map((row) => (row.id === id ? { ...row, ...data } : row)));
+              setNotice('用时已保存，库存未改变');
+            }}
+          />
+        )}
+        {tab === 'settings' && (
+          <PreferencesPanel api={api} perform={perform} busy={busy} items={items} />
+        )}
+        {pending && (
+          <div className="modal-backdrop">
+            <section
+              className="modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-title"
+            >
+              <p className="eyebrow">确认记录</p>
+              <h2 id="confirm-title">已经做完「{pending.recipe.name}」？</h2>
+              <p>
+                将记录 {pending.recipe.servings}{' '}
+                人份，并按方案选择扣减库存。直接记录菜谱时默认不使用可选配料。库存不足时整笔操作取消。
+              </p>
+              <div className="row">
+                <button className="secondary" disabled={busy} onClick={() => setPending(null)}>
+                  暂不记录
+                </button>
+                <button
+                  autoFocus
+                  disabled={busy}
+                  onClick={() =>
+                    void perform(async () => {
+                      if (pending.planId) {
+                        await api(
+                          '/plans/' + pending.planId + '/confirm',
+                          'POST',
+                          { expected_version: pending.version },
+                          pending.key,
+                        );
+                      } else {
+                        await api(
+                          '/cooking',
+                          'POST',
+                          { recipe_id: pending.recipe.id, servings: pending.recipe.servings },
+                          pending.key,
+                        );
+                      }
+                      setPending(null);
+                      await refresh();
+                      setNotice('已记录，库存同步更新');
+                    })
+                  }
+                >
+                  确认做完
+                </button>
+              </div>
+              {notice && (
+                <p role="alert" className="error">
+                  {notice}
+                </p>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

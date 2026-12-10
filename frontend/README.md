@@ -17,7 +17,11 @@ npm run dev        # http://127.0.0.1:5173，/api 和 /health 代理到 8000 端
 
 | 文件 | 内容 |
 | --- | --- |
-| `src/main.tsx` | 入口：登录、顶部导航、库存/菜谱/偏好等页面，以及各面板的组合 |
+| `src/main.tsx`、`src/App.tsx` | 入口；`App` 持有登录会话和各页面共享的数据，负责导航，菜谱页目前也还在里面 |
+| `src/route.ts` | 每个页面对应一个 URL hash（如 `#/inventory`），刷新和浏览器后退都停留在对应页面 |
+| `src/LoginScreen.tsx` | 登录、注册和「正在恢复登录」 |
+| `src/InventoryPage.tsx`、`src/HistoryPage.tsx`、`src/PreferencesPanel.tsx` | 食材库存、用餐记录、厨房偏好 |
+| `src/RecipeEditor.tsx`、`src/kitchen.ts` | 菜谱编辑表单；共享的数据类型和小工具 |
 | `src/HomePanel.tsx` | 「今天」首页与主动提醒 |
 | `src/RecommendationPanel.tsx`、`src/CookingMode.tsx` | 推荐与做饭模式（步骤、计时、实际用时） |
 | `src/ShoppingPanel.tsx`、`src/CombinedShoppingPanel.tsx` | 报价与采购清单 |
