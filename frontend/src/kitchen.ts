@@ -6,6 +6,7 @@ export type Perform = (action: () => Promise<void>) => Promise<void>;
 export type Ingredient = { id: string; name: string; unit: string; is_staple?: boolean };
 export type Batch = {
   id: string;
+  ingredient_id?: string;
   name: string;
   quantity: string;
   unit: string;

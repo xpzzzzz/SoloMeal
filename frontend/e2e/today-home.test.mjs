@@ -264,6 +264,14 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     assert.equal((await saved).status(), 200);
     await recommendations.locator('.recommendation-card').first().waitFor();
     assert.deepEqual((await api.call(fresh, '/me/preferences')).data.equipment, ['炒锅', '煮锅']);
+    // The entry form starts each ingredient on its usual place: oil in the cupboard, eggs cold.
+    await useTab(page, '食材库存');
+    const ingredient = page.locator('select[name="ingredient"]');
+    const place = page.locator('select[name="location"]');
+    await ingredient.selectOption({ label: '食用油（克）' });
+    assert.equal(await place.inputValue(), '常温');
+    await ingredient.selectOption({ label: '鸡蛋（个）' });
+    assert.equal(await place.inputValue(), '冷藏');
     assert.equal((await call('/inventory'))[0].name, '鸡蛋', '上一个账号的数据仍在');
     assert.deepEqual(page.problems, [], '页面不应出现未捕获异常');
     await context.close();

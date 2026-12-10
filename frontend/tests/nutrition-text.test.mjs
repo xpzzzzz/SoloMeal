@@ -58,6 +58,8 @@ test('targets use neutral wording for minimums, limits and reference amounts', (
   assert.equal(statusText('met', 'around'), '差不多');
   assert.equal(statusText('over', 'max'), '已超过');
   assert.equal(statusText('insufficient_data', 'min'), '数据不足');
+  // Nothing logged yet reads as not started, whatever the server's status.
+  assert.equal(statusText('insufficient_data', 'min', true), '还没记录');
   assert.equal(progress('1.4'), 1);
   assert.equal(progress(null), 0);
   const rows = [{ key: 'energy_kcal' }, { key: 'protein_g' }];

@@ -70,6 +70,16 @@ test('第二个账号看不到第一个账号的厨房，换账号后页面缓�
   );
   await useTab(pageB, '报价与采购');
   assert.match(await pageB.evaluate(() => document.body.innerText), /还没有采购清单/);
+  // The list comes before the quotes in the page itself, not only on screen, so keyboard and
+  // screen-reader order match what is shown.
+  assert.deepEqual(
+    await pageB
+      .locator('.shopping-workspace > .panel')
+      .evaluateAll((panels) =>
+        panels.map((p) => (p.classList.contains('quotes-panel') ? 'quotes' : 'lists')),
+      ),
+    ['lists', 'quotes'],
+  );
   assert.doesNotMatch(
     await pageB.evaluate(() => document.body.innerText),
     /牛奶/,

@@ -73,6 +73,62 @@ export default function ShoppingPanel({
       <button className="secondary" disabled={busy} onClick={() => void run(load)}>
         刷新报价与采购
       </button>
+      <section className="panel">
+        <h2>采购草稿与记录</h2>
+        <p className="muted">
+          核对要买的食材，买好后再确认入库。也可以从菜谱的「更多操作」合并多道菜的采购需求。
+        </p>
+        {!lists.length && (
+          <p className="muted">
+            还没有采购清单。在推荐卡片的「更多操作」里保存这餐方案，再到我的菜谱点「准备采购」，缺的食材就会列到这里。
+          </p>
+        )}
+        {lists.map((list) => (
+          <PurchaseEditor
+            key={list.id}
+            list={list}
+            busy={busy}
+            onCheck={(ids) =>
+              run(async () => {
+                const saved = await write('/shopping/' + list.id + '/check', {
+                  expected_version: list.version,
+                  checked_ingredient_ids: ids,
+                });
+                if (alive.current)
+                  setLists((rows) => rows.map((r) => (r.id === saved.id ? saved : r)));
+              })
+            }
+            onSave={(lines) =>
+              run(async () => {
+                const saved = await write('/shopping/' + list.id + '/edit', {
+                  expected_version: list.version,
+                  items: lines,
+                });
+                if (alive.current)
+                  setLists((rows) => rows.map((r) => (r.id === saved.id ? saved : r)));
+                setNotice('草稿已保存，尚未入库。');
+                return saved;
+              })
+            }
+            onAction={(action) =>
+              run(async () => {
+                await write('/shopping/' + list.id + '/' + action, {
+                  expected_version: list.version,
+                });
+                await load();
+                await onChanged();
+                setNotice(
+                  action === 'confirm'
+                    ? '整单已入库。请到菜谱页按当前库存更新方案。'
+                    : action === 'close'
+                      ? '清单已关闭，没有增加库存。'
+                      : '采购已取消。',
+                );
+              })
+            }
+          />
+        ))}
+      </section>
       <section className="panel quotes-panel">
         <details id="quote-settings">
           <summary>包装报价与预算参考</summary>
@@ -157,58 +213,6 @@ export default function ShoppingPanel({
             </p>
           ))}
         </details>
-      </section>
-      <section className="panel">
-        <h2>采购草稿与记录</h2>
-        <p className="muted">
-          核对要买的食材，买好后再确认入库。也可以从菜谱的「更多操作」合并多道菜的采购需求。
-        </p>
-        {!lists.length && <p className="muted">还没有采购清单。</p>}
-        {lists.map((list) => (
-          <PurchaseEditor
-            key={list.id}
-            list={list}
-            busy={busy}
-            onCheck={(ids) =>
-              run(async () => {
-                const saved = await write('/shopping/' + list.id + '/check', {
-                  expected_version: list.version,
-                  checked_ingredient_ids: ids,
-                });
-                if (alive.current)
-                  setLists((rows) => rows.map((r) => (r.id === saved.id ? saved : r)));
-              })
-            }
-            onSave={(lines) =>
-              run(async () => {
-                const saved = await write('/shopping/' + list.id + '/edit', {
-                  expected_version: list.version,
-                  items: lines,
-                });
-                if (alive.current)
-                  setLists((rows) => rows.map((r) => (r.id === saved.id ? saved : r)));
-                setNotice('草稿已保存，尚未入库。');
-                return saved;
-              })
-            }
-            onAction={(action) =>
-              run(async () => {
-                await write('/shopping/' + list.id + '/' + action, {
-                  expected_version: list.version,
-                });
-                await load();
-                await onChanged();
-                setNotice(
-                  action === 'confirm'
-                    ? '整单已入库。请到菜谱页按当前库存更新方案。'
-                    : action === 'close'
-                      ? '清单已关闭，没有增加库存。'
-                      : '采购已取消。',
-                );
-              })
-            }
-          />
-        ))}
       </section>
     </div>
   );
