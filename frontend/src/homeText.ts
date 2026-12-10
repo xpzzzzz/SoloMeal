@@ -35,8 +35,15 @@ export function expiryTag(state: unknown): string {
   return state === 'expired' ? '已过期，需检查' : '三天内到期';
 }
 
+// The server sends three decimals ("300.000"); a person reads "300", as on the inventory page.
+function plainQuantity(quantity: unknown): string {
+  if (quantity === null || quantity === undefined || quantity === '') return '—';
+  const text = String(quantity);
+  return /^\d+\.\d+$/.test(text) ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+}
+
 export function quantityText(quantity: unknown, unit: string): string {
-  return `${quantity === null || quantity === undefined || quantity === '' ? '—' : String(quantity)} ${units[unit] || unit}`;
+  return `${plainQuantity(quantity)} ${units[unit] || unit}`;
 }
 
 export function attentionText(row: any): string {
