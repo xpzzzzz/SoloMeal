@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { access, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,9 +148,83 @@ export async function openPage(context, url) {
   page.problems = [];
   page.on('pageerror', (error) => page.problems.push(error.message));
   page.on('dialog', (dialog) => dialog.accept().catch(() => {}));
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('nav, .login-card');
+  const firstLoad = recordFirstLoad(page);
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('nav, .login-card');
+  } catch (error) {
+    await saveFirstLoad(page, firstLoad, error);
+    throw error;
+  } finally {
+    firstLoad.stop();
+  }
   return page;
+}
+
+// The rare 30-second first-load stall has no root cause yet (docs/validation/e2e-stress-0918.md).
+// Keep a cheap timeline of the first load and write it out only when that load fails, instead of
+// recording full traces for every test or relaxing the timeout.
+function recordFirstLoad(page) {
+  const started = Date.now();
+  const events = [];
+  const note = (kind, detail) => events.push({ ms: Date.now() - started, kind, ...detail });
+  const handlers = {
+    request: (request) => note('request', { url: request.url() }),
+    response: (response) => note('response', { url: response.url(), status: response.status() }),
+    requestfinished: (request) => note('finished', { url: request.url() }),
+    requestfailed: (request) =>
+      note('failed', { url: request.url(), error: request.failure()?.errorText }),
+    console: (message) => note('console', { type: message.type(), text: message.text() }),
+    domcontentloaded: () => note('domcontentloaded', {}),
+    load: () => note('load', {}),
+  };
+  for (const [name, handler] of Object.entries(handlers)) page.on(name, handler);
+  return {
+    started,
+    events,
+    stop: () => {
+      for (const [name, handler] of Object.entries(handlers)) page.off(name, handler);
+    },
+  };
+}
+
+async function saveFirstLoad(page, firstLoad, error) {
+  const within = (promise) =>
+    Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve('timed out'), 5000))]);
+  await mkdir(SHOTS, { recursive: true });
+  const name = `first-load-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const pageState = await within(
+    page
+      .evaluate(() => ({
+        readyState: document.readyState,
+        rootChildren: document.getElementById('root')?.childElementCount ?? null,
+        timing: performance.getEntriesByType('navigation').map((entry) => entry.toJSON()),
+        resources: performance.getEntriesByType('resource').map((entry) => entry.toJSON()),
+      }))
+      .catch((reason) => String(reason)),
+  );
+  const screenshot = await within(
+    page
+      .screenshot({ path: path.join(SHOTS, name + '.png') })
+      .then(() => 'saved')
+      .catch((reason) => String(reason)),
+  );
+  await writeFile(
+    path.join(SHOTS, name + '.json'),
+    JSON.stringify(
+      {
+        url: page.url(),
+        elapsedMs: Date.now() - firstLoad.started,
+        error: String(error),
+        problems: page.problems,
+        events: firstLoad.events,
+        pageState,
+        screenshot,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 export async function signUp(page, username, password) {

@@ -1,10 +1,27 @@
 version: 2
 updates:
-  # Only the pinned GitHub Actions are tracked automatically. Application dependencies are
-  # locked in backend/requirements.lock, backend/requirements-ocr.lock and
-  # frontend/package-lock.json and are upgraded deliberately, with the full CI run.
+  # Monthly and grouped, so routine updates arrive as at most a couple of PRs a month.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
     open-pull-requests-limit: 5
+
+  # Minor and patch releases come grouped in one PR; a major release gets its own PR.
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: monthly
+    groups:
+      frontend-minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # Python is not listed: Dependabot's pip support only reads *.txt and *.in requirement files,
+  # while the exact pins live in backend/requirements.lock and backend/requirements-ocr.lock.
+  # Upgrade those by hand and let the full CI run (including the Compose receipt pipeline,
+  # which installs the OCR lock) check them.

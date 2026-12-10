@@ -27,14 +27,13 @@ v1.0.0 之前，[PR #6](https://github.com/xpzzzzz/SoloMeal/pull/6) 的 CI 全�
 
 1. **没有在真实的新机器上部署过**。CI 的 `receipt-pipeline` 作业每次都在干净的 runner 上从零构建并做备份恢复，覆盖了大部分「新主机」步骤；但 HTTPS、公网访问控制、主机断电和 MySQL 数据盘写满都没有做过。
 2. **Agent 效果未达标**：历史 v19 合成留出评测 48/60（80%），低于预定的 85% 门槛；之后的修复只在已经暴露过的场景上回归，没有新的留出评测。独立人工清晰度评价已由用户取消，不算通过。见 [留出报告](validation/p8-cohort-v19-holdout-0914.md)。
-3. **浏览器测试偶发失败**：压力复验 180 次场景运行里有 4 次首个页面导航超过 30 秒，根因没有查清。见 [压力复验](validation/e2e-stress-0918.md)。
+3. **浏览器测试偶发失败**：压力复验 180 次场景运行里有 4 次首个页面导航超过 30 秒，根因没有查清。见 [压力复验](validation/e2e-stress-0918.md)。现在首次打开页面失败时会把请求时间线、页面状态和截图存到 `frontend/.tmp-e2e/first-load-*`，CI 失败时作为 `browser-e2e-first-load` 产物上传，等下一次出现时据此定位。
 4. **小票识别样本少**：真实小票只验证过 3 张（且已用于调试），没有独立留出样本；OCR/视觉的准确率没有通用结论。
 5. **大数据量边界**：前端列表一次最多读 10000 条；会话中的嵌套历史没有总量上限。
 
 ## 建议的下一步（按优先级）
 
-1. **继续拆分大文件**：前端已按页面拆出库存、用餐记录、偏好、登录和菜谱编辑，并用 URL hash 记住当前页；剩下的菜谱页和 `App.tsx` 共用约 30 个状态，下一步把这些状态收进一个 hook 或 context 再拆。后端 `services/recipe_discovery.py`、`services/food.py`、`services/agent.py` 按职责拆小。
-2. **查清浏览器测试偶发超时**：在 CI 失败时保存 Playwright trace，用真实失败样本定位，而不是放宽超时。
-3. **依赖更新**：Dependabot 目前只管 GitHub Actions。建议给 `backend/requirements*.lock` 和 `frontend/package-lock.json` 也开月度、分组的更新。
-4. **如果要用于展示**：部署一个带 HTTPS 和演示账号的公网实例，比 README 更直观。
-5. **如果还在意 Agent 效果**：需要一批新的、未见过的留出场景重新评测（要调用付费模型，需事先确认预算）。否则可以把 Agent 定位为可选的辅助功能，`backend/scripts/` 里的评测脚本归档。
+1. **继续拆分大文件**：前端已按页面拆出库存、用餐记录、偏好、登录和菜谱编辑，并用 URL hash 记住当前页；剩下的菜谱页和 `App.tsx` 共用约 30 个状态，下一步把这些状态收进一个 hook 或 context 再拆。后端最大的 `services/recipe_discovery.py`、`services/food.py`、`services/agent.py` 在 650～830 行，各自职责单一，暂时不值得拆。
+2. **依赖更新**：Dependabot 每月对 GitHub Actions 和前端 npm 依赖各开一个分组 PR，需要人看一眼 CI 后合并。Python 的 `backend/requirements*.lock` Dependabot 读不了，仍需手动升级。
+3. **如果要用于展示**：部署一个带 HTTPS 和演示账号的公网实例，比 README 更直观。
+4. **如果还在意 Agent 效果**：需要一批新的、未见过的留出场景重新评测（要调用付费模型，需事先确认预算）。否则可以把 Agent 定位为可选的辅助功能，`backend/scripts/` 里的评测脚本归档。
