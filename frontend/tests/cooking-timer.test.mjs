@@ -27,4 +27,8 @@ test('display quantities use decimal ceiling and whole pieces', () => {
   assert.equal(scaledQuantity('1', 1, 2, 'piece'), '1');
   assert.equal(scaledQuantity('0.021', 1, 1, 'g'), '0.021');
   assert.equal(scaledQuantity('80', 1, 3, 'g'), '26.667');
+  // Whole and short amounts read the way the inventory list shows them.
+  assert.equal(scaledQuantity('150.000', 1, 1, 'g'), '150');
+  assert.equal(scaledQuantity('10.500', 1, 1, 'g'), '10.5');
+  assert.equal(scaledQuantity('150', 2, 1, 'g'), '300');
 });

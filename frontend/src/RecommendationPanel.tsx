@@ -3,9 +3,16 @@ import { SessionChangedError } from './session';
 import { timeLabel } from './personalTime';
 import { MoreActions } from './ui';
 import { methodName } from './cookingMethods';
-import type { Api } from './kitchen';
+import { NO_HISTORY, type Api } from './kitchen';
 import NutritionAddons from './NutritionAddons';
 import { fitLine, fitTags, gapStatusText } from './nutritionText';
+import {
+  emptyView,
+  equipmentButton,
+  reasonLine,
+  remainingText,
+  withEquipment,
+} from './recommendationText';
 
 type Weights = {
   inventory: number;
@@ -36,12 +43,6 @@ const WEIGHT_LABELS: Record<keyof Weights, string> = {
   repetition: '近期重复惩罚',
   purchase_cost: '每元补购成本惩罚',
   nutrition: '营养契合',
-};
-const rejectionLabels: Record<string, string> = {
-  TIME_LIMIT: '超出用时上限',
-  MISSING_EQUIPMENT: '缺少厨具',
-  EXCLUDED_INGREDIENT: '含排除食材',
-  BUDGET_EXCEEDED: '已知补购费用超预算',
 };
 const units: Record<string, string> = { g: '克', ml: '毫升', piece: '个' };
 export default function RecommendationPanel({
@@ -168,6 +169,17 @@ export default function RecommendationPanel({
   }
   const discovery = () =>
     onDiscover(result?.constraints || { ...extra, max_minutes: effectiveMinutes });
+  const empty = emptyView(result);
+  // A request that names its own equipment ignores the saved list, so adding to it would not help.
+  const offerEquipment = empty.missingEquipment.length > 0 && !('equipment' in extra);
+  async function addEquipment() {
+    const saved = await api('/me/preferences');
+    await api('/me/preferences', 'PUT', {
+      ...saved,
+      equipment: withEquipment(saved.equipment || [], empty.missingEquipment),
+    });
+    await recommend();
+  }
   return (
     <section className="panel recommendation-panel">
       <h2>用现有食材安排一餐</h2>
@@ -280,38 +292,60 @@ export default function RecommendationPanel({
               刚记了一餐。下面的营养标签还是按生成推荐时的记录算的，重新生成推荐会按新的缺口排序。
             </p>
           )}
-          {candidates.length === 0 ? (
-            <div>
+          {candidates.length === 0 && empty.noRecipes ? (
+            <div className="recommendation-empty">
+              <p>还没有菜谱。录入或发现一道菜谱后，这里会按库存帮你挑。</p>
+              <div className="row">
+                <button className="secondary" onClick={discovery}>
+                  发现菜谱
+                </button>
+              </div>
+            </div>
+          ) : candidates.length === 0 ? (
+            <div className="recommendation-empty">
               <p>没有符合条件的菜谱，请核对厨具、用时与忌口设置。</p>
               <ul>
-                {Object.entries(result.rejection_counts || {})
-                  .filter(([, n]) => Number(n) > 0)
-                  .map(([code, n]) => (
-                    <li key={code}>
-                      {rejectionLabels[code] || code}：{String(n)}道
-                    </li>
-                  ))}
+                {empty.reasons.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
               </ul>
-              <p className="muted">同一道菜可能有多个排除原因，以上数量不可相加为菜谱总数。</p>
-              <button className="secondary" onClick={onSettings}>
-                调整厨房偏好
-              </button>
-              <button className="secondary" onClick={discovery}>
-                发现菜谱
-              </button>
+              {empty.overlap && (
+                <p className="muted">同一道菜可能有多个排除原因，以上数量不可相加为菜谱总数。</p>
+              )}
+              {offerEquipment && (
+                <p>
+                  这些菜要用到{empty.missingEquipment.join('、')}
+                  。家里有的话，点一下加进厨房偏好，再重新推荐。
+                </p>
+              )}
+              <div className="row">
+                {offerEquipment && (
+                  <button disabled={busy} onClick={() => void run(addEquipment)}>
+                    {equipmentButton(empty.missingEquipment)}
+                  </button>
+                )}
+                <button className="secondary" onClick={onSettings}>
+                  调整厨房偏好
+                </button>
+                <button className="secondary" onClick={discovery}>
+                  发现菜谱
+                </button>
+              </div>
             </div>
           ) : visible.length === 0 ? (
             <div role="status">
               <p>本次候选已看完</p>
-              <button disabled={busy} onClick={() => setSkipped([])}>
-                重置本次候选
-              </button>
-              <button className="secondary" onClick={onSettings}>
-                调整条件
-              </button>
-              <button className="secondary" onClick={discovery}>
-                发现菜谱
-              </button>
+              <div className="row">
+                <button disabled={busy} onClick={() => setSkipped([])}>
+                  重置本次候选
+                </button>
+                <button className="secondary" onClick={onSettings}>
+                  调整条件
+                </button>
+                <button className="secondary" onClick={discovery}>
+                  发现菜谱
+                </button>
+              </div>
             </div>
           ) : (
             <>
@@ -370,9 +404,11 @@ export default function RecommendationPanel({
                       </p>
                     )}
                     <ul className="preference-explanation">
-                      <li>
-                        {c.recipe.name}：{preferenceText(c)}
-                      </li>
+                      {preferenceText(c) !== NO_HISTORY && (
+                        <li>
+                          {c.recipe.name}：{preferenceText(c)}
+                        </li>
+                      )}
                       {c.memory_preference?.reasons?.map((r: any) => (
                         <li key={`${r.category}:${r.target}`}>
                           长期偏好：
@@ -384,15 +420,7 @@ export default function RecommendationPanel({
                           （{r.polarity > 0 ? '偏好' : '少推荐'}）
                         </li>
                       ))}
-                      <li>
-                        {scenario === 'less_shopping'
-                          ? `缺口共${c.shopping.length}种，优先减少采购种类`
-                          : c.score_components.expiry_coverage > 0
-                            ? `可使用临期食材，临期满足度${Math.round(c.score_components.expiry_coverage * 100)}%`
-                            : c.can_cook_now
-                              ? '当前食材已满足本餐用量'
-                              : `最近7天完成过${c.score_components.recent_repetitions}次，已按重复惩罚参与排序`}
-                      </li>
+                      <li>{reasonLine(c, scenario)}</li>
                     </ul>
                   </div>
                   <div className="recommendation-actions">
@@ -453,10 +481,9 @@ export default function RecommendationPanel({
                   )}
                 </article>
               ))}
-              <p>
-                显示{visible.length}道，本次还有{Math.max(0, remaining.length - visible.length)}
-                道未显示。
-              </p>
+              {remainingText(visible.length, remaining.length) && (
+                <p>{remainingText(visible.length, remaining.length)}</p>
+              )}
             </>
           )}
           {candidates.length > 0 && candidates.length < 3 && (

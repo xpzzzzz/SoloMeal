@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   attentionSummary,
   attentionText,
+  cookedAtText,
   dayText,
   emptyText,
   expiryTag,
   minutesText,
+  newestFirst,
   recentSummary,
   recentText,
   READ_ONLY_SECTIONS,
@@ -123,4 +125,25 @@ test('titles and empty states are Chinese for all four blocks', () => {
     assert.match(emptyText(name), /[一-鿿]/);
   assert.equal(sectionTitle('invented'), '这一栏');
   assert.match(emptyText('invented'), /暂时没有内容/);
+});
+
+test('meal history names when each meal was cooked, newest first, on Shanghai days', () => {
+  // 2026-12-10 22:30 in Shanghai.
+  const now = new Date('2026-12-10T14:30:00Z');
+  assert.equal(cookedAtText('2026-12-10T10:05:00', now), '今天 18:05');
+  // 23:30 UTC the day before is already 07:30 today in Shanghai.
+  assert.equal(cookedAtText('2026-12-09T23:30:00.123456', now), '今天 07:30');
+  assert.equal(cookedAtText('2026-12-09T04:00:00Z', now), '昨天 12:00');
+  assert.equal(cookedAtText('2026-12-01T11:00:00+00:00', now), '12月1日 19:00');
+  assert.equal(cookedAtText('2025-12-31T01:00:00', now), '2025年12月31日 09:00');
+  assert.equal(cookedAtText(null, now), '');
+  assert.equal(cookedAtText('not a date', now), '');
+  assert.deepEqual(
+    newestFirst([
+      { id: 'a', created_at: '2026-12-09T10:00:00' },
+      { id: 'c', created_at: '2026-12-10T10:00:00' },
+      { id: 'b', created_at: '2026-12-10T10:00:00' },
+    ]).map((row) => row.id),
+    ['c', 'b', 'a'],
+  );
 });
