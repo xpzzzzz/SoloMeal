@@ -9,7 +9,7 @@ import {
   openPage,
   openPreferences,
   shot,
-  signIn,
+  reloadSignedIn,
   signUp,
   startFixture,
   useTab,
@@ -42,8 +42,7 @@ test('盘点归档恢复、菜谱编辑和方案版本取消在刷新后与服�
     await waitText(page, /批次已归档/);
     assert.equal((await inventory())[0].archived, true);
     assert.deepEqual((await api.call(token, '/inventory')).data, []);
-    await page.reload();
-    await signIn(page, 'ui_lifecycle_0914', 'lifecycle-fixture-1');
+    await reloadSignedIn(page);
     await useTab(page, '食材库存');
     await waitText(page, /暂无未归档的库存批次/);
     await editor.locator('summary').click();
@@ -105,8 +104,7 @@ test('盘点归档恢复、菜谱编辑和方案版本取消在刷新后与服�
     );
     await page.getByRole('button', { name: '取消方案', exact: true }).click();
     await waitText(page, /已取消/);
-    await page.reload();
-    await signIn(page, 'ui_lifecycle_0914', 'lifecycle-fixture-1');
+    await reloadSignedIn(page);
     await useTab(page, '我的菜谱');
     await waitText(page, /已取消/);
     assert.equal(await page.getByRole('button', { name: '确认做完', exact: true }).count(), 0);

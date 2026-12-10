@@ -3,7 +3,7 @@ import secrets
 import time
 
 from pwdlib import PasswordHash
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from ..core.errors import AppError
@@ -42,6 +42,27 @@ def login(db, credentials, ttl):
         expires_at = int(time.time()) + ttl
         db.add(AuthSession(token_hash=digest_token(token), user_id=user.id, expires_at=expires_at))
     return {"access_token": token, "expires_at": expires_at}
+
+
+def resume(db, cookie_token):
+    """Mint a page token from the browser's session cookie without extending its lifetime."""
+    with db.begin():
+        user, browser_session = authenticate(db, cookie_token)
+        now = int(time.time())
+        db.execute(
+            delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at <= now)
+        )
+        token = secrets.token_urlsafe(32)
+        expires_at = browser_session.expires_at
+        db.add(AuthSession(token_hash=digest_token(token), user_id=user.id, expires_at=expires_at))
+    return {"access_token": token, "expires_at": expires_at}
+
+
+def end_browser_session(db, user_id, cookie_token):
+    """Delete the cookie's session too, but only when it belongs to the same user."""
+    session = db.get(AuthSession, digest_token(cookie_token))
+    if session is not None and session.user_id == user_id:
+        db.delete(session)
 
 
 def authenticate(db, token):

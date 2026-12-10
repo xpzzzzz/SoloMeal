@@ -139,7 +139,7 @@ test('手机纯键盘可以建号、录库存、保存偏好与包装报价，�
     await checkLayout(page, tab);
   }
 
-  // The token lives in memory only, so signing out and back in is how this build reloads.
+  // Signing out clears the saved login, so the reload below shows the login form again.
   await signOut(page);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await signIn(page, 'ui_mob_keys_0908', PASSWORD);

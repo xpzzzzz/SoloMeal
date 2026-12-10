@@ -48,6 +48,7 @@ services:
       SOLOMEAL_DISCOVERY_TIMEOUT_SECONDS: ${SOLOMEAL_DISCOVERY_TIMEOUT_SECONDS:-30}
       SOLOMEAL_TICK_TOKEN: ${SOLOMEAL_TICK_TOKEN:-}
       SOLOMEAL_DEMO_MODE: ${SOLOMEAL_DEMO_MODE:-false}
+      SOLOMEAL_SESSION_COOKIE_SECURE: ${SOLOMEAL_SESSION_COOKIE_SECURE:-false}
     command: [python, -m, alembic, upgrade, head]
     depends_on:
       db:

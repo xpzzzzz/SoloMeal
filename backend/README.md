@@ -37,6 +37,7 @@ cp .env.example .env                                # 填写自己的数据库�
 ## 接口约定
 
 - 认证使用 Bearer 令牌，身份由服务端会话绑定，数据库只保存令牌摘要。
+- 网页端登录时（带 `X-SoloMeal-Client: web` 头）额外下发一个 HttpOnly、SameSite=Strict、只在 `/api/v1/auth` 路径可见的会话 Cookie；刷新页面后 `POST /api/v1/auth/refresh` 用它换一个新的页面令牌，过期时间不延长。业务接口只认 Bearer 令牌，不认 Cookie。站点走 HTTPS 时设置 `SOLOMEAL_SESSION_COOKIE_SECURE=true`。
 - 需要幂等的写接口带 `Idempotency-Key`（8～80 位字母、数字、下划线或连字符）；同一逻辑重试复用同一个 key，同 key 不同参数返回 409。
 - 版本化对象（方案、批次、清单等）的修改校验 `expected_version`。
 - 列表接口接受 `limit`（默认 100，1～200）和 `offset`，返回数组。

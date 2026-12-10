@@ -69,6 +69,8 @@ CI专用`deploy/ci/compose.yaml`显式加入封闭的合成Mock服务，只用�
 
 Nginx按实际连接IP共享限流：所有/api/请求20次/秒、突发80；登录/注册合计5次/分钟、突发10；Agent advance与小票parse合计30次/分钟、突发16。突发为漏桶的额外容忍请求，之后按速率恢复。限流返回HTTP429、JSON错误RATE_LIMITED与Retry-After:60；页面说明等待后重试，不自动重放写操作。健康检查不受这些限流影响。已有SSE连接不因后续请求限流而截断。
 
+登录会话：网页端用HttpOnly Cookie在刷新后恢复登录，Cookie只对/api/v1/auth可见，业务接口仍只认Bearer令牌。对外提供HTTPS时在部署env文件里设置SOLOMEAL_SESSION_COOKIE_SECURE=true。Cookie不区分端口，同一主机名下的多个实例（例如不同端口的两个Compose项目）共用一个登录Cookie，在它们之间切换时需要重新登录。
+
 这些限制保护Compose的Nginx入口，直接启动Uvicorn没有相同入口保护。API和数据库未映射宿主机端口。默认不信任X-Forwarded-For；同一NAT出口共享额度。若另加可信反向代理，应明确配置可信来源并重新验证，不能直接信任任意客户端头。该机制不替代并发连接上限、按账号总费用配额或公网防护。
 
 GET列表接受limit（默认100，1～200）、offset（默认0，0～100000），非法值返回422，响应仍为数组。覆盖ingredients、inventory、inventory/events、recipes、cooking、plans、plans/{id}/revisions、quotes、shopping、receipts、agent/runs、agent/sessions。过滤与用户身份先应用，稳定排序后在SQL中分页。小于limit表示已到末页，恰好满页时继续读下一页直到不足limit。内部推荐/Agent库存读取保留全量语义，不把第一页当全部库存。

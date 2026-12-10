@@ -9,6 +9,7 @@ import {
   launchBrowser,
   makeApi,
   openPage,
+  reloadSignedIn,
   shot,
   signIn,
   signOut,
@@ -95,6 +96,9 @@ test('第二个账号看不到第一个账号的厨房，换账号后页面缓�
 
   // Switch accounts in the same tab: the previous kitchen must disappear from the page state.
   await signOut(pageB);
+  // Signing out clears the saved login, so a reload stays on the login form.
+  await pageB.reload();
+  await pageB.waitForSelector('.login-card');
   await signIn(pageB, A, PASSWORD);
   await useTab(pageB, '一人食助手');
   await waitText(pageB, new RegExp('测试入库甲账号 · 1 次运行'));
@@ -103,6 +107,8 @@ test('第二个账号看不到第一个账号的厨房，换账号后页面缓�
     /测试入库乙账号/,
     '换账号后不应残留上一个账号的对话',
   );
+  // The saved login now belongs to 甲 and survives a reload.
+  await reloadSignedIn(pageB);
   await useTab(pageB, '食材库存');
   await waitText(pageB, /牛奶/);
   await waitForRows(pageB, 2);

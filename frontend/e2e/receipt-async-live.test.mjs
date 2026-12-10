@@ -7,6 +7,7 @@ import {
   launchBrowser,
   makeApi,
   openPage,
+  reloadSignedIn,
   signIn,
   useTab,
   waitText,
@@ -62,8 +63,7 @@ test(
       assert.deepEqual((await api.call(token, '/inventory')).data, []);
       await page.getByRole('button', { name: '刷新小票记录', exact: true }).click();
       assert.equal(await page.getByLabel('小票名称').first().inputValue(), '人工未保存');
-      await page.reload();
-      await signIn(page, username, password);
+      await reloadSignedIn(page);
       await useTab(page, '小票录入');
       await waitText(page, /识别结果待人工核对/);
       assert.equal(await page.getByLabel('对应食材').first().inputValue(), ingredient.id);

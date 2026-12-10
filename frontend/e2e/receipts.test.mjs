@@ -6,6 +6,7 @@ import {
   makeApi,
   openPage,
   shot,
+  reloadSignedIn,
   signIn,
   startFixture,
   useTab,
@@ -80,8 +81,7 @@ test('小票私有上传、未知字段、丢包重试与重登录恢复，核�
     assert.equal(saved.draft.items[0].unit, null);
     assert.equal(saved.draft.items[0].uncertain, true);
     assert.deepEqual((await api.call(token, '/inventory')).data, []);
-    await page.reload();
-    await signIn(page, user, PASSWORD);
+    await reloadSignedIn(page);
     await useTab(page, '小票录入');
     await waitText(page, /小票 · 版本 2/);
     assert.equal(await page.getByLabel('小票名称').inputValue(), '鲜鸡蛋');
@@ -111,8 +111,7 @@ test('小票私有上传、未知字段、丢包重试与重登录恢复，核�
     assert.equal((await api.call(token, '/inventory')).data.length, 1, '确认丢包重试不得重复入库');
     assert.equal((await api.call(token, '/inventory/events')).data.length, 1);
     assert.equal(await page.getByRole('button', { name: '核对小票入库', exact: true }).count(), 0);
-    await page.reload();
-    await signIn(page, user, PASSWORD);
+    await reloadSignedIn(page);
     await useTab(page, '小票录入');
     await waitText(page, /已新增 1 个库存批次/);
     await shot(page, 'receipt-confirmed.png');
@@ -147,8 +146,7 @@ test('取消小票后刷新仍为终态且不能入库', async () => {
     await waitText(page, /小票已私有保存/);
     await page.getByRole('button', { name: '取消小票', exact: true }).click();
     await waitText(page, /小票已取消/);
-    await page.reload();
-    await signIn(page, user, PASSWORD);
+    await reloadSignedIn(page);
     await useTab(page, '小票录入');
     await waitText(page, /已取消/);
     assert.equal(await page.getByRole('button', { name: '核对小票入库', exact: true }).count(), 0);

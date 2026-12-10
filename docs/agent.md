@@ -39,7 +39,7 @@ POST /agent/runs/{id}/advance：执行一轮模型/工具，返回新状态。
 POST /agent/runs/{id}/approve、cancel、retry：需Idempotency-Key。
 
 网页“一人食助手”自动逐轮advance至暂停或完成；刷新后从运行记录恢复。工具结果以文本转义展示。
-模型推进仍用逐步HTTP；已有SSE状态事件重放和独立session UI，没有后台worker或token流；刷新需重新登录后再恢复run。
+模型推进仍用逐步HTTP；已有SSE状态事件重放和独立session UI，没有后台worker或token流；刷新页面后自动恢复登录，再恢复run。
 
 ## 待验收
 

@@ -7,6 +7,7 @@ import {
   makeApi,
   mobileContext,
   openPage,
+  reloadSignedIn,
   signIn,
   signUp,
   signOut,
@@ -57,8 +58,7 @@ export async function cookingFlow(url, context, username, { clock = true } = {})
   await page.getByRole('button', { name: '下一步', exact: true }).click();
   assert.equal((await api.call(token, '/cooking')).data.length, 0);
   assert.equal((await api.call(token, '/inventory')).data[0].quantity, '300.000');
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await signIn(page, username, PASSWORD);
+  await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: '继续未完成做饭', exact: true }).click();
   assert.match(await page.getByLabel('总计时').innerText(), /已暂停/);
   await waitText(page, /已完成 1 \/ 3 步/);
@@ -193,8 +193,7 @@ if (!process.env.F3_PREVIEW_IMPORT)
       await page.getByRole('button', { name: '开始步骤与计时' }).click();
       await page.getByLabel('当前步骤已完成').check();
       await page.clock.runFor(60000);
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await signIn(page, 'f3_recovery', PASSWORD);
+      await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
       await page.clock.runFor(60000);
       await page.getByRole('button', { name: '继续未完成做饭', exact: true }).click();
       assert.match(await page.getByLabel('总计时').innerText(), /^2 分/);

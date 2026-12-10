@@ -7,6 +7,7 @@ import {
   launchBrowser,
   makeApi,
   openPage,
+  reloadSignedIn,
   signIn,
   useTab,
   waitText,
@@ -68,8 +69,7 @@ test(
       assert.equal(parsed.parse_task_id, firstTask);
       assert.equal(parsed.version, 2);
       assert.deepEqual((await api.call(token, '/inventory')).data, []);
-      await page.reload();
-      await signIn(page, username, password);
+      await reloadSignedIn(page);
       await useTab(page, '小票录入');
       await waitText(page, /识别结果待人工核对/);
       assert.equal(

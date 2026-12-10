@@ -5,6 +5,7 @@ import {
   launchBrowser,
   makeApi,
   openPage,
+  reloadSignedIn,
   signIn,
   signUp,
   startFixture,
@@ -71,8 +72,7 @@ for (const failedStep of ['accept', 'plan'])
       });
       assert.equal(tick.status, 200);
       assert.equal((await tick.json()).created, 1);
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await signIn(page, username, password);
+      await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
       const card = page.locator('.proactive-card');
       await card.getByRole('heading', { name: /菠菜.*明天到期/ }).waitFor();
       const pattern =
@@ -269,8 +269,7 @@ test('主动提醒显示、忽略失败回滚，并通过方案确认扣减库�
     });
     assert.equal(tick.status, 200);
     assert.equal((await tick.json()).created, 1);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await signIn(page, username, password);
+    await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
     const card = page.locator('.proactive-card');
     await card.getByRole('heading', { name: /菠菜.*明天到期/ }).waitFor();
     assert.match(await card.innerText(), /菠菜饭/);

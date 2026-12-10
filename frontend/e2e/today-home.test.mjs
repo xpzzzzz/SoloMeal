@@ -6,7 +6,7 @@ import {
   launchBrowser,
   makeApi,
   openPage,
-  signIn,
+  reloadSignedIn,
   signOut,
   signUp,
   startFixture,
@@ -99,8 +99,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       'f8-draft-000001',
     );
     requests.length = 0;
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await signIn(page, username, password);
+    await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
 
     await page.getByRole('heading', { name: '今天做点什么', exact: true }).waitFor();
     assert.equal(await page.locator('.home').count(), 1, '登录后应停在今天首页');

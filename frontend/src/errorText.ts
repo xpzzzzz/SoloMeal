@@ -41,6 +41,7 @@ const messages: Record<string, string> = {
   INVALID_CREDENTIALS: '用户名或密码不正确',
   USERNAME_TAKEN: '用户名已存在',
   UNAUTHENTICATED: '登录已失效，请重新登录',
+  WEB_CLIENT_REQUIRED: '只有网页端可以恢复登录',
   INSUFFICIENT_STOCK: '可用食材不足，请先补充库存',
   BATCH_ARCHIVED: '批次已归档，请先恢复',
   VERSION_CONFLICT: '记录已变化，请刷新后重试',
