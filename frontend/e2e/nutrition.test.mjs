@@ -3,12 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clickAction,
   desktopContext,
   horizontalOverflow,
   launchBrowser,
   makeApi,
   openPage,
   openPreferences,
+  reveal,
   signIn,
   signUp,
   startFixture,
@@ -25,15 +27,13 @@ test('打开营养助手后记一餐，营养页和首页显示关注项', async
     const page = await openPage(context, server.url);
     await signUp(page, 'ui_nutrition_1210', 'nutrition-fixture-1');
     const primary = page.getByRole('navigation', { name: '主导航' });
-    assert.equal(await primary.getByRole('button', { name: '营养', exact: true }).count(), 0);
-
-    await openPreferences(page);
-    const settings = page.locator('.nutrition-settings');
-    await settings.getByText('打开营养助手').click();
-    await settings.getByRole('button', { name: '保存营养目标' }).click();
-    await waitText(page, /营养目标已保存/);
+    // Off by default, but still findable: the page explains it and turns it on in one press.
+    assert.equal(await page.locator('.home-nutrition').count(), 0, '关着时首页没有营养块');
     await useTab(page, '营养');
     assert.match(page.url(), /#\/nutrition$/);
+    const intro = page.locator('.nutrition-intro');
+    await intro.getByRole('heading', { name: '营养助手还没打开' }).waitFor();
+    await intro.getByRole('button', { name: '打开营养助手' }).click();
     await waitText(page, /这一天还没有记录/);
     // An empty day lists the targets as not started, not as short of data.
     const untouched = page.locator('.nutrition-targets').first();
@@ -63,9 +63,21 @@ test('打开营养助手后记一餐，营养页和首页显示关注项', async
     assert.equal(await protein.locator('.tag').textContent(), '接近');
 
     await primary.getByRole('button', { name: '今天', exact: true }).click();
+    // One line per target on the home page: what is still short, not the arithmetic behind it.
     const block = page.locator('.home-nutrition');
-    await block.getByText('数据覆盖 100%').waitFor();
-    await block.locator('.nutrition-targets li', { hasText: '蛋白质' }).waitFor();
+    const short = block.locator('.nutrition-brief li', { hasText: '蛋白质' });
+    await short.getByText('还差 约 15 克', { exact: true }).waitFor();
+    assert.doesNotMatch(await block.innerText(), /数据覆盖|已吃/);
+
+    // Turned off again in the settings, the page goes back to its introduction.
+    await openPreferences(page);
+    const settings = page.locator('.nutrition-settings');
+    assert.equal(await settings.getByLabel('打开营养助手').isChecked(), true);
+    await settings.getByText('打开营养助手').click();
+    await settings.getByRole('button', { name: '保存营养目标' }).click();
+    await waitText(page, /营养目标已保存/);
+    await useTab(page, '营养');
+    await intro.getByRole('heading', { name: '营养助手还没打开' }).waitFor();
     assert.equal(page.problems.length, 0, `页面不应出现未捕获异常：${page.problems.join('; ')}`);
   } finally {
     await browser?.close();
@@ -151,14 +163,16 @@ test('补营养推荐、再加一样和助手记一餐', async () => {
     );
     const cards = panel.locator('.recommendation-card');
     const chicken = cards.filter({ hasText: '白灼鸡胸' });
-    await chicken.locator('.nutrition-tags .tag', { hasText: /^补蛋白质 \d+%$/ }).waitFor();
+    await chicken.locator('.card-tags .tag', { hasText: /^补蛋白质$/ }).waitFor();
+    await reveal(chicken.locator('.card-why'));
     await chicken.getByText(/^吃 1 份：蛋白质约 \d+ 克，补上这顿该补的 \d+%/).waitFor();
-    await cards
-      .filter({ hasText: '神秘小菜' })
-      .getByText('营养数据不足', { exact: true })
-      .waitFor();
+    // "Not enough data" is no reason to cook a dish: it is explained, not shown as a tag.
+    const snack = cards.filter({ hasText: '神秘小菜' });
+    assert.equal(await snack.locator('.card-tags').count(), 0);
+    await reveal(snack.locator('.card-why'));
+    await snack.getByText('这道菜的营养数据不足，没有参与营养评分。', { exact: true }).waitFor();
 
-    await chicken.getByRole('button', { name: '再加一样' }).click();
+    await clickAction(chicken, '再加一样');
     const addons = panel.locator('.nutrition-addons');
     const milk = addons.locator('li', { hasText: '牛奶 250 毫升' });
     await milk.locator('.tag', { hasText: /^补奶类 \d+%$/ }).waitFor();
@@ -279,7 +293,7 @@ test('下午提醒今天还差多少营养，点开就是补营养推荐', async
     assert.equal(await page.getByLabel('推荐场景').inputValue(), 'nutrition');
     await page
       .locator('.recommendation-card', { hasText: '白灼鸡胸' })
-      .locator('.nutrition-tags .tag', { hasText: /^补蛋白质 \d+%$/ })
+      .locator('.card-tags .tag', { hasText: /^补蛋白质$/ })
       .waitFor();
     await useTab(page, '今天');
     await page.locator('.proactive-card').waitFor({ state: 'detached' });

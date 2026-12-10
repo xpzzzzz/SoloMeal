@@ -52,8 +52,9 @@ test('个人用时估计改变候选与卡片文案，关闭开关与撤销同�
     const expectEstimate = async (label) => {
       await page.waitForFunction(
         (expected) => {
+          // The full wording sits behind 为什么推荐, folded; the card itself says 约 N 分钟.
           const card = document.querySelector('.time-estimate');
-          return card !== null && card.innerText.trim() === expected;
+          return card !== null && card.textContent.trim() === expected;
         },
         label,
         { timeout: 20_000 },
@@ -95,6 +96,7 @@ test('个人用时估计改变候选与卡片文案，关闭开关与撤销同�
     await savePreferences();
     await recommend();
     await expectEstimate('标准20分钟 / 你的预计25分钟，基于1次记录');
+    assert.match(await page.locator('.recommendation-card .card-meta').innerText(), /25 分钟/);
 
     // Back at the same limit, only the switch brings the candidate back, on standard time.
     await openPreferences(page);

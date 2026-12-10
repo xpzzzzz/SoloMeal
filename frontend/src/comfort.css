@@ -417,71 +417,30 @@ td small {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
   gap: 20px;
-  grid-template-areas: 'hero hero' 'start start' 'recommendations sidebar';
   align-items: start;
 }
-.home > .panel {
+.home > * {
+  grid-column: 1 / -1;
   margin: 0;
 }
-.home > .home-head {
-  grid-area: hero;
-}
-.home > .home-start {
-  grid-area: start;
-}
+/* A reminder card reads best at the width of the recommendations below it */
+.home > .proactive-inbox,
 .home > .home-recommendations {
-  grid-area: recommendations;
+  grid-column: 1;
 }
-.home > .home-attention {
-  grid-area: attention;
+.home > .home-aside {
+  grid-column: 2;
 }
-.home > .home-shopping {
-  grid-area: shopping;
+.home > .home-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin-top: -6px;
 }
-.home > .home-recent {
-  grid-area: recent;
-}
-.home-head {
-  position: relative;
-  overflow: hidden;
-  background: #eaf0df;
-  border: 1px solid #dce5cc;
-  min-height: 196px;
-  padding: 29px 34px;
-  display: block;
-}
-.home-head h2 {
-  font-size: 28px;
-  letter-spacing: -1px;
-  margin: 9px 0;
-}
-.home-head > p:not(.eyebrow) {
-  max-width: 66%;
-  font-size: 13px;
-  color: #72816b;
-}
-.home-head > .row {
-  gap: 10px;
-  margin-top: 20px;
-  position: relative;
-  z-index: 1;
-}
-.home-head > .row > button {
-  flex: 0 1 auto;
-  background: #fffefb9c;
-}
-.home-head .recipe-art {
-  position: absolute;
-  right: 5px;
-  top: 10px;
-  width: 240px;
-  height: 180px;
-  background: none;
-  pointer-events: none;
-}
-.home-head .recipe-art svg {
-  width: 100%;
-  height: 100%;
+.home-head > p {
+  flex-basis: 100%;
+  margin: 0;
 }
 .home-start h2 {
   margin: 0 0 6px;
@@ -530,9 +489,6 @@ td small {
 }
 .recommendation-panel h2 {
   font-size: 17px;
-}
-.home-recommendations .recommendation-panel > h2 {
-  display: none;
 }
 .recommendation-controls {
   display: grid;
@@ -682,15 +638,6 @@ td small {
   margin: auto;
   max-width: 100%;
   height: 100%;
-}
-.art-tomato {
-  background: #f6e6d8;
-}
-.art-egg {
-  background: #f2ecd2;
-}
-.art-greens {
-  background: #e9efdf;
 }
 .recipe-art.compact {
   margin: 0;
@@ -1161,13 +1108,6 @@ td small {
   }
   .home {
     grid-template-columns: 1fr 1fr;
-    grid-template-areas: 'hero hero' 'start start' 'recommendations recommendations' 'sidebar sidebar';
-  }
-  .home-head .recipe-art {
-    width: 200px;
-  }
-  .home-head > p:not(.eyebrow) {
-    max-width: 65%;
   }
   main {
     padding: 28px 25px 70px;
@@ -1180,7 +1120,6 @@ td small {
 @media (max-width: 760px) {
   .home {
     grid-template-columns: 1fr;
-    grid-template-areas: 'hero' 'start' 'recommendations' 'sidebar';
     gap: 16px;
   }
   .entry-grid {
@@ -1190,25 +1129,6 @@ td small {
     border: 0;
     padding: 0 0 20px;
     border-bottom: 1px solid var(--line);
-  }
-  .home-head {
-    padding: 24px;
-    min-height: 190px;
-  }
-  .home-head h2 {
-    font-size: 26px;
-  }
-  .home-head .recipe-art {
-    width: 155px;
-    right: -13px;
-    top: 30px;
-  }
-  .home-head > p:not(.eyebrow) {
-    max-width: 68%;
-  }
-  .home-head .row {
-    max-width: 75%;
-    flex-wrap: wrap;
   }
   .recipe-grid {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -1378,31 +1298,6 @@ td small {
   .stats small {
     font-size: 10px;
   }
-  .home-head {
-    padding: 24px 20px;
-    min-height: 213px;
-  }
-  .home-head .recipe-art {
-    width: 132px;
-    top: 58px;
-    right: -8px;
-  }
-  .home-head h2 {
-    font-size: 25px;
-  }
-  .home-head > p:not(.eyebrow) {
-    max-width: 70%;
-    font-size: 12px;
-  }
-  .home-head .row {
-    max-width: none;
-  }
-  .home-head .row > button {
-    font-size: 12px;
-    flex: 0 1 auto;
-    padding: 10px 12px;
-    min-height: 44px;
-  }
   .home-start .row > button {
     flex: 1 1 130px;
     font-size: 12px;
@@ -1570,7 +1465,6 @@ td small {
 }
 
 .home-aside {
-  grid-area: sidebar;
   display: grid;
   gap: 20px;
   align-self: start;
@@ -1596,7 +1490,7 @@ td small {
 }
 @media (max-width: 1100px) and (min-width: 761px) {
   .home-aside {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
 }
 
@@ -1613,4 +1507,152 @@ td small {
   details.panel:not([open]) {
     padding-block: 12px;
   }
+}
+
+/* Simplified home and recommendation cards: the result first, the reasons one tap away */
+@media (max-width: 1100px) {
+  .home > .proactive-inbox,
+  .home > .home-recommendations,
+  .home > .home-aside {
+    grid-column: 1 / -1;
+  }
+}
+.recommendation-conditions > summary,
+.card-why > summary {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7b66;
+}
+.recommendation-conditions[open] {
+  padding-bottom: 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #e8edde;
+}
+.recommendation-conditions[open] > summary {
+  margin-bottom: 10px;
+}
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.card-why[open] {
+  font-size: 12px;
+  color: #72816b;
+}
+.card-why[open] > p {
+  margin: 4px 0;
+}
+/* One grid for all rows, so every bar starts and ends at the same place */
+.nutrition-brief {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 14px 12px;
+}
+.home-section .nutrition-brief li {
+  display: contents;
+}
+.nutrition-brief li > span:last-child {
+  text-align: right;
+}
+.nutrition-brief meter {
+  width: 100%;
+  height: 8px;
+}
+.nutrition-brief .status-insufficient_data meter {
+  opacity: 0.35;
+}
+.home-attention li > button {
+  flex: 1 1 auto;
+  text-align: left;
+}
+/* On the home page the fold for conditions sits at the right of the block's heading */
+.home-recommendations {
+  position: relative;
+}
+.home-recommendations .recommendation-conditions > summary {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+}
+.home-recommendations .recommendation-conditions[open] {
+  margin-top: 4px;
+}
+.card-why .preference-explanation {
+  padding-left: 0;
+  list-style: none;
+}
+.home-nutrition .nutrition-brief + .row,
+.home-nutrition .nutrition-brief + p {
+  margin-top: 16px;
+}
+/* Recommendation cards lead with a picture of the dish; words are kept for what to choose */
+.recommendation-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.recommendation-panel .recommendation-card,
+.home-recommendations .recommendation-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  min-width: 0;
+}
+.recommendation-card > .recipe-art {
+  height: 118px;
+  margin: 0;
+  border-radius: 12px 12px 0 0;
+}
+.recommendation-card > .card-body {
+  padding: 12px 16px 0;
+  flex: 1;
+}
+.recommendation-card h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.recommendation-panel .recommendation-card .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  color: #5d6c58;
+  margin: 6px 0;
+}
+.card-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.card-meta .ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.card-meta .ready {
+  color: #3f7a4e;
+}
+.card-meta .missing {
+  color: #a5642c;
+}
+.recommendation-card .recommendation-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px 16px;
+}
+.recommendation-card .recommendation-actions > button:first-child {
+  grid-column: 1 / -1;
+}
+.recommendation-card > .nutrition-addons {
+  margin: 0 16px 16px;
 }

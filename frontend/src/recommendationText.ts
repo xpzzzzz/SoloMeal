@@ -68,11 +68,6 @@ export function reasonLine(candidate: any, scenario: string): string {
   return repeats > 0 ? `最近7天做过${repeats}次，排序稍往后放` : '最近7天没做过';
 }
 
-export function remainingText(visible: number, remaining: number): string {
-  const more = Math.max(0, remaining - visible);
-  return more > 0 ? `还有${more}道符合条件，点「换一道」会换上来。` : '';
-}
-
 // How much of the dish the kitchen already covers, counted in ingredients rather than as a
 // percentage of weighted lines. Left out when everything is at home: the next line says so.
 export function stockLine(candidate: any): string {
@@ -95,4 +90,35 @@ export function priceLine(candidate: any): string {
   if (Number(candidate.known_purchase_cost) > 0)
     return `已知至少 ¥${candidate.known_purchase_cost}，还有食材没有报价`;
   return '还没有这些食材的报价，估不出要花多少钱';
+}
+
+// The card itself says only how long and what is missing; the rest waits behind 为什么推荐.
+export function minutesLine(estimate: any): string {
+  const minutes = Number(
+    estimate?.source === 'personalized' ? estimate?.estimated_minutes : estimate?.standard_minutes,
+  );
+  return Number.isFinite(minutes) && minutes > 0 ? `${minutes} 分钟` : '';
+}
+
+export function needsLine(candidate: any): string {
+  if (candidate?.can_cook_now) return '食材齐了';
+  const names: string[] = (candidate?.shopping || [])
+    .map((item: any) => String(item?.name || '').trim())
+    .filter(Boolean);
+  if (!names.length) return '';
+  return names.length <= 2
+    ? `缺${names.join('、')}`
+    : `缺${names.slice(0, 2).join('、')}等${names.length}样`;
+}
+
+// At most two short tags, without percentages. The 补营养 scene leads with what the dish adds;
+// otherwise using up food that is about to expire comes first. "Not enough data" is no reason
+// to cook something, so it is left to the explanation.
+export function cardTags(candidate: any, nutritionTags: string[], scenario: string): string[] {
+  const expiry = Number(candidate?.score_components?.expiry_coverage) > 0 ? ['临期先用'] : [];
+  const nutrition = nutritionTags
+    .filter((tag) => tag !== '营养数据不足')
+    .map((tag) => tag.replace(/\s*\d+%$/, ''));
+  const ordered = scenario === 'nutrition' ? [...nutrition, ...expiry] : [...expiry, ...nutrition];
+  return ordered.slice(0, 2);
 }

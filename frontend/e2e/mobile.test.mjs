@@ -84,7 +84,7 @@ test('手机纯键盘可以建号、录库存、保存偏好与包装报价，�
   await keyboardSignUp(page, 'ui_mob_keys_0908', PASSWORD);
   assert.deepEqual(
     await page.getByRole('navigation', { name: '主导航' }).getByRole('button').allInnerTexts(),
-    ['今天', '食材库存', '我的菜谱', '报价与采购'],
+    ['今天', '营养', '食材库存', '我的菜谱', '报价与采购'],
   );
   assert.ok(
     await page.getByRole('button', { name: '退出登录' }).isVisible(),
@@ -192,7 +192,7 @@ test('手机上可以从报价走到采购入库、做饭与撤销', async () =>
   await waitText(page, /测试煮鸡蛋/);
 
   await page.getByRole('button', { name: '生成本餐推荐' }).tap();
-  await waitText(page, /需采购1种食材：鸡蛋/);
+  await waitText(page, /缺鸡蛋/);
   await clickAction(page, '保存这餐方案');
   await waitText(page, /已保存方案/);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

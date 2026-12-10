@@ -4,20 +4,22 @@ import { errorText } from './errorText';
 import RecommendationPanel from './RecommendationPanel';
 import ProactiveInbox from './features/proactivity/ProactiveInbox';
 import type { Action as ProactiveAction } from './features/proactivity/api';
-import { RecipeArt } from './ui';
-import NutritionTargets from './NutritionTargets';
-import { coverageText, enoughData, reasonText } from './nutritionText';
 import {
-  attentionSummary,
+  enoughData,
+  label,
+  progress,
+  remainingText,
+  type TargetRow,
+  visibleTargets,
+} from './nutritionText';
+import {
   attentionText,
-  emptyText,
-  expiryTag,
+  dayText,
   READ_ONLY_SECTIONS,
-  recentSummary,
-  recentText,
   sectionTitle,
-  shoppingSummary,
   shoppingText,
+  TODO_EMPTY,
+  todoMore,
 } from './homeText';
 import type { Page } from './route';
 
@@ -32,14 +34,7 @@ type Home = {
 type Rating = 'neutral' | 'like' | 'dislike';
 type Saved = { favorite: boolean; rating: Rating; version: number };
 
-const ORDER = ['attention', 'recommendations', 'shopping', 'recent', 'nutrition'];
-const HINTS: Record<string, string> = {
-  attention: '三天内到期与已过期',
-  recommendations: '按你的库存与偏好',
-  shopping: '未完成的采购清单',
-  recent: '最近完成的用餐记录',
-  nutrition: '关注项与剩余',
-};
+const ORDER = ['attention', 'recommendations', 'shopping', 'nutrition'];
 const text = (e: unknown) =>
   e instanceof Error && e.message ? e.message : '这一栏暂时读不到，请稍后重试';
 
@@ -48,7 +43,6 @@ export default function HomePanel({
   emptyAccount,
   onImport,
   goTo,
-  onHistory,
   preferenceText,
   onCook,
   onAdd,
@@ -63,7 +57,6 @@ export default function HomePanel({
   emptyAccount: boolean;
   onImport: () => Promise<void>;
   goTo: (target: Page | 'inventory-add' | 'recipes-add') => void;
-  onHistory: (id: string) => void;
   preferenceText: (candidate: any) => string;
   onCook: (candidate: any) => void;
   onAdd: (candidate: any) => void;
@@ -169,36 +162,47 @@ export default function HomePanel({
     };
   }, []);
   const sections = home?.sections;
+  const waiting = (
+    <p role={loadError ? 'alert' : 'status'} className="muted">
+      {loadError ? '首页读取失败，请重试首页。' : '正在读取…'}
+    </p>
+  );
+  const failed = (name: string, section: Section) => (
+    <div key={name}>
+      <p role="alert">{errorText(section.error)}</p>
+      <button className="secondary" disabled={!!retrying} onClick={() => void retry(name)}>
+        重试这一栏
+      </button>
+    </div>
+  );
   const block = (name: string, children: React.ReactNode, footer?: React.ReactNode) => {
     const section = sections?.[name];
     return (
       <section className={'panel home-section home-' + name}>
         <div className="panel-heading">
           <h2>{sectionTitle(name)}</h2>
-          <span className="muted">{HINTS[name]}</span>
         </div>
-        {!section ? (
-          <p role={loadError ? 'alert' : 'status'} className="muted">
-            {loadError ? '首页读取失败，请重试首页。' : '正在读取…'}
-          </p>
-        ) : section.status !== 'ok' ? (
-          <>
-            <p role="alert">{errorText(section.error)}</p>
-            <button className="secondary" disabled={!!retrying} onClick={() => void retry(name)}>
-              重试这一栏
-            </button>
-          </>
-        ) : (
-          children
-        )}
+        {!section ? waiting : section.status !== 'ok' ? failed(name, section) : children}
         {section?.status === 'ok' && footer}
       </section>
     );
   };
   const attention = sections?.attention?.data,
     shopping = sections?.shopping?.data,
-    recent = sections?.recent?.data,
     nutrition = sections?.nutrition;
+  const todo = (['attention', 'shopping'] as const).map(
+    (name) => [name, sections?.[name]] as const,
+  );
+  const todoLoaded = todo.every(([, section]) => section);
+  const todoEmpty =
+    todo.every(([, section]) => section?.status === 'ok') &&
+    !attention?.items?.length &&
+    !shopping?.items?.length;
+  const more = todoMore(attention, shopping);
+  const targets: TargetRow[] = visibleTargets(
+    nutrition?.data?.targets || [],
+    !!nutrition?.data?.hide_energy,
+  );
   const showNutrition = !!nutrition && (nutrition.status !== 'ok' || nutrition.data?.enabled);
   // Eating from inventory changes what is about to expire and what is left of today's targets.
   async function afterMeal() {
@@ -227,37 +231,20 @@ export default function HomePanel({
   }
   return (
     <div className="home">
-      <section className="panel home-head">
-        <p className="eyebrow">今天 · {home?.display_date || '…'}</p>
-        <h2>下一餐，轻松安排</h2>
-        <p>看看厨房里有什么，给今天留一点好好吃饭的时间。</p>
-        <RecipeArt names="番茄" compact />
-        <div className="row">
-          <button className="secondary" disabled={busy} onClick={() => void refresh()}>
-            {loadError ? '重试首页' : '刷新今天'}
-          </button>
-          <button className="secondary" disabled={busy} onClick={() => goTo('inventory')}>
-            去库存处理
-          </button>
-        </div>
+      <div className="home-head">
+        <span className="muted">今天 · {home?.display_date || '…'}</span>
+        <button className="text-button" disabled={busy} onClick={() => void refresh()}>
+          {loadError ? '重试首页' : '刷新今天'}
+        </button>
         {loadError && <p role="alert">{loadError}</p>}
         {notice && <p role="status">{notice}</p>}
-      </section>
+      </div>
       <ProactiveInbox api={api} onAction={onProactiveAction} keys={proactiveKeys} />
       {emptyAccount && (
         <section className="panel home-start">
           <h2>先把厨房装起来</h2>
-          <p>先记下手边的食材，再从三道基础示例开始。导入菜谱不会添加库存。</p>
+          <p>记下手边的食材，或者先导入三道示例菜谱。</p>
           <div className="row">
-            <button className="secondary" onClick={() => goTo('inventory-add')}>
-              添加库存
-            </button>
-            <button className="secondary" onClick={() => goTo('discovery')}>
-              去发现菜谱
-            </button>
-            <button className="secondary" onClick={() => goTo('recipes-add')}>
-              录入菜谱
-            </button>
             <button
               disabled={busy}
               onClick={() =>
@@ -279,6 +266,12 @@ export default function HomePanel({
               }
             >
               导入示例菜谱
+            </button>
+            <button className="secondary" onClick={() => goTo('inventory-add')}>
+              添加库存
+            </button>
+            <button className="secondary" onClick={() => goTo('discovery')}>
+              去发现菜谱
             </button>
           </div>
         </section>
@@ -309,27 +302,31 @@ export default function HomePanel({
         {showNutrition &&
           block(
             'nutrition',
-            <>
-              <p className="muted">
-                {nutrition?.data?.meals
-                  ? coverageText(nutrition.data.coverage) +
-                    (enoughData(nutrition.data.coverage) ? '' : '，数据不足')
-                  : '今天还没有记录。'}
-              </p>
-              <NutritionTargets
-                rows={nutrition?.data?.targets || []}
-                hideEnergy={!!nutrition?.data?.hide_energy}
-                empty={!nutrition?.data?.meals}
-              />
-              {nutrition?.data?.missing?.length > 0 && (
-                <p className="footnote">
-                  缺数据：
-                  {nutrition?.data.missing
-                    .map((item: any) => item.name + '（' + reasonText(item.reason) + '）')
-                    .join('、')}
-                </p>
-              )}
-            </>,
+            nutrition?.data?.meals ? (
+              <>
+                <ul className="nutrition-brief">
+                  {targets.map((row) => (
+                    <li key={row.key} className={'status-' + row.status}>
+                      <span>{label(row.key)}</span>
+                      <meter
+                        aria-label={label(row.key) + '进度'}
+                        min={0}
+                        max={1}
+                        value={progress(row.ratio)}
+                      />
+                      <span className="muted">
+                        {row.status === 'insufficient_data' ? '数据不足' : remainingText(row)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {!enoughData(nutrition.data.coverage) && (
+                  <p className="muted">有些吃的没有营养数据，实际可能更多。</p>
+                )}
+              </>
+            ) : (
+              <p className="muted">今天还没记吃了什么。</p>
+            ),
             <>
               {nutrition?.data?.leftovers?.length > 0 && (
                 <ul className="home-leftovers">
@@ -356,79 +353,51 @@ export default function HomePanel({
               </div>
             </>,
           )}
-        {block(
-          'attention',
-          attention?.items?.length ? (
-            <ul className="home-attention">
-              {attention.items.map((row: any) => (
-                <li key={row.batch_id}>
-                  <span>{attentionText(row)}</span>
-                  <span
-                    className={'tag ' + (row.state === 'expired' ? 'expired' : 'expiring_soon')}
-                  >
-                    {expiryTag(row.state)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+        <section className="panel home-section home-todo">
+          <div className="panel-heading">
+            <h2>{sectionTitle('todo')}</h2>
+          </div>
+          {!todoLoaded ? (
+            waiting
           ) : (
-            <p className="muted">{emptyText('attention')}</p>
-          ),
-          attention?.items?.length ? (
             <>
-              <p>{attentionSummary(attention)}</p>
-              <p className="footnote">已过期批次不再参与推荐和做饭扣减，请检查后调整数量或归档。</p>
-              <div className="row">
-                <button className="secondary" onClick={() => goTo('inventory')}>
-                  处理库存
-                </button>
-              </div>
+              {todo.map(([name, section]) =>
+                section && section.status !== 'ok' ? failed(name, section) : null,
+              )}
+              {attention?.items?.length > 0 && (
+                <ul className="home-attention">
+                  {attention.items.map((row: any) => (
+                    <li key={row.batch_id}>
+                      <button className="text-button" onClick={() => goTo('inventory')}>
+                        {attentionText(row)}
+                      </button>
+                      <span
+                        className={'tag ' + (row.state === 'expired' ? 'expired' : 'expiring_soon')}
+                      >
+                        {dayText(row.days_left)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {shopping?.items?.length > 0 && (
+                <ul className="home-shopping">
+                  {shopping.items.map((list: any) => (
+                    <li key={list.id}>
+                      <button className="text-button" onClick={() => goTo('shopping')}>
+                        {shoppingText(list)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {todoEmpty && <p className="muted">{TODO_EMPTY}</p>}
+              {more > 0 && (
+                <p className="muted">还有 {more} 项没列出，点上面的条目去对应页面看。</p>
+              )}
             </>
-          ) : undefined,
-        )}
-        {block(
-          'shopping',
-          shopping?.items?.length ? (
-            <>
-              <ul className="home-shopping">
-                {shopping.items.map((list: any) => (
-                  <li key={list.id}>
-                    <button className="text-button" onClick={() => goTo('shopping')}>
-                      {shoppingText(list)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p>{shoppingSummary(shopping)}</p>
-            </>
-          ) : (
-            <p className="muted">{emptyText('shopping')}</p>
-          ),
-          shopping?.items?.length ? (
-            <div className="row">
-              <button className="secondary" onClick={() => goTo('shopping')}>
-                打开报价与采购
-              </button>
-            </div>
-          ) : undefined,
-        )}
-        {block(
-          'recent',
-          recent?.items?.length ? (
-            <ul className="home-recent">
-              {recent.items.map((row: any) => (
-                <li key={row.id}>
-                  <button className="text-button" onClick={() => onHistory(row.id)}>
-                    {recentText(row)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">{emptyText('recent')}</p>
-          ),
-          recent?.items?.length ? <p>{recentSummary(recent)}</p> : undefined,
-        )}
+          )}
+        </section>
       </div>
     </div>
   );

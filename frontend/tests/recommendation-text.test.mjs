@@ -5,9 +5,11 @@ import {
   equipmentButton,
   priceLine,
   reasonLine,
-  remainingText,
   stockLine,
   withEquipment,
+  cardTags,
+  minutesLine,
+  needsLine,
 } from '../.test-build/recommendationText.js';
 
 test('an empty kitchen is told it has no recipes, not to check its settings', () => {
@@ -80,12 +82,6 @@ test('the last line of a card never claims a penalty that was not applied', () =
   );
 });
 
-test('the count of cards not shown is left out when there are none', () => {
-  assert.equal(remainingText(3, 3), '');
-  assert.equal(remainingText(2, 2), '');
-  assert.equal(remainingText(3, 5), '还有2道符合条件，点「换一道」会换上来。');
-});
-
 test('a card says how many ingredients are at home and what buying the rest costs', () => {
   const recipe = {
     ingredients: [
@@ -122,4 +118,35 @@ test('a card says how many ingredients are at home and what buying the rest cost
     priceLine(card({ shopping: [{}], price_complete: false, known_purchase_cost: '0' })),
     '还没有这些食材的报价，估不出要花多少钱',
   );
+});
+
+test('a card says only about how long and what is still missing', () => {
+  assert.equal(minutesLine({ source: 'standard', standard_minutes: 15 }), '15 分钟');
+  assert.equal(
+    minutesLine({ source: 'personalized', standard_minutes: 15, estimated_minutes: 22 }),
+    '22 分钟',
+  );
+  assert.equal(minutesLine(null), '');
+  assert.equal(needsLine({ can_cook_now: true, shopping: [] }), '食材齐了');
+  assert.equal(
+    needsLine({ can_cook_now: false, shopping: [{ name: '干面条' }, { name: '葱' }] }),
+    '缺干面条、葱',
+  );
+  assert.equal(
+    needsLine({
+      can_cook_now: false,
+      shopping: [{ name: '甲' }, { name: '乙' }, { name: '丙' }, { name: '丁' }],
+    }),
+    '缺甲、乙等4样',
+  );
+});
+
+test('a card shows at most two short tags, the scene deciding which come first', () => {
+  const expiring = { score_components: { expiry_coverage: 0.33 } };
+  const tags = ['补蛋白质 45%', '补蔬菜 100%', '补膳食纤维 24%'];
+  assert.deepEqual(cardTags(expiring, tags, 'default'), ['临期先用', '补蛋白质']);
+  assert.deepEqual(cardTags(expiring, tags, 'nutrition'), ['补蛋白质', '补蔬菜']);
+  assert.deepEqual(cardTags({}, ['钠偏高'], 'default'), ['钠偏高']);
+  assert.deepEqual(cardTags({ score_components: {} }, ['营养数据不足'], 'default'), []);
+  assert.deepEqual(cardTags({}, [], 'default'), []);
 });

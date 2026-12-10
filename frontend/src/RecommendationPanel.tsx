@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { SessionChangedError } from './session';
 import { timeLabel } from './personalTime';
-import { MoreActions } from './ui';
+import { Icon, MoreActions, RecipeArt } from './ui';
 import { methodName } from './cookingMethods';
 import { NO_HISTORY, type Api } from './kitchen';
 import NutritionAddons from './NutritionAddons';
 import { fitLine, fitTags, gapStatusText } from './nutritionText';
 import {
+  cardTags,
   emptyView,
   equipmentButton,
+  minutesLine,
+  needsLine,
   priceLine,
   reasonLine,
-  remainingText,
   stockLine,
   withEquipment,
 } from './recommendationText';
@@ -89,6 +91,8 @@ export default function RecommendationPanel({
     ...initial.score_weights,
   });
   const [addonsFor, setAddonsFor] = useState('');
+  // With cards on screen the conditions stay folded; with none yet, they are what to fill in.
+  const [conditionsOpen, setConditionsOpen] = useState(!result);
   const [minutes, setMinutes] = useState<number | null>(
     result && 'manualMinutes' in result ? result.manualMinutes : (initial.max_minutes ?? null),
   );
@@ -184,115 +188,120 @@ export default function RecommendationPanel({
   }
   return (
     <section className="panel recommendation-panel">
-      <h2>用现有食材安排一餐</h2>
-      <p className="muted">场景只调整本次推荐，不修改厨房偏好；推荐、换菜都不扣库存。</p>
-      <fieldset disabled={busy} className="recommendation-controls">
-        <label>
-          推荐场景
-          <select value={scenario} onChange={(e) => selectScenario(e.target.value)}>
-            {Object.entries(PRESETS)
-              .filter(([key]) => key !== 'nutrition' || nutritionEnabled)
-              .map(([key, p]) => (
-                <option value={key} key={key}>
-                  {p.label}
-                </option>
-              ))}
-            <option value="custom">自定义</option>
-          </select>
-        </label>
-        <label>
-          本次用时上限（分钟）
-          <input
-            type="number"
-            min="1"
-            max="480"
-            step="1"
-            value={effectiveMinutes ?? ''}
-            placeholder="使用厨房偏好"
-            onChange={(e) => {
-              changed();
-              setScenario('custom');
-              setMinutes(e.target.value === '' ? null : Number(e.target.value));
-            }}
-          />
-        </label>
-        {scenario === 'quick' && (
-          <small>最多20分钟；切换其他场景会恢复手动基线或厨房偏好的用时。</small>
-        )}
-        {scenario === 'less_shopping' && <p>优先少缺几种食材，不代表价格最低。</p>}
-        {scenario === 'nutrition' && (
-          <p>按今天还差的关注项给菜加分，菜按「我吃 1 份」计算；营养数据不足的菜排在后面。</p>
-        )}
-        <details className="recommendation-options">
-          <summary>预算与更多偏好</summary>
+      <details
+        className="recommendation-conditions"
+        open={conditionsOpen}
+        onToggle={(e) => setConditionsOpen(e.currentTarget.open)}
+      >
+        <summary>调整条件</summary>
+        <fieldset disabled={busy} className="recommendation-controls">
           <label>
-            本次补购预算（元，可留空）
+            推荐场景
+            <select value={scenario} onChange={(e) => selectScenario(e.target.value)}>
+              {Object.entries(PRESETS)
+                .filter(([key]) => key !== 'nutrition' || nutritionEnabled)
+                .map(([key, p]) => (
+                  <option value={key} key={key}>
+                    {p.label}
+                  </option>
+                ))}
+              <option value="custom">自定义</option>
+            </select>
+          </label>
+          <label>
+            本次用时上限（分钟）
             <input
               type="number"
-              min="0"
-              step="0.01"
-              value={budget}
+              min="1"
+              max="480"
+              step="1"
+              value={effectiveMinutes ?? ''}
+              placeholder="使用厨房偏好"
               onChange={(e) => {
                 changed();
                 setScenario('custom');
-                setBudget(e.target.value);
+                setMinutes(e.target.value === '' ? null : Number(e.target.value));
               }}
             />
           </label>
-          <label>
-            本餐使用可选配料
-            <input
-              type="checkbox"
-              checked={optional}
-              onChange={(e) => {
-                changed();
-                setScenario('custom');
-                setOptional(e.target.checked);
-              }}
-            />
-          </label>
-          <details>
-            <summary>推荐评分权重</summary>
-            <p>厨具、忌口、数量和预算检查始终有效。成本权重启用时，未知价格排在完整报价之后。</p>
-            {(Object.keys(WEIGHT_LABELS) as (keyof Weights)[])
-              .filter((k) => k !== 'nutrition' || nutritionEnabled || weights.nutrition > 0)
-              .map((k) => (
-                <label key={k}>
-                  {WEIGHT_LABELS[k]}
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="1"
-                    value={weights[k]}
-                    onChange={(e) => {
-                      changed();
-                      setScenario('custom');
-                      setWeights({ ...weights, [k]: Number(e.target.value) });
-                    }}
-                  />
-                </label>
-              ))}
+          {scenario === 'quick' && (
+            <small>最多20分钟；切换其他场景会恢复手动基线或厨房偏好的用时。</small>
+          )}
+          {scenario === 'less_shopping' && <p>优先少缺几种食材，不代表价格最低。</p>}
+          {scenario === 'nutrition' && (
+            <p>按今天还差的关注项给菜加分，菜按「我吃 1 份」计算；营养数据不足的菜排在后面。</p>
+          )}
+          <details className="recommendation-options">
+            <summary>预算与更多偏好</summary>
+            <label>
+              本次补购预算（元，可留空）
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={budget}
+                onChange={(e) => {
+                  changed();
+                  setScenario('custom');
+                  setBudget(e.target.value);
+                }}
+              />
+            </label>
+            <label>
+              本餐使用可选配料
+              <input
+                type="checkbox"
+                checked={optional}
+                onChange={(e) => {
+                  changed();
+                  setScenario('custom');
+                  setOptional(e.target.checked);
+                }}
+              />
+            </label>
+            <details>
+              <summary>推荐评分权重</summary>
+              <p>厨具、忌口、数量和预算检查始终有效。成本权重启用时，未知价格排在完整报价之后。</p>
+              {(Object.keys(WEIGHT_LABELS) as (keyof Weights)[])
+                .filter((k) => k !== 'nutrition' || nutritionEnabled || weights.nutrition > 0)
+                .map((k) => (
+                  <label key={k}>
+                    {WEIGHT_LABELS[k]}
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value={weights[k]}
+                      onChange={(e) => {
+                        changed();
+                        setScenario('custom');
+                        setWeights({ ...weights, [k]: Number(e.target.value) });
+                      }}
+                    />
+                  </label>
+                ))}
+            </details>
           </details>
-        </details>
-        <button onClick={() => void run(recommend)}>{busy ? '处理中…' : '生成本餐推荐'}</button>
-      </fieldset>
+          {result && (
+            <p className="muted">
+              {result.personalization?.enabled ? '个性化排序已开启' : '个性化排序已关闭'}
+              {result.personalization?.history_count
+                ? ` · 基于最近${result.personalization.history_count}次完成记录`
+                : ' · 偏好仍在积累'}
+            </p>
+          )}
+          <button onClick={() => void run(recommend)}>{busy ? '处理中…' : '生成本餐推荐'}</button>
+        </fieldset>
+      </details>
       {error && <p role="alert">{error}</p>}
       {result && (
         <>
-          <p className="preference-explanation">
-            <b>{result.personalization?.enabled ? '个性化排序已开启' : '个性化排序已关闭'}</b>
-            {result.personalization?.history_count
-              ? ` · 基于最近${result.personalization.history_count}次完成记录`
-              : ' · 偏好仍在积累'}
-          </p>
-          {result.nutrition && result.nutrition.status !== 'ok' && (
+          {scenario === 'nutrition' && result.nutrition && result.nutrition.status !== 'ok' && (
             <p className="muted">{gapStatusText(result.nutrition.status)}</p>
           )}
           {result.nutritionStale && (
-            <p role="status">
-              刚记了一餐。下面的营养标签还是按生成推荐时的记录算的，重新生成推荐会按新的缺口排序。
-            </p>
+            <p role="status">刚记了一餐，营养标签还是之前算的。重新推荐会按新的缺口排。</p>
           )}
           {candidates.length === 0 && empty.noRecipes ? (
             <div className="recommendation-empty">
@@ -350,29 +359,104 @@ export default function RecommendationPanel({
               </div>
             </div>
           ) : (
-            <>
-              <h3>本次推荐依据</h3>
-              {visible.map((c: any) => (
-                <article className="history-row recommendation-card" key={c.recipe.id}>
-                  <div>
-                    <h3>
-                      {c.recipe.name} · {c.servings} 人份
-                    </h3>
-                    <p className="time-estimate">{timeLabel(c.time_estimate)}</p>
-                    {stockLine(c) && <p>{stockLine(c)}</p>}
-                    {c.nutrition && result.nutrition?.status === 'ok' && (
-                      <>
-                        <p className="nutrition-tags">
-                          {fitTags(c.nutrition, hideEnergy).map((tag) => (
+            <div className="recommendation-cards">
+              {visible.map((c: any) => {
+                const nutritionOk = !!c.nutrition && result.nutrition?.status === 'ok';
+                const tags = cardTags(
+                  c,
+                  nutritionOk ? fitTags(c.nutrition, hideEnergy) : [],
+                  scenario,
+                );
+                const minutesText = minutesLine(c.time_estimate),
+                  needs = needsLine(c);
+                return (
+                  <article className="recommendation-card" key={c.recipe.id}>
+                    <RecipeArt
+                      names={(c.recipe.ingredients || []).map((i: any) => i.name).join('、')}
+                    />
+                    <div className="card-body">
+                      <h3>
+                        {c.recipe.name}
+                        {Number(c.servings) !== 1 && ` · ${c.servings} 人份`}
+                      </h3>
+                      <p className="card-meta">
+                        {minutesText && (
+                          <span>
+                            <Icon name="clock" />
+                            {minutesText}
+                          </span>
+                        )}
+                        {needs && (
+                          <span className={c.can_cook_now ? 'ready' : 'missing'}>
+                            <Icon name={c.can_cook_now ? 'check' : 'cart'} />
+                            {needs}
+                          </span>
+                        )}
+                      </p>
+                      {tags.length > 0 && (
+                        <p className="card-tags">
+                          {tags.map((tag) => (
                             <span className="tag" key={tag}>
                               {tag}
                             </span>
                           ))}
                         </p>
-                        <p className="muted">{fitLine(c.nutrition, hideEnergy)}</p>
-                        {nutritionEnabled && c.nutrition.fit !== null && (
+                      )}
+                      <details className="card-why">
+                        <summary>为什么推荐</summary>
+                        <p className="time-estimate">{timeLabel(c.time_estimate)}</p>
+                        {stockLine(c) && <p>{stockLine(c)}</p>}
+                        {!c.can_cook_now && (
+                          <p>
+                            需采购{c.missing_ingredient_count ?? c.shopping.length}种食材：
+                            {c.shopping
+                              .map(
+                                (i: any) =>
+                                  i.name + ' ' + Number(i.missing_quantity) + units[i.unit],
+                              )
+                              .join('；')}
+                          </p>
+                        )}
+                        {priceLine(c) && <p>{priceLine(c)}</p>}
+                        {nutritionOk && fitLine(c.nutrition, hideEnergy) && (
+                          <p>{fitLine(c.nutrition, hideEnergy)}</p>
+                        )}
+                        <ul className="preference-explanation">
+                          {preferenceText(c) !== NO_HISTORY && (
+                            <li>
+                              {c.recipe.name}：{preferenceText(c)}
+                            </li>
+                          )}
+                          {c.memory_preference?.reasons?.map((r: any) => (
+                            <li key={`${r.category}:${r.target}`}>
+                              长期偏好：
+                              {r.category === 'time'
+                                ? `${r.target}分钟内`
+                                : r.category === 'cooking_method'
+                                  ? methodName(r.target)
+                                  : r.target}
+                              （{r.polarity > 0 ? '偏好' : '少推荐'}）
+                            </li>
+                          ))}
+                          <li>{reasonLine(c, scenario)}</li>
+                        </ul>
+                      </details>
+                    </div>
+                    <div className="recommendation-actions">
+                      <button disabled={busy} onClick={() => onCook(c)}>
+                        开始做饭
+                      </button>
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => setSkipped([...skipped, c.recipe.id])}
+                      >
+                        换一道
+                      </button>
+                      <MoreActions label="更多">
+                        {nutritionEnabled && nutritionOk && c.nutrition.fit !== null && (
                           <button
-                            className="text-button"
+                            className="secondary"
                             aria-expanded={addonsFor === c.recipe.id}
                             onClick={() =>
                               setAddonsFor(addonsFor === c.recipe.id ? '' : c.recipe.id)
@@ -381,108 +465,60 @@ export default function RecommendationPanel({
                             再加一样
                           </button>
                         )}
-                      </>
-                    )}
-                    <p>
-                      {c.can_cook_now
-                        ? '现有库存足够，无需采购'
-                        : `需采购${c.missing_ingredient_count ?? c.shopping.length}种食材：` +
-                          c.shopping
-                            .map(
-                              (i: any) => i.name + ' ' + Number(i.missing_quantity) + units[i.unit],
-                            )
-                            .join('；')}
-                    </p>
-                    {priceLine(c) && <p>{priceLine(c)}</p>}
-                    <ul className="preference-explanation">
-                      {preferenceText(c) !== NO_HISTORY && (
-                        <li>
-                          {c.recipe.name}：{preferenceText(c)}
-                        </li>
-                      )}
-                      {c.memory_preference?.reasons?.map((r: any) => (
-                        <li key={`${r.category}:${r.target}`}>
-                          长期偏好：
-                          {r.category === 'time'
-                            ? `${r.target}分钟内`
-                            : r.category === 'cooking_method'
-                              ? methodName(r.target)
-                              : r.target}
-                          （{r.polarity > 0 ? '偏好' : '少推荐'}）
-                        </li>
-                      ))}
-                      <li>{reasonLine(c, scenario)}</li>
-                    </ul>
-                  </div>
-                  <div className="recommendation-actions">
-                    <button disabled={busy} onClick={() => onCook(c)}>
-                      开始做饭
-                    </button>
-                    <button
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => setSkipped([...skipped, c.recipe.id])}
-                    >
-                      换一道
-                    </button>
-                    <MoreActions>
-                      <button className="secondary" disabled={busy} onClick={() => onAdd(c)}>
-                        加入采购组合
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => void run(() => onSave(c, result.request))}
-                      >
-                        保存这餐方案
-                      </button>
-                      {onFavorite && (
-                        <button
-                          className={favorites?.[c.recipe.id]?.favorite ? 'chosen' : 'secondary'}
-                          aria-pressed={!!favorites?.[c.recipe.id]?.favorite}
-                          disabled={busy}
-                          onClick={() =>
-                            void run(async () => {
-                              await onFavorite(c, {
-                                favorite: !favorites?.[c.recipe.id]?.favorite,
-                                rating:
-                                  (favorites?.[c.recipe.id]?.rating as
-                                    'neutral' | 'like' | 'dislike') || 'neutral',
-                              });
-                            })
-                          }
-                        >
-                          {favorites?.[c.recipe.id]?.favorite ? '已收藏' : '收藏'}
+                        <button className="secondary" disabled={busy} onClick={() => onAdd(c)}>
+                          加入采购组合
                         </button>
-                      )}
-                    </MoreActions>
-                  </div>
-                  {nutritionEnabled && addonsFor === c.recipe.id && (
-                    <NutritionAddons
-                      api={api}
-                      recipeId={c.recipe.id}
-                      includeOptional={c.include_optional}
-                      hideEnergy={hideEnergy}
-                      onLogged={async () => {
-                        // The scores were worked out before this meal; say so rather than re-rank
-                        // the cards under the user's hand.
-                        onResult({ ...result, nutritionStale: true });
-                        await onMealLogged?.();
-                      }}
-                    />
-                  )}
-                </article>
-              ))}
-              {remainingText(visible.length, remaining.length) && (
-                <p>{remainingText(visible.length, remaining.length)}</p>
-              )}
-            </>
+                        <button
+                          disabled={busy}
+                          onClick={() => void run(() => onSave(c, result.request))}
+                        >
+                          保存这餐方案
+                        </button>
+                        {onFavorite && (
+                          <button
+                            className={favorites?.[c.recipe.id]?.favorite ? 'chosen' : 'secondary'}
+                            aria-pressed={!!favorites?.[c.recipe.id]?.favorite}
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                await onFavorite(c, {
+                                  favorite: !favorites?.[c.recipe.id]?.favorite,
+                                  rating:
+                                    (favorites?.[c.recipe.id]?.rating as
+                                      'neutral' | 'like' | 'dislike') || 'neutral',
+                                });
+                              })
+                            }
+                          >
+                            {favorites?.[c.recipe.id]?.favorite ? '已收藏' : '收藏'}
+                          </button>
+                        )}
+                      </MoreActions>
+                    </div>
+                    {nutritionEnabled && addonsFor === c.recipe.id && (
+                      <NutritionAddons
+                        api={api}
+                        recipeId={c.recipe.id}
+                        includeOptional={c.include_optional}
+                        hideEnergy={hideEnergy}
+                        onLogged={async () => {
+                          // The scores were worked out before this meal; say so rather than
+                          // re-rank the cards under the user's hand.
+                          onResult({ ...result, nutritionStale: true });
+                          await onMealLogged?.();
+                        }}
+                      />
+                    )}
+                  </article>
+                );
+              })}
+            </div>
           )}
           {candidates.length > 0 && candidates.length < 3 && (
-            <button className="secondary" onClick={discovery}>
-              当前有 {candidates.length} 道符合条件的菜谱，发现更多
+            <button className="text-button" onClick={discovery}>
+              只有 {candidates.length} 道合适的菜，去发现更多
             </button>
           )}
-          <small>推荐不预留库存；记录做饭时会再次检查实际数量。</small>
         </>
       )}
     </section>

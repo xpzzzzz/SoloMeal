@@ -10,7 +10,7 @@ import {
   waitText,
 } from './support.mjs';
 
-test('首次首页请求失败后可重试并恢复四栏', async () => {
+test('首次首页请求失败后可重试并恢复各栏', async () => {
   const server = process.env.F8_PREVIEW_URL
     ? { url: process.env.F8_PREVIEW_URL, stop: async () => {} }
     : await startFixture(0);
@@ -28,9 +28,10 @@ test('首次首页请求失败后可重试并恢复四栏', async () => {
       password = 'F8-retry-fixture-123';
     await signUp(page, username, password);
     await page.getByRole('button', { name: '重试首页', exact: true }).waitFor();
+    // 今天推荐 and 要处理; 今日营养 only appears once nutrition is on.
     assert.equal(
       await page.locator('.home-section').filter({ hasText: '首页读取失败，请重试首页。' }).count(),
-      4,
+      2,
     );
     const recovered = page.waitForResponse(
       (r) => new URL(r.url()).pathname === '/api/v1/home' && r.status() === 200,
@@ -44,8 +45,8 @@ test('首次首页请求失败后可重试并恢复四栏', async () => {
       await page.locator('.home-section').filter({ hasText: '首页读取失败' }).count(),
       0,
     );
-    assert.equal(await page.locator('.home-section').count(), 4);
-    assert.match(await page.locator('.home-recommendations').innerText(), /生成本餐推荐/);
+    assert.equal(await page.locator('.home-section').count(), 2);
+    assert.match(await page.locator('.home-recommendations').textContent(), /生成本餐推荐/);
     assert.deepEqual(requests, ['GET', 'GET'], '恢复只需重新读取聚合');
     const api = makeApi(server.url),
       token = await api.signIn(username, password);

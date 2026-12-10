@@ -33,12 +33,14 @@ import {
 import LoginScreen from './LoginScreen';
 import { hashFor, pageFromHash, type Page } from './route';
 import PreferencesPanel from './PreferencesPanel';
+import NutritionIntro from './NutritionIntro';
 import NutritionPage from './NutritionPage';
 import NutritionSettings from './NutritionSettings';
 import RecipeNutrition from './RecipeNutrition';
 import RecipeEditor from './RecipeEditor';
 import { methodName } from './cookingMethods';
-const NUTRITION_OFF = { enabled: false, hide_energy: false };
+// `loaded` stays false until the profile is read, so the 营养 page does not flash its intro.
+const NUTRITION_OFF = { enabled: false, hide_energy: false, loaded: false };
 
 export default function App() {
   const refreshSequence = useRef(0);
@@ -80,7 +82,6 @@ export default function App() {
     combinationInFlight.current = false;
     setCombinationSaving(false);
     setCombinationBudget('');
-    setHistoryFocus('');
     setShoppingFocus('');
   }
   const retryKeys = useRef(new Map<string, string>());
@@ -121,7 +122,6 @@ export default function App() {
       window.removeEventListener('hashchange', follow);
     };
   }, []);
-  const [historyFocus, setHistoryFocus] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<Ingredient[]>([]);
@@ -280,7 +280,7 @@ export default function App() {
     setRecipes(r);
     setHistory(h);
     setPlans(p);
-    setNutrition({ enabled: n.enabled, hide_energy: n.hide_energy });
+    setNutrition({ enabled: n.enabled, hide_energy: n.hide_energy, loaded: true });
   }
   async function openProactiveAction(action: ProactiveAction, itemId: string) {
     if (action.type === 'open_plan_flow') {
@@ -388,22 +388,6 @@ export default function App() {
     if (!known) throw new Error('这道菜已不在你的菜谱里，请刷新后重试');
     return await saveFeedback(known, next);
   }
-  function openHistory(id: string) {
-    setTab('history');
-    setHistoryFocus(id);
-  }
-  useEffect(() => {
-    if (tab !== 'history' || !historyFocus) return;
-    const row = document.getElementById('meal-' + historyFocus);
-    if (!row) {
-      setNotice('这条记录已不在当前列表，请刷新后重试');
-      setHistoryFocus('');
-      return;
-    }
-    row.focus();
-    row.scrollIntoView({ block: 'center' });
-    setHistoryFocus('');
-  }, [tab, historyFocus]);
   const submitLogin = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
@@ -466,7 +450,8 @@ export default function App() {
           {(
             [
               ['today', '今天'],
-              ...(nutrition.enabled ? [['nutrition', '营养']] : []),
+              // Shown even while it is off: the page then explains it and turns it on.
+              ['nutrition', '营养'],
               ['inventory', '食材库存'],
               ['recipes', '我的菜谱'],
               ['shopping', '报价与采购'],
@@ -685,7 +670,6 @@ export default function App() {
               if (next === 'inventory-add') openSection('inventory-entry');
               if (next === 'recipes-add') openSection('recipe-editor');
             }}
-            onHistory={openHistory}
             preferenceText={preferenceText}
             onCook={(c) =>
               setCookingStart({
@@ -1184,16 +1168,34 @@ export default function App() {
             onChanged={refresh}
           />
         )}
-        {tab === 'nutrition' && (
-          <NutritionPage
-            api={api}
-            mutation={mutation}
-            perform={perform}
-            busy={busy}
-            items={items}
-            onInventoryChanged={refresh}
-          />
-        )}
+        {tab === 'nutrition' &&
+          (!nutrition.loaded ? (
+            <p className="muted">正在读取…</p>
+          ) : nutrition.enabled ? (
+            <NutritionPage
+              api={api}
+              mutation={mutation}
+              perform={perform}
+              busy={busy}
+              items={items}
+              onInventoryChanged={refresh}
+            />
+          ) : (
+            <NutritionIntro
+              api={api}
+              mutation={mutation}
+              perform={perform}
+              busy={busy}
+              onEnabled={(saved) =>
+                setNutrition({
+                  enabled: saved.enabled,
+                  hide_energy: saved.hide_energy,
+                  loaded: true,
+                })
+              }
+              onSettings={() => openPage('settings')}
+            />
+          ))}
         {tab === 'history' && (
           <HistoryPage
             meals={history}
@@ -1217,7 +1219,11 @@ export default function App() {
               perform={perform}
               busy={busy}
               onSaved={(saved) =>
-                setNutrition({ enabled: saved.enabled, hide_energy: saved.hide_energy })
+                setNutrition({
+                  enabled: saved.enabled,
+                  hide_energy: saved.hide_energy,
+                  loaded: true,
+                })
               }
             />
           </>

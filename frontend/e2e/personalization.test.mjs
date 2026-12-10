@@ -79,8 +79,9 @@ test('recommendations show real preference reasons and feedback text', async () 
       .getByRole('button', { name: '喜欢', exact: true })
       .click();
     await page.getByRole('button', { name: '生成本餐推荐' }).click();
-    await page.getByRole('heading', { name: '本次推荐依据' }).waitFor();
-    const explanations = await page.locator('.preference-explanation').allInnerTexts();
+    await page.locator('.recommendation-card').first().waitFor();
+    // The reasons are one tap away on each card, behind 为什么推荐.
+    const explanations = await page.locator('.preference-explanation').allTextContents();
     assert.match(explanations.join('\n'), /个性化煮蛋：根据你的收藏\/喜欢评价提高排序/);
     assert.match(explanations.join('\n'), /个性化蒸蛋：最近1次完成记录中1次使用鸡蛋，偏好仍在积累/);
     assert.deepEqual(page.problems, []);
