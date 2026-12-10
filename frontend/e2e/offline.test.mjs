@@ -50,6 +50,18 @@ test('一个运行中的助手请求遇到断网，只会在恢复后继续，�
   await signUp(page, 'ui_off_run_0908', PASSWORD);
   await useTab(page, '一人食助手');
   await page.getByLabel('想安排怎样的一餐？').fill('测试查询断网恢复');
+  // Chromium's offline emulation does not cancel a request that was already sent, so the answer
+  // to the step in flight can reach the page while offline or only after the network is back.
+  const firstStep = new Promise((resolve) => {
+    const settled = (request) => {
+      if (!new URL(request.url()).pathname.endsWith('/advance')) return;
+      page.off('requestfinished', settled);
+      page.off('requestfailed', settled);
+      resolve();
+    };
+    page.on('requestfinished', settled);
+    page.on('requestfailed', settled);
+  });
   await page.getByRole('button', { name: '发送' }).click();
   // steps already counts the in-flight model call, so the running status appears with 1 轮.
   await waitRunState(page, '运行中', 1);
@@ -69,6 +81,15 @@ test('一个运行中的助手请求遇到断网，只会在恢复后继续，�
   let run = (await api.call(token, '/agent/runs/' + running[0].id)).data;
   assert.equal(run.steps, 1);
 
+  // Reconnect only once the page has dealt with that answer. Arriving while offline, the page cannot
+  // ask for the next step and waits for the user; arriving after, its own loop would carry the run
+  // on before anyone pressed 继续执行, which is a timing accident, not what this test checks.
+  await firstStep;
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('button')].some(
+      (button) => button.textContent?.trim() === '开始新对话' && !button.disabled,
+    ),
+  );
   await context.setOffline(false);
   await page.waitForFunction(() => navigator.onLine === true);
   await waitRunState(page, '可继续', 1);
