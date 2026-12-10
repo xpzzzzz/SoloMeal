@@ -52,7 +52,6 @@ def upgrade():
 
 
 def downgrade():
-    op.drop_index('ix_meal_logs_day', table_name='meal_logs')
-    op.drop_index('ix_meal_logs_cooking', table_name='meal_logs')
-    op.drop_table('meal_logs')
-    op.drop_table('nutrition_profiles')
+    # MySQL keeps the indexes its foreign keys need, so they go with the tables.
+    op.drop_table("meal_logs")
+    op.drop_table("nutrition_profiles")
