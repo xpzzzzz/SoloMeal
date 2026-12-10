@@ -54,3 +54,7 @@
 /evaluation/protocol-v1.json -text
 /evaluation/README.md -text
 /docs/validation/p8-purchase-contract-v2-protocol.json -text
+
+# The nutrition reference subset and its generated library are checked by sha256 and by an
+# exact rebuild, so their bytes must not change on checkout.
+/backend/app/data/nutrition/** -text

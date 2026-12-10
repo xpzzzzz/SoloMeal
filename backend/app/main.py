@@ -13,6 +13,7 @@ from .api.food import router as food_router
 from .api.home import router as home_router
 from .api.internal import router as internal_router
 from .api.memory import router as memory_router
+from .api.nutrition import router as nutrition_router
 from .api.planning import router as planning_router
 from .api.proactivity import router as proactivity_router
 from .api.proactivity import simulate as proactivity_simulate
@@ -105,6 +106,7 @@ def create_app(settings: Settings | None = None):
         app.add_api_route("/api/v1/proactivity/simulate", proactivity_simulate, methods=["POST"])
     app.include_router(shopping_router)
     app.include_router(home_router)
+    app.include_router(nutrition_router)
     app.include_router(internal_router)
     app.include_router(memory_router)
     app.include_router(receipts_router)
