@@ -1,6 +1,6 @@
 # 数据模型
 
-当前共 27 张业务表（另有 `alembic_version`），迁移 head 为 `b3d5f7a91030`。表定义在 `backend/app/models/`，这里按领域列出用途。业务数据按用户隔离，关键关系用「对象 + owner」复合外键防止跨用户写入。
+当前共 28 张业务表（另有 `alembic_version`），迁移 head 为 `c4e8a2f61d07`。表定义在 `backend/app/models/`，这里按领域列出用途。业务数据按用户隔离，关键关系用「对象 + owner」复合外键防止跨用户写入。
 
 | 领域 | 表 | 用途 |
 | --- | --- | --- |
@@ -15,6 +15,7 @@
 | 菜谱发现 | `recipe_discovery_batches`、`recipe_drafts` | 模型生成的候选批次与待用户编辑确认的草稿 |
 | 主动提醒 | `proactive_items`、`proactive_settings` | 提醒收件箱（按用户/信号/日期唯一）与静默、限额设置 |
 | Agent | `agent_sessions`、`agent_runs`、`tool_executions`、`agent_run_events` | 会话、执行轮次与待确认动作、工具调用记录、供 SSE 补收的有序事件 |
+| 营养 | `ingredient_nutrition` | 食材的营养设置：确认或改选参考食物、按包装填写、不计营养，以及每个重量、密度、可食部的覆盖；参考库本身是随代码发布的只读文件，见 [营养助手](nutrition.md) |
 
 通用规则：
 
