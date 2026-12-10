@@ -3,18 +3,20 @@
 import time
 from decimal import Decimal
 
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 
 from ..core.errors import AppError
 from ..models.food import CookingConsumption, CookingRecord, Ingredient, InventoryBatch
-from ..schemas.agent import UndoInput
+from ..schemas.agent import AgentMealInput, UndoInput
 from ..schemas.food import BatchInput, CookingInput
 from ..schemas.planning import PlanningInput
 from . import food, plans
 from .planning import recommend
 from .quantities import required_quantities
 
-SCHEMAS = {"prepare_inventory": BatchInput, "prepare_cooking": CookingInput, "prepare_undo": UndoInput}
+SCHEMAS = {"prepare_inventory": BatchInput, "prepare_cooking": CookingInput, "prepare_undo": UndoInput,
+           "prepare_meal_log": AgentMealInput}
 
 
 def preview(db, user_id, name, body, constraints=None):
@@ -49,6 +51,14 @@ def preview(db, user_id, name, body, constraints=None):
                    "ingredients": [{"name": line["name"], "quantity": str(needed[line["ingredient_id"]]),
                                     "unit": line["unit"]} for line in recipe["ingredients"]
                                    if line["ingredient_id"] in needed]}
+    elif name == "prepare_meal_log":
+        # Imported here: meals reaches the home module, which imports the planner.
+        from . import meals
+
+        if body.meal_slot is None:
+            # Fix the meal now, so the one confirmed is the one that was shown.
+            body = body.model_copy(update={"meal_slot": meals.default_slot(meals.shanghai_now())})
+        state, display = meals.preview_meal(db, user_id, body)
     else:
         record = food.owned(db, CookingRecord, body.cooking_id, user_id)
         if record.status != "completed":
@@ -81,4 +91,12 @@ def approve(db, user_id, key, pending, operation):
         return food.add_batch(db, user_id, key, body, operation=operation)
     if name == "prepare_cooking":
         return food.cook(db, user_id, key, body, operation=operation)
+    if name == "prepare_meal_log":
+        from . import meals
+        from ..schemas.nutrition import MealInput
+
+        meal = MealInput.model_validate({"meal_slot": body.meal_slot,
+                                         "source": body.source.model_dump(mode="json")})
+        # The run keeps the result in a JSON column; the meal view carries a timestamp.
+        return jsonable_encoder(meals.add_meal(db, user_id, key, meal, operation=operation))
     return food.undo(db, user_id, key, body.cooking_id, operation=operation)

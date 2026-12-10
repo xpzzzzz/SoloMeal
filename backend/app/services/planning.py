@@ -97,6 +97,9 @@ def purchase_fields(needed, quote, today):
 
 
 def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
+    # Imported here: the meal-log side of nutrition reaches the home module, which imports this one.
+    from . import nutrition_fit
+
     body = freeze_quotes(db, user_id, body)
     today = date.today()
     preferences = db.get(UserPreference, user_id)
@@ -104,13 +107,13 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
     minutes = body.max_minutes or preferences.max_minutes
     if body.scenario != "custom":
         presets = {
-            "default": (60, 40, 10), "clear_fridge": (40, 80, 10),
-            "quick": (60, 40, 10), "less_shopping": (100, 20, 10),
-            "variety": (60, 40, 30),
+            "default": (60, 40, 10, 0), "clear_fridge": (40, 80, 10, 0),
+            "quick": (60, 40, 10, 0), "less_shopping": (100, 20, 10, 0),
+            "variety": (60, 40, 30, 0), "nutrition": (40, 30, 10, 60),
         }
-        inventory, expiry, repetition = presets[body.scenario]
+        inventory, expiry, repetition, nutrition = presets[body.scenario]
         body = body.model_copy(update={"score_weights": ScoreWeights(
-            inventory=inventory, expiry=expiry, repetition=repetition)})
+            inventory=inventory, expiry=expiry, repetition=repetition, nutrition=nutrition)})
         if body.scenario == "quick":
             minutes = min(minutes, 20)
     # One read for every candidate's history; the estimate never costs a query per recipe.
@@ -173,7 +176,13 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
     candidates, rejected = [], []
     ids = db.scalars(select(Recipe.id).where(Recipe.user_id == user_id).order_by(Recipe.id)).all()
     feedbacks = feedback_map(db, user_id, [str(recipe_id) for recipe_id in ids])
-    for recipe in recipe_views(db, user_id, ids):
+    views = recipe_views(db, user_id, ids)
+    # Nutrition is read once for every candidate, and not at all while it is turned off.
+    gap = None if _feasibility_probe else nutrition_fit.meal_gap(db, user_id)
+    if gap is not None:
+        nutrition_settings = nutrition_fit.lines_settings(
+            db, user_id, [line for view in views for line in view["ingredients"]])
+    for recipe in views:
         recipe_id = recipe["id"]
         time_estimate = estimate(recipe, servings,
                                  samples.get((str(recipe_id), recipe["version"]), []),
@@ -234,6 +243,11 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             "recent_repetitions": repeats.get(recipe_id, 0),
             "purchase_cost": float(cost) if not unknown else None,
         }
+        nutrition = None
+        if gap is not None:
+            values, portion_coverage = nutrition_fit.recipe_portion(recipe, lines, nutrition_settings)
+            nutrition = nutrition_fit.fit_view(gap, values, portion_coverage)
+            components["nutrition_fit"] = nutrition["fit"]
         personalization = score_candidate(
             recipe, feedbacks.get(str(recipe_id)), preference_rows, preference_staples,
             candidate_ingredients={str(x["ingredient_id"]) for x in lines
@@ -247,6 +261,7 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             + weights.expiry * components["expiry_coverage"]
             - weights.repetition * components["recent_repetitions"]
             - weights.purchase_cost * (components["purchase_cost"] or 0)
+            + weights.nutrition * (components.get("nutrition_fit") or 0)
         )
         with diagnostics.duration("candidate_scoring_ms"):
             memory_score = score_memories(
@@ -289,6 +304,8 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
         # Keep the disabled/no-match response byte-for-byte compatible with older clients.
         if memory_score["points"]:
             candidates[-1]["memory_preference"] = memory_score
+        if nutrition is not None:
+            candidates[-1]["nutrition"] = nutrition
     if _feasibility_probe:
         # No candidate was scored, but the response still includes history count.
         preference_rows, _, _ = preference_history(db, user_id)
@@ -296,6 +313,9 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
         key=lambda c: (
             c["budget_status"] == "unknown",
             body.score_weights.purchase_cost > 0 and not c["price_complete"],
+            # Like an unknown price: a dish without enough data follows the ones that have it.
+            body.score_weights.nutrition > 0 and gap is not None
+            and c["score_components"]["nutrition_fit"] is None,
             c["missing_ingredient_count"] if body.scenario == "less_shopping" else 0,
             -c["score"],
             not c["price_complete"],
@@ -303,7 +323,7 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             c["recipe"]["id"],
         )
     )
-    return {
+    result = {
         "as_of": today.isoformat(),
         "constraints": {
             "scenario": body.scenario,
@@ -330,6 +350,9 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             "window_days": 90,
         },
     }
+    if gap is not None:
+        result["nutrition"] = nutrition_fit.gap_view(gap)
+    return result
 
 
 def recommend_with_memory(db, user_id, body):

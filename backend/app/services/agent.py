@@ -9,10 +9,12 @@ from ..core.errors import AppError
 from ..models.agent import AgentRun, AgentSession, ToolExecution
 from ..models.food import CookingRecord, Ingredient, Recipe
 from ..models.identity import User
-from ..schemas.agent import EmptyInput, PurchaseEstimateInput
+from ..schemas.agent import EmptyInput, PurchaseEstimateInput, SearchFoodsInput
 from ..schemas.memory import METHOD_WORDS, SuggestMemoryInput
 from ..schemas.planning import AgentPlanInput, AgentPlanningInput, PlanInput
-from . import agent_actions, food, personal_time, plans, recommendation_response
+from . import agent_actions, food, nutrition_fit, nutrition_report, personal_time, plans, recommendation_response
+from .meals import shanghai_now
+from .nutrition import search_foods
 from .planning import estimate_purchase, freeze_quotes, quote_snapshot, read_memories, recommend
 from .run_events import record
 
@@ -118,7 +120,20 @@ SCHEMAS = {
     "get_cooking_history": EmptyInput,
     "suggest_memory": SuggestMemoryInput,
     **agent_actions.SCHEMAS,
+    "get_nutrition_status": EmptyInput,
+    "search_foods": SearchFoodsInput,
 }
+# Offered only to a user who turned nutrition on, so everyone else keeps the reviewed tool set.
+NUTRITION_TOOLS = ("get_nutrition_status", "search_foods", "prepare_meal_log")
+NUTRITION_SYSTEM = (
+    "用户已开启营养功能。营养数值只能来自get_nutrition_status、search_foods和recommend_meal的返回，"
+    "都是估算，说明时带「约」，不作医疗或营养诊疗建议；hide_energy为true时不提能量。"
+    "问今天吃得怎样、还差什么时调用get_nutrition_status；数据不足时如实说明，不下结论。"
+    "用户说吃了什么，用prepare_meal_log预览记一餐：参考食物用search_foods查到的id加克数，"
+    "库存里的食材用get_inventory的id加数量和单位，做过的饭用get_cooking_history的id加份数；"
+    "不能填写或编造营养数值。「一碗」「一份」这类不确定的量先追问克数或份数，不猜。"
+    "想按营养挑菜时，recommend_meal的score_weights可以给nutrition加分，硬性条件不变。"
+)
 DESCRIPTIONS = {
     "get_inventory": "读取当前用户库存批次及完整食材目录ingredients（含无库存食材的id/name/unit）；用于按名称获取ingredient_id，unit不是购买单位证据",
     "list_recipes": "读取当前用户定量菜谱及id；目录不代表库存可做，判断可行性需继续recommend_meal",
@@ -129,11 +144,14 @@ DESCRIPTIONS = {
     "prepare_inventory": "预览定量入库；单位和数量明确后提出，等待用户确认",
     "prepare_cooking": "预览做饭及食材扣减；等待用户确认，不立即写入",
     "prepare_undo": "预览撤销明确的一条用餐和恢复数量；等待用户确认",
+    "get_nutrition_status": "读取今天按餐次的饮食记录、各目标的已吃量和状态、数据覆盖率、近7天对照，以及这一餐还该补多少；只读，数值为估算",
+    "search_foods": "按中文名称或别名查询内置参考食物，返回id、类别和每100克营养参考值；记一餐前用它取得reference_id",
+    "prepare_meal_log": "预览记一餐（今天）：参考食物id加可食克数，或库存食材id加数量单位（会按先到期先用扣减库存），或做饭记录id加吃的份数；没有营养数值字段，等待用户确认",
     "suggest_memory": "仅当本轮用户明确表达长期饮食偏好时，提出一条待用户确认的长期记忆；source_quote必须逐字引用本轮用户原话，食材或时间target必须出现在原话中。临时要求不得使用。类别仅ingredient食材、cooking_method烹饪方式、time时间（target为分钟数字字符串，正向）；烹饪方式target仅允许stir_fry炒、steam蒸、boil煮、stew炖、bake烤、pan_fry煎、cold凉拌。此工具不会保存，须由用户在页面确认。",
 }
 
 
-def tools(memory_enabled=False):
+def tools(memory_enabled=False, nutrition_enabled=False):
     return [
         {
             "type": "function",
@@ -144,7 +162,8 @@ def tools(memory_enabled=False):
             },
         }
         for name, schema in SCHEMAS.items()
-        if name != "suggest_memory" or memory_enabled
+        if (name != "suggest_memory" or memory_enabled)
+        and (name not in NUTRITION_TOOLS or nutrition_enabled)
     ]
 
 
@@ -265,8 +284,10 @@ def create(db, user_id, key, body):
                     "prepare_inventory": "入库",
                     "prepare_cooking": "记录做饭",
                     "prepare_undo": "撤销做饭",
+                    "prepare_meal_log": "记一餐",
                 }.get(result.get("action"), "保存方案（尚未记录做饭）")
-                name = operation.get("name") or operation.get("recipe", {}).get("name") or ""
+                name = (operation.get("name") or operation.get("title")
+                        or operation.get("recipe", {}).get("name") or "")
                 messages.append(
                     {
                         "role": "assistant",
@@ -300,6 +321,8 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
              feasibility_probe=False):
     if name not in SCHEMAS:
         return {"error": {"code": "UNKNOWN_TOOL"}}, None
+    if name in NUTRITION_TOOLS and not nutrition_report.enabled(db, user_id):
+        return {"error": {"code": "NUTRITION_DISABLED", "message": "用户没有开启营养功能"}}, None
     try:
         body = SCHEMAS[name].model_validate(args)
         if name == "suggest_memory":
@@ -322,6 +345,15 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
         if name in agent_actions.SCHEMAS:
             pending = agent_actions.preview(db, user_id, name, body, constraints)
             return {"requires_confirmation": True, "preview": pending["preview"]}, pending
+        if name == "get_nutrition_status":
+            return nutrition_status(db, user_id), None
+        if name == "search_foods":
+            found = search_foods(body.query, limit=10)
+            return {"dataset_version": found["dataset_version"], "foods": [
+                {key: item[key] for key in ("id", "name", "aliases", "food_group", "per_100g",
+                                            "grams_per_piece", "g_per_ml")}
+                for item in found["items"]
+            ]}, None
         if name == "get_inventory":
             return {"batches": food.list_batches(db, user_id), "ingredients": [
                 {"id": i.id, "name": i.name, "unit": i.unit}
@@ -379,13 +411,40 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
     except AppError as exc:
         error = {"code": exc.code, "message": exc.message}
         if exc.code == "NOT_FOUND":
-            recovery = _id_recovery(name)
+            source = args.get("source") if isinstance(args, dict) else None
+            recovery = _id_recovery(name, source_type=source.get("type") if isinstance(source, dict) else None)
             if recovery:
                 error["recovery"] = recovery
         return {"error": error}, None
 
 
-def _id_recovery(name, fields=None):
+def nutrition_status(db, user_id):
+    """Today against the targets, the last seven days, and what this meal should still fill."""
+    today = shanghai_now().date()
+    report = nutrition_report.day_report(db, user_id, today)
+    week = nutrition_report.period_summary(db, user_id, 7, today)
+    gap = nutrition_fit.meal_gap(db, user_id)
+    hidden = {"energy_kcal"} if report["profile"]["hide_energy"] else set()
+    return {
+        "date": report["date"],
+        "focus": [key for key in report["profile"]["focus"] if key not in hidden],
+        "hide_energy": report["profile"]["hide_energy"],
+        "today": {
+            "coverage": report["totals"]["coverage"],
+            "meals": [{"meal_slot": m["meal_slot"], "title": m["title"]} for m in report["meals"]],
+            "targets": [t for t in report["targets"] if t["key"] not in hidden],
+            "missing": report["missing"],
+        },
+        "last_7_days": {
+            "counted_days": week["counted_days"],
+            "targets": [t for t in week["targets"] if t["key"] not in hidden],
+        },
+        "this_meal": nutrition_fit.gap_view(gap) if gap is not None else None,
+        "advisory_only": True,
+    }
+
+
+def _id_recovery(name, fields=None, source_type=None):
     """Expose read-only lookup routes, never resolve an untrusted ID into a write."""
     routes = {
         "prepare_inventory": ("ingredient_id", "get_inventory", "ingredients"),
@@ -394,6 +453,16 @@ def _id_recovery(name, fields=None):
         "propose_plan": ("recipe_id", "list_recipes", "recipes"),
         "estimate_purchase": ("ingredient_id", "get_inventory", "ingredients"),
     }
+    if name == "prepare_meal_log":
+        # The kind of meal decides where its id is looked up. A reference food is found by name
+        # with search_foods instead, which needs the user's words rather than empty arguments.
+        by_type = {"inventory": ("ingredient_id", "get_inventory", "ingredients"),
+                   "cooking": ("cooking_id", "get_cooking_history", "records")}
+        if fields is not None:
+            named = {e["location"][-1] for e in fields if e["location"]}
+            source_type = next((kind for kind, route in by_type.items() if route[0] in named), None)
+        if source_type in by_type:
+            routes[name] = by_type[source_type]
     route = routes.get(name)
     if route is None:
         return None
@@ -439,7 +508,11 @@ def advance(db, user_id, run_id, model):
         memory_enabled = bool(provider and provider.enabled)
         memory_system = ("用户明确表示长期偏好时可调用suggest_memory提出待确认建议；"
                          "临时请求不能保存。工具返回仅是建议，不能声称已经保存。") if memory_enabled else ""
-        response = model.complete([{"role": "system", "content": SYSTEM + memory_system}, context, *messages], tools(memory_enabled))
+        nutrition_enabled = nutrition_report.enabled(db, user_id)
+        db.rollback()  # The read above must not hold a transaction open during the model call.
+        system = SYSTEM + memory_system + (NUTRITION_SYSTEM if nutrition_enabled else "")
+        response = model.complete([{"role": "system", "content": system}, context, *messages],
+                                  tools(memory_enabled, nutrition_enabled))
         if not isinstance(response, dict):
             raise ValueError("Invalid message")
         calls = response.get("tool_calls") or []

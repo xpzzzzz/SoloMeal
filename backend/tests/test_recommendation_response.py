@@ -102,3 +102,14 @@ def test_package_cost_and_source_are_preserved_without_inventing_stale_prices(cl
         assert "3包，共300" in result["message"] and "预计9" in result["message"]
     else:
         assert "报价过期" in result["message"] and "预计9" not in result["message"]
+
+
+def test_every_nutrition_target_has_a_label_in_the_reply():
+    from app.schemas.nutrition import TARGET_KEYS
+    from app.services.recommendation_response import NUTRIENTS, nutrition_line
+
+    # A custom profile can make any target a minimum or a limit, energy included.
+    assert set(TARGET_KEYS) <= set(NUTRIENTS)
+    line = nutrition_line({"fit": 0.5, "coverage": "1", "items": [
+        {"key": "energy_kcal", "kind": "min", "amount": "450", "share": "600", "ratio": "0.75"}]})
+    assert line == "营养（1份，估算）：能量约450千卡，补上这顿该补的75%。"

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import IngredientNutritionPanel from './IngredientNutritionPanel';
 import type { Api, Ingredient, Perform } from './kitchen';
 import MealLogForm from './MealLogForm';
+import NutritionAddons from './NutritionAddons';
 import NutritionTargets from './NutritionTargets';
 import {
   amountText,
@@ -35,6 +36,8 @@ export default function NutritionPage({
   const [report, setReport] = useState<any>(null);
   const [week, setWeek] = useState<any>(null);
   const [fixing, setFixing] = useState('');
+  // Bumped after every logged meal so the "加一样" list is worked out again.
+  const [logged, setLogged] = useState(0);
   async function load(date = day) {
     const [daily, summary] = await Promise.all([
       api('/nutrition/days/' + date),
@@ -164,6 +167,20 @@ export default function NutritionPage({
           </>
         )}
       </section>
+      {day === today && (
+        <section className="panel">
+          <NutritionAddons
+            key={logged}
+            api={api}
+            hideEnergy={hideEnergy}
+            standalone
+            onLogged={async () => {
+              await load();
+              await onInventoryChanged();
+            }}
+          />
+        </section>
+      )}
       <MealLogForm
         api={api}
         mutation={mutation}
@@ -173,6 +190,7 @@ export default function NutritionPage({
         day={day}
         onLogged={async (meal) => {
           await load();
+          setLogged((n) => n + 1);
           if (meal.source_type === 'inventory') await onInventoryChanged();
         }}
       />

@@ -200,6 +200,10 @@ export default function HomePanel({
     recent = sections?.recent?.data,
     nutrition = sections?.nutrition;
   const showNutrition = !!nutrition && (nutrition.status !== 'ok' || nutrition.data?.enabled);
+  // Eating from inventory changes what is about to expire and what is left of today's targets.
+  async function afterMeal() {
+    for (const name of ['attention', 'nutrition']) if (sections?.[name]) await retry(name);
+  }
   async function eatLeftover(row: any) {
     const portion = Math.min(1, Number(row.remaining));
     setBusy(true);
@@ -293,6 +297,9 @@ export default function HomePanel({
           onDiscover={onDiscover}
           favorites={favorites}
           onFavorite={mark}
+          nutritionEnabled={showNutrition}
+          hideEnergy={!!nutrition?.data?.hide_energy}
+          onMealLogged={afterMeal}
         />,
       )}
       <div className="home-aside">

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 
 from ..schemas.food import VersionInput
 from ..schemas.nutrition import IngredientNutritionInput, MealInput, MealUpdateInput, ProfileInput
-from ..services import meals, nutrition, nutrition_report
+from ..services import meals, nutrition, nutrition_fit, nutrition_report
 from .food import Key
 from .pagination import Page
 from .routes import get_db, get_identity
@@ -70,6 +70,13 @@ def day(day: date, current=Depends(get_identity), db=Depends(get_db)):
 def summary(days: Annotated[int, Query(ge=1, le=nutrition_report.MAX_SUMMARY_DAYS)] = 7,
             current=Depends(get_identity), db=Depends(get_db)):
     return nutrition_report.period_summary(db, current[0].id, days)
+
+
+@router.get("/nutrition/addons")
+def addons(recipe_id: UUID | None = None, include_optional: bool = False,
+           current=Depends(get_identity), db=Depends(get_db)):
+    """Ready-to-eat things at home that fill this meal's gap, optionally after one portion of a dish."""
+    return nutrition_fit.addons(db, current[0].id, recipe_id, include_optional)
 
 
 @router.post("/meals", status_code=201)

@@ -4,6 +4,10 @@ import {
   amountText,
   coverageText,
   enoughData,
+  fitLine,
+  fitTags,
+  gapStatusText,
+  mealPreviewText,
   progress,
   remainingText,
   roundAmount,
@@ -72,6 +76,69 @@ test('new nutrition error codes have Chinese text', () => {
     'MEAL_NOT_ACTIVE',
     'MEAL_FIELD_MISMATCH',
     'MEAL_DATE_OUT_OF_RANGE',
+    'NUTRITION_DISABLED',
   ])
     assert.match(errorText({ code, message: 'x' }), /[一-鿿]/, code);
+});
+
+test('a recommended portion reads as what it fills and which limits it passes', () => {
+  const view = {
+    fit: 0.42,
+    coverage: '1',
+    items: [
+      { key: 'protein_g', kind: 'min', amount: '22.5', share: '30', ratio: '0.75' },
+      { key: 'fiber_g', kind: 'min', amount: '0.4', share: '12.5', ratio: '0.03' },
+      { key: 'vegetable_g', kind: 'min', amount: '300', share: '150', ratio: '2' },
+      { key: 'sodium_mg', kind: 'max', amount: '900', share: '600', ratio: '1.5' },
+      { key: 'energy_kcal', kind: 'max', amount: '450', share: '0', ratio: null },
+    ],
+  };
+  // Under 10% is not worth a tag; a minimum never reads over 100%.
+  assert.deepEqual(fitTags(view), ['补蛋白质 75%', '补蔬菜 100%', '钠偏高', '能量偏高']);
+  assert.deepEqual(fitTags(view, true), ['补蛋白质 75%', '补蔬菜 100%', '钠偏高']);
+  const none = { key: 'dairy_g', kind: 'min', amount: '0', share: '150', ratio: '0' };
+  // A minimum the dish adds nothing to is left out of the sentence.
+  assert.equal(
+    fitLine({ ...view, items: [view.items[0], none, view.items[3], view.items[4]] }),
+    '吃 1 份：蛋白质约 23 克，补上这顿该补的 75%；钠约 900 毫克，用掉这顿剩余额度的 150%；' +
+      '能量约 450 千卡，这顿已没有剩余额度。',
+  );
+  assert.equal(
+    fitLine({ ...view, items: [view.items[0]] }, false, ''),
+    '蛋白质约 23 克，补上这顿该补的 75%。',
+  );
+  const within = { key: 'sodium_mg', kind: 'max', amount: '45', share: '600', ratio: '0.08' };
+  assert.deepEqual(fitTags({ ...view, items: [within] }), []);
+  const unknown = { fit: null, coverage: '0.5', items: view.items };
+  assert.deepEqual(fitTags(unknown), ['营养数据不足']);
+  assert.match(fitLine(unknown), /营养数据不足/);
+  assert.deepEqual(fitTags(undefined), []);
+  assert.match(gapStatusText('insufficient_data'), /数据不足/);
+  assert.equal(gapStatusText('ok'), '');
+});
+
+test('the assistant meal card shows the server estimate, never a model number', () => {
+  const food = {
+    meal_slot: 'lunch',
+    grams: '200',
+    energy_kcal: '240',
+    protein_g: '45',
+    coverage: '1',
+  };
+  assert.deepEqual(mealPreviewText(food), [
+    '午餐 · 吃 200 克',
+    '能量约 240 千卡 · 蛋白质约 45 克 · 数据覆盖 100%',
+  ]);
+  assert.deepEqual(mealPreviewText(food, true)[1], '蛋白质约 45 克 · 数据覆盖 100%');
+  const stock = {
+    meal_slot: 'snack',
+    quantity: '250.000',
+    unit: 'ml',
+    protein_g: '8.3',
+    coverage: '1',
+  };
+  assert.equal(mealPreviewText(stock)[0], '加餐 · 吃 250 毫升，确认后从库存扣减');
+  const cooked = { meal_slot: 'dinner', portion: '1.00', servings: 2, coverage: null };
+  assert.equal(mealPreviewText(cooked)[0], '晚餐 · 吃 1 份（这次做了 2 人份）');
+  assert.match(mealPreviewText(cooked)[1], /覆盖率未知/);
 });

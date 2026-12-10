@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_serializer, model_validator
 
 from .food import DurationInput, Input, Label, Quantity
 
@@ -21,12 +21,23 @@ class ScoreWeights(Input):
     expiry: int = Field(default=40, ge=0, le=100, strict=True)
     repetition: int = Field(default=10, ge=0, le=100, strict=True)
     purchase_cost: int = Field(default=0, ge=0, le=100, strict=True)
+    # Points for how well one portion fills what is left of today's nutrition targets.
+    # It only counts when the user has turned nutrition on; see services/nutrition_fit.py.
+    nutrition: int = Field(default=0, ge=0, le=100, strict=True)
 
     @model_validator(mode="after")
     def nonzero(self):
         if not any(self.model_dump().values()):
             raise ValueError("At least one score weight must be positive")
         return self
+
+    @model_serializer(mode="wrap")
+    def _unused_nutrition(self, handler):
+        # Saved plans, responses and replayed requests stay byte-identical when it is unused.
+        data = handler(self)
+        if self.nutrition == 0:
+            data.pop("nutrition", None)
+        return data
 
 
 class AgentPlanningInput(Input):
@@ -48,7 +59,9 @@ class AgentPlanningInput(Input):
 
 
 class PlanningInput(AgentPlanningInput):
-    scenario: Literal['default', 'clear_fridge', 'quick', 'less_shopping', 'variety', 'custom'] = 'custom'
+    scenario: Literal[
+        'default', 'clear_fridge', 'quick', 'less_shopping', 'variety', 'nutrition', 'custom'
+    ] = 'custom'
     quotes: list[PriceQuote] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
