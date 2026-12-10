@@ -7,6 +7,8 @@ const paths: Record<string, string> = {
   shopping: 'M5 8h14l2 13H3zM8 8V6a4 4 0 0 1 8 0v2',
   agent: 'M4 4h16v12H9l-5 4zM8 9h1M12 9h1M16 9h1',
   history: 'M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2',
+  nutrition:
+    'M12 7c-2-2-6-2-7 2-1 4 2 11 5 11 1 0 1-1 2-1s1 1 2 1c3 0 6-7 5-11-1-4-5-4-7-2zM12 7c0-2 1-4 3-4',
   settings: 'M4 7h16M4 17h16M8 4v6M16 14v6',
   plus: 'M12 5v14M5 12h14',
   refresh: 'M20 5v5h-5M4 19v-5h5M5 8a8 8 0 0 1 13-3l2 5M4 14l2 5a8 8 0 0 0 13-3',

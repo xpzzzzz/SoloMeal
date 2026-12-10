@@ -23,6 +23,7 @@ npm run dev        # http://127.0.0.1:5173，/api 和 /health 代理到 8000 端
 | `src/InventoryPage.tsx`、`src/HistoryPage.tsx`、`src/PreferencesPanel.tsx` | 食材库存、用餐记录、厨房偏好 |
 | `src/RecipeEditor.tsx`、`src/kitchen.ts` | 菜谱编辑表单；共享的数据类型和小工具 |
 | `src/HomePanel.tsx` | 「今天」首页与主动提醒 |
+| `src/NutritionPage.tsx`、`src/MealLogForm.tsx`、`src/IngredientNutritionPanel.tsx`、`src/NutritionSettings.tsx`、`src/RecipeNutrition.tsx`、`src/NutritionTargets.tsx`、`src/nutritionText.ts` | 营养助手：营养页、记一餐、食材营养数据、营养目标设置、菜谱每份营养、目标进度和文案（默认关闭，在厨房偏好里打开） |
 | `src/RecommendationPanel.tsx`、`src/CookingMode.tsx` | 推荐与做饭模式（步骤、计时、实际用时） |
 | `src/ShoppingPanel.tsx`、`src/CombinedShoppingPanel.tsx` | 报价与采购清单 |
 | `src/ReceiptPanel.tsx`、`src/DiscoveryPanel.tsx` | 小票草稿核对、菜谱候选生成 |

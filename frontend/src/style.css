@@ -783,3 +783,125 @@ input[type='checkbox'] {
   font-size: 0.9rem;
   margin: 0.5rem 0;
 }
+
+/* Nutrition assistant */
+.nutrition-page {
+  display: grid;
+  gap: 18px;
+}
+.nutrition-targets {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 10px;
+}
+.nutrition-targets li {
+  display: grid;
+  gap: 4px;
+}
+.nutrition-targets .row {
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.nutrition-targets .row > * {
+  flex: 0 1 auto;
+}
+.nutrition-targets .row .tag {
+  margin-left: auto;
+}
+.home-section .nutrition-targets li {
+  display: grid;
+  /* .home-section li spaces its children apart, which would shrink a grid column to fit */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 8px 0;
+}
+.nutrition-targets meter {
+  width: 100%;
+  height: 10px;
+}
+.nutrition-targets .status-insufficient_data meter {
+  opacity: 0.35;
+}
+.meal-slot ul,
+.nutrition-list,
+.nutrition-missing ul,
+.home-leftovers,
+.recipe-nutrition ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+.meal-slot li,
+.nutrition-list > li,
+.home-leftovers li {
+  padding: 6px 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.meal-slot li > button,
+.home-leftovers li > button {
+  flex: 0 0 auto;
+}
+.nutrition-list > li > .row {
+  justify-content: space-between;
+  gap: 8px;
+}
+.recipe-nutrition li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nutrition-target-grid {
+  display: grid;
+  gap: 6px;
+}
+.nutrition-target-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.nutrition-target-row input:not([type='checkbox']) {
+  width: 7em;
+}
+.nutrition-editor,
+.meal-log-form form,
+.nutrition-settings form {
+  display: grid;
+  gap: 10px;
+}
+.nutrition-editor fieldset,
+.nutrition-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nutrition-settings label:has(> input[type='radio']),
+.nutrition-editor label:has(> input[type='radio']) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.nutrition-settings input[type='radio'],
+.nutrition-editor input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent, #2f5a43);
+}

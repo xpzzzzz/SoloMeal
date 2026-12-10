@@ -2,6 +2,7 @@
 // back button lands on the page the user was looking at. Unknown hashes fall back to today.
 export const PAGES = [
   'today',
+  'nutrition',
   'inventory',
   'receipts',
   'recipes',
