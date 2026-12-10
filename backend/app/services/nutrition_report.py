@@ -164,13 +164,17 @@ def _missing(measured_items):
     return result
 
 
+SLOT_ORDER = {"breakfast": 0, "lunch": 1, "dinner": 2, "snack": 3}
+
+
 def _logs(db, user_id, start, end):
-    return db.scalars(
+    rows = db.scalars(
         select(MealLog)
         .where(MealLog.user_id == user_id, MealLog.status == "active",
                MealLog.eaten_on >= start, MealLog.eaten_on <= end)
-        .order_by(MealLog.eaten_on, MealLog.created_at, MealLog.id)
     ).all()
+    # Meals read in the order of the day; MySQL DATETIME has whole seconds, so ties are common.
+    return sorted(rows, key=lambda log: (log.eaten_on, SLOT_ORDER[log.meal_slot], log.created_at, log.id))
 
 
 def day_report(db, user_id, day):
