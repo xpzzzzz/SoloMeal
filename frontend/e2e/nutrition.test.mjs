@@ -35,6 +35,10 @@ test('打开营养助手后记一餐，营养页和首页显示关注项', async
     await useTab(page, '营养');
     assert.match(page.url(), /#\/nutrition$/);
     await waitText(page, /这一天还没有记录/);
+    // An empty day lists the targets as not started, not as short of data.
+    const untouched = page.locator('.nutrition-targets').first();
+    assert.match(await untouched.innerText(), /还没记录/);
+    assert.doesNotMatch(await untouched.innerText(), /数据不足|已吃/);
     // On a phone the fifth page still fits on the one row of tabs.
     await page.setViewportSize({ width: 390, height: 844 });
     const tops = await primary

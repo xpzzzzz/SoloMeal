@@ -319,6 +319,7 @@ export default function HomePanel({
               <NutritionTargets
                 rows={nutrition?.data?.targets || []}
                 hideEnergy={!!nutrition?.data?.hide_energy}
+                empty={!nutrition?.data?.meals}
               />
               {nutrition?.data?.missing?.length > 0 && (
                 <p className="footnote">

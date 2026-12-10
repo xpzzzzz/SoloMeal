@@ -62,7 +62,7 @@ export function reasonLine(candidate: any, scenario: string): string {
   const shopping = candidate?.shopping?.length || 0;
   if (scenario === 'less_shopping' && shopping > 0) return `缺口共${shopping}种，优先减少采购种类`;
   if (score.expiry_coverage > 0)
-    return `可使用临期食材，临期满足度${Math.round(score.expiry_coverage * 100)}%`;
+    return `能用上快到期的食材，约占用量的${Math.round(score.expiry_coverage * 100)}%`;
   if (candidate?.can_cook_now) return '当前食材已满足本餐用量';
   const repeats = Number(score.recent_repetitions) || 0;
   return repeats > 0 ? `最近7天做过${repeats}次，排序稍往后放` : '最近7天没做过';
@@ -71,4 +71,28 @@ export function reasonLine(candidate: any, scenario: string): string {
 export function remainingText(visible: number, remaining: number): string {
   const more = Math.max(0, remaining - visible);
   return more > 0 ? `还有${more}道符合条件，点「换一道」会换上来。` : '';
+}
+
+// How much of the dish the kitchen already covers, counted in ingredients rather than as a
+// percentage of weighted lines. Left out when everything is at home: the next line says so.
+export function stockLine(candidate: any): string {
+  if (candidate?.can_cook_now) return '';
+  const lines = (candidate?.recipe?.ingredients || []).filter(
+    (line: any) => candidate?.include_optional || !line.optional,
+  );
+  const short = candidate?.missing_ingredient_count ?? candidate?.shopping?.length ?? 0;
+  if (!lines.length) return '';
+  const enough = Math.max(0, lines.length - short);
+  return enough === 0
+    ? `${lines.length}样食材家里都不够`
+    : `${lines.length}样食材家里有${enough}样够用`;
+}
+
+// What buying the rest would cost, said plainly about what is and is not known.
+export function priceLine(candidate: any): string {
+  if (!candidate?.shopping?.length) return '';
+  if (candidate.price_complete) return `买齐约 ¥${candidate.known_purchase_cost}`;
+  if (Number(candidate.known_purchase_cost) > 0)
+    return `已知至少 ¥${candidate.known_purchase_cost}，还有食材没有报价`;
+  return '还没有这些食材的报价，估不出要花多少钱';
 }

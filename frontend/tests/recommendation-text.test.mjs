@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   emptyView,
   equipmentButton,
+  priceLine,
   reasonLine,
   remainingText,
+  stockLine,
   withEquipment,
 } from '../.test-build/recommendationText.js';
 
@@ -68,7 +70,7 @@ test('the last line of a card never claims a penalty that was not applied', () =
       card({ score_components: { expiry_coverage: 0.5, recent_repetitions: 0 } }),
       'default',
     ),
-    '可使用临期食材，临期满足度50%',
+    '能用上快到期的食材，约占用量的50%',
   );
   assert.equal(reasonLine(card({}), 'less_shopping'), '缺口共1种，优先减少采购种类');
   assert.equal(
@@ -82,4 +84,42 @@ test('the count of cards not shown is left out when there are none', () => {
   assert.equal(remainingText(3, 3), '');
   assert.equal(remainingText(2, 2), '');
   assert.equal(remainingText(3, 5), '还有2道符合条件，点「换一道」会换上来。');
+});
+
+test('a card says how many ingredients are at home and what buying the rest costs', () => {
+  const recipe = {
+    ingredients: [
+      { name: '番茄', optional: false },
+      { name: '鸡蛋', optional: false },
+      { name: '干面条', optional: false },
+      { name: '葱', optional: true },
+    ],
+  };
+  const card = (over) => ({ recipe, include_optional: false, can_cook_now: false, ...over });
+  assert.equal(stockLine(card({ can_cook_now: true, shopping: [] })), '', '都齐了由下一行说');
+  assert.equal(
+    stockLine(card({ shopping: [{}], missing_ingredient_count: 1 })),
+    '3样食材家里有2样够用',
+  );
+  assert.equal(
+    stockLine(card({ include_optional: true, shopping: [{}], missing_ingredient_count: 1 })),
+    '4样食材家里有3样够用',
+  );
+  assert.equal(
+    stockLine(card({ shopping: [{}, {}, {}], missing_ingredient_count: 3 })),
+    '3样食材家里都不够',
+  );
+  assert.equal(priceLine(card({ shopping: [] })), '');
+  assert.equal(
+    priceLine(card({ shopping: [{}], price_complete: true, known_purchase_cost: '6.50' })),
+    '买齐约 ¥6.50',
+  );
+  assert.equal(
+    priceLine(card({ shopping: [{}, {}], price_complete: false, known_purchase_cost: '3.00' })),
+    '已知至少 ¥3.00，还有食材没有报价',
+  );
+  assert.equal(
+    priceLine(card({ shopping: [{}], price_complete: false, known_purchase_cost: '0' })),
+    '还没有这些食材的报价，估不出要花多少钱',
+  );
 });

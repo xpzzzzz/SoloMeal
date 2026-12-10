@@ -1,6 +1,7 @@
 import InventoryEditor from './InventoryEditor';
 import { units, type Api, type Batch, type Cook, type Ingredient, type Perform } from './kitchen';
 import { Icon, openSection } from './ui';
+import { locationFor } from './inventoryText';
 
 // 食材库存: batch overview, search, manual stock-in and the batch editor.
 export default function InventoryPage({
@@ -196,7 +197,19 @@ export default function InventoryPage({
             >
               <label>
                 食材
-                <select name="ingredient" required defaultValue="" aria-label="入库食材">
+                <select
+                  name="ingredient"
+                  required
+                  defaultValue=""
+                  aria-label="入库食材"
+                  onChange={(e) => {
+                    // Start on where this ingredient usually goes; the person can still change it.
+                    const item = items.find((i) => i.id === e.target.value);
+                    const place = e.currentTarget.form?.elements.namedItem('location');
+                    if (item && place instanceof HTMLSelectElement)
+                      place.value = locationFor(item, batches);
+                  }}
+                >
                   <option value="" disabled>
                     选择已添加的食材
                   </option>

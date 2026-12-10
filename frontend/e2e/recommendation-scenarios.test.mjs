@@ -84,7 +84,9 @@ test('F6 scenes, swap exhaustion/reset, constraints and read-only behavior', asy
     assert.equal(await page.getByLabel('本次用时上限（分钟）').inputValue(), '32');
     await panel.getByRole('button', { name: '生成本餐推荐', exact: true }).click();
     await panel.locator('.recommendation-card').first().waitFor();
-    assert.match(await panel.innerText(), /价格未知 \/ 估价不完整/);
+    assert.match(await panel.innerText(), /还没有这些食材的报价，估不出要花多少钱/);
+    assert.match(await panel.innerText(), /\d样食材家里(有\d样够用|都不够)/);
+    assert.doesNotMatch(await panel.innerText(), /食材满足度|按食材行比例/);
     assert.doesNotMatch(await panel.innerText(), /¥0/);
     let reads = 0;
     page.on('request', (r) => {

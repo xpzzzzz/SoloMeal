@@ -131,13 +131,21 @@ export default function NutritionPage({
             {focused.length > 0 && (
               <>
                 <h3>关注项</h3>
-                <NutritionTargets rows={focused} hideEnergy={hideEnergy} />
+                <NutritionTargets
+                  rows={focused}
+                  hideEnergy={hideEnergy}
+                  empty={report.meals.length === 0}
+                />
               </>
             )}
             {others.length > 0 && (
               <details>
                 <summary>其他指标</summary>
-                <NutritionTargets rows={others} hideEnergy={hideEnergy} />
+                <NutritionTargets
+                  rows={others}
+                  hideEnergy={hideEnergy}
+                  empty={report.meals.length === 0}
+                />
               </details>
             )}
             {report.missing.length > 0 && (

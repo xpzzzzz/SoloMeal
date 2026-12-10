@@ -9,8 +9,10 @@ import { fitLine, fitTags, gapStatusText } from './nutritionText';
 import {
   emptyView,
   equipmentButton,
+  priceLine,
   reasonLine,
   remainingText,
+  stockLine,
   withEquipment,
 } from './recommendationText';
 
@@ -357,10 +359,7 @@ export default function RecommendationPanel({
                       {c.recipe.name} · {c.servings} 人份
                     </h3>
                     <p className="time-estimate">{timeLabel(c.time_estimate)}</p>
-                    <p>
-                      食材满足度 {Math.round(c.score_components.inventory_coverage * 100)}% ·
-                      按食材行比例计算
-                    </p>
+                    {stockLine(c) && <p>{stockLine(c)}</p>}
                     {c.nutrition && result.nutrition?.status === 'ok' && (
                       <>
                         <p className="nutrition-tags">
@@ -394,15 +393,7 @@ export default function RecommendationPanel({
                             )
                             .join('；')}
                     </p>
-                    {c.shopping.length > 0 && (
-                      <p>
-                        {c.price_complete
-                          ? '补购估计 ¥' + c.known_purchase_cost
-                          : Number(c.known_purchase_cost) > 0
-                            ? '估价不完整，已知部分 ¥' + c.known_purchase_cost
-                            : '价格未知 / 估价不完整'}
-                      </p>
-                    )}
+                    {priceLine(c) && <p>{priceLine(c)}</p>}
                     <ul className="preference-explanation">
                       {preferenceText(c) !== NO_HISTORY && (
                         <li>

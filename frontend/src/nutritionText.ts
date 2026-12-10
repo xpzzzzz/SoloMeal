@@ -129,7 +129,9 @@ const STATUS: Record<string, string> = {
   insufficient_data: '数据不足',
 };
 
-export function statusText(status: string, kind: string): string {
+// A day with nothing logged is not short of data, it just has not started.
+export function statusText(status: string, kind: string, empty = false): string {
+  if (empty) return '还没记录';
   if (kind === 'around' && status === 'met') return '差不多';
   return STATUS[status] || '';
 }
