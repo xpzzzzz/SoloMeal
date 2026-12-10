@@ -6,7 +6,7 @@ import {
   desktopContext,
   openPage,
   signUp,
-  signIn,
+  reloadSignedIn,
   useTab,
   waitText,
   shot,
@@ -37,8 +37,7 @@ test('缺料推荐由工具结果展示，错误模型建议不显示，重登�
     assert.equal(run.result.next_actions[0].prepare_cooking.enabled, false);
     assert.match(run.result.model_message, /错误夹具回答/);
     assert.deepEqual((await api.call(token, '/inventory')).data, []);
-    await page.reload();
-    await signIn(page, username, password);
+    await reloadSignedIn(page);
     await useTab(page, '一人食助手');
     await page.getByRole('button', { name: '测试推荐三人餐 · 1 次运行', exact: true }).click();
     await waitText(page, /当前不能生成做饭预览/);

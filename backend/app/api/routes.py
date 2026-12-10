@@ -15,6 +15,18 @@ from ..services import identity, personalization
 router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
 
+# The web client keeps its login across page reloads with an HttpOnly cookie that only the
+# auth endpoints can see. Every other endpoint still requires the Bearer token, so the cookie
+# cannot be used to call business APIs directly.
+SESSION_COOKIE = "solomeal_session"
+SESSION_COOKIE_PATH = "/api/v1/auth"
+# A cross-site form or link cannot send a custom header, and the API allows no CORS preflight.
+BROWSER_CLIENT_HEADER = "X-SoloMeal-Client"
+
+
+def from_web_client(request: Request) -> bool:
+    return request.headers.get(BROWSER_CLIENT_HEADER) == "web"
+
 
 def get_db(request: Request):
     with request.app.state.sessions() as db:
@@ -57,14 +69,43 @@ def register(body: Credentials, db=Depends(get_db)):
 @router.post("/api/v1/auth/login", response_model=SessionView)
 def login(body: Credentials, request: Request, response: Response, db=Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
-    return identity.login(db, body, request.app.state.settings.session_ttl_seconds)
+    settings = request.app.state.settings
+    session = identity.login(db, body, settings.session_ttl_seconds)
+    if from_web_client(request):
+        response.set_cookie(
+            SESSION_COOKIE,
+            session["access_token"],
+            max_age=settings.session_ttl_seconds,
+            path=SESSION_COOKIE_PATH,
+            httponly=True,
+            samesite="strict",
+            secure=settings.session_cookie_secure,
+        )
+    return session
+
+
+@router.post("/api/v1/auth/refresh", response_model=SessionView)
+def refresh(request: Request, response: Response, db=Depends(get_db)):
+    if not from_web_client(request):
+        raise AppError(403, "WEB_CLIENT_REQUIRED", "Session refresh is only for the web client")
+    cookie = request.cookies.get(SESSION_COOKIE)
+    if not cookie:
+        raise AppError(401, "UNAUTHENTICATED", "A valid session is required")
+    response.headers["Cache-Control"] = "no-store"
+    return identity.resume(db, cookie)
 
 
 @router.post("/api/v1/auth/logout", status_code=204)
-def logout(current=Depends(get_identity), db=Depends(get_db)):
-    _, session = current
+def logout(
+    request: Request, response: Response, current=Depends(get_identity), db=Depends(get_db)
+):
+    user, session = current
     db.delete(session)
+    cookie = request.cookies.get(SESSION_COOKIE)
+    if cookie:
+        identity.end_browser_session(db, user.id, cookie)
     db.commit()
+    response.delete_cookie(SESSION_COOKIE, path=SESSION_COOKIE_PATH)
 
 
 @router.get("/api/v1/me", response_model=UserView)

@@ -279,6 +279,8 @@ function App() {
           method,
           headers: {
             'Content-Type': body instanceof Blob ? body.type : 'application/json',
+            // Lets the login and refresh endpoints use the HttpOnly session cookie.
+            'X-SoloMeal-Client': 'web',
             ...(session ? { Authorization: 'Bearer ' + session } : {}),
             ...(key ? { 'Idempotency-Key': key } : {}),
           },
@@ -442,11 +444,43 @@ function App() {
       const body = { username: f.get('username'), password: f.get('password') };
       if (register) await api('/auth/register', 'POST', body);
       const session = await api('/auth/login', 'POST', body);
-      changeSession(session.access_token);
-      const me = await api('/me', 'GET', undefined, undefined, session.access_token);
-      setUserId(me.id);
+      await startSession(session.access_token);
     });
   };
+  async function startSession(accessToken: string) {
+    changeSession(accessToken);
+    const me = await api('/me', 'GET', undefined, undefined, accessToken);
+    setUserId(me.id);
+  }
+  const [restoring, setRestoring] = useState(true);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const session = await api('/auth/refresh', 'POST');
+        if (active && !sessionToken.current) await startSession(session.access_token);
+      } catch {
+        // No saved login, or it expired: show the login form.
+      } finally {
+        if (active) setRestoring(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!token && restoring)
+    return (
+      <main className="login">
+        <div className="wordmark">
+          SoloMeal<span>一人食，也认真吃</span>
+        </div>
+        <p className="muted" role="status">
+          正在恢复登录…
+        </p>
+        {offlineBar}
+      </main>
+    );
   if (!token)
     return (
       <main className="login">
@@ -496,7 +530,6 @@ function App() {
           <p role="alert" className="error">
             {notice}
           </p>
-          <small>当前版本刷新页面后需重新登录。</small>
         </section>
         {offlineBar}
       </main>

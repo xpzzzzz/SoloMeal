@@ -30,13 +30,11 @@ v1.0.0 之前，[PR #6](https://github.com/xpzzzzz/SoloMeal/pull/6) 的 CI 全�
 3. **浏览器测试偶发失败**：压力复验 180 次场景运行里有 4 次首个页面导航超过 30 秒，根因没有查清。见 [压力复验](validation/e2e-stress-0918.md)。
 4. **小票识别样本少**：真实小票只验证过 3 张（且已用于调试），没有独立留出样本；OCR/视觉的准确率没有通用结论。
 5. **大数据量边界**：前端列表一次最多读 10000 条；会话中的嵌套历史没有总量上限。
-6. **登录状态只在内存**：刷新页面需要重新登录。
 
 ## 建议的下一步（按优先级）
 
-1. **登录保持**：改成 HttpOnly Cookie 会话（或刷新令牌），刷新页面不掉登录。这是日常使用里最明显的体验问题。
-2. **拆分大文件**：`frontend/src/main.tsx`（所有页面和偏好、菜谱编辑都在里面）按页面拆分，并加上路由让刷新后停留在当前页；后端 `services/recipe_discovery.py`、`services/food.py`、`services/agent.py` 按职责拆小。
-3. **查清浏览器测试偶发超时**：在 CI 失败时保存 Playwright trace，用真实失败样本定位，而不是放宽超时。
-4. **依赖更新**：Dependabot 目前只管 GitHub Actions。建议给 `backend/requirements*.lock` 和 `frontend/package-lock.json` 也开月度、分组的更新。
-5. **如果要用于展示**：部署一个带 HTTPS 和演示账号的公网实例，比 README 更直观。
-6. **如果还在意 Agent 效果**：需要一批新的、未见过的留出场景重新评测（要调用付费模型，需事先确认预算）。否则可以把 Agent 定位为可选的辅助功能，`backend/scripts/` 里的评测脚本归档。
+1. **拆分大文件**：`frontend/src/main.tsx`（所有页面和偏好、菜谱编辑都在里面）按页面拆分，并加上路由让刷新后停留在当前页；后端 `services/recipe_discovery.py`、`services/food.py`、`services/agent.py` 按职责拆小。
+2. **查清浏览器测试偶发超时**：在 CI 失败时保存 Playwright trace，用真实失败样本定位，而不是放宽超时。
+3. **依赖更新**：Dependabot 目前只管 GitHub Actions。建议给 `backend/requirements*.lock` 和 `frontend/package-lock.json` 也开月度、分组的更新。
+4. **如果要用于展示**：部署一个带 HTTPS 和演示账号的公网实例，比 README 更直观。
+5. **如果还在意 Agent 效果**：需要一批新的、未见过的留出场景重新评测（要调用付费模型，需事先确认预算）。否则可以把 Agent 定位为可选的辅助功能，`backend/scripts/` 里的评测脚本归档。

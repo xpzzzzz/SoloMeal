@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     )
     database_url: str = Field(default="mysql+pymysql://solomeal:CHANGE_ME@127.0.0.1:3306/solomeal?charset=utf8mb4", repr=False)
     session_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
+    # Mark the browser session cookie Secure; enable when the site is served over HTTPS.
+    session_cookie_secure: bool = False
     tick_token: SecretStr | None = None
     demo_mode: bool = False
 
