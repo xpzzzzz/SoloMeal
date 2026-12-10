@@ -300,27 +300,36 @@ def measure(quantity, unit, setting):
     return grams, values, reason
 
 
+def _weight(item):
+    # Coverage is weighed by edible grams. A packaged item entered per 100 ml without a
+    # density has known nutrients but no grams; its millilitres stand in for the weighing
+    # only, never for any nutrient or food-group amount.
+    return item.get("weight", item["grams"])
+
+
 def summarize(items):
     """Totals and per-nutrient coverage over measured items (skipped items excluded)."""
     counted = [item for item in items if item["reason"] != "skip"]
-    weighable = all(item["grams"] is not None for item in counted)
-    total = sum((item["grams"] for item in counted if item["grams"] is not None), Decimal(0))
+    weighable = all(_weight(item) is not None for item in counted)
+    total = sum((_weight(item) for item in counted if _weight(item) is not None), Decimal(0))
     nutrients = {}
     for key in NUTRIENT_KEYS:
         known = [item for item in counted if key in item["values"]]
         amount = sum((item["values"][key] for item in known), Decimal(0))
-        known_grams = sum((item["grams"] for item in known if item["grams"] is not None), Decimal(0))
-        coverage = known_grams / total if weighable and total > 0 else None
+        known_weight = sum((_weight(item) for item in known if _weight(item) is not None), Decimal(0))
+        coverage = known_weight / total if weighable and total > 0 else None
         nutrients[key] = {"amount": amount if known else None, "coverage": coverage}
     with_data = sum(
-        (item["grams"] for item in counted if item["values"] and item["grams"] is not None), Decimal(0)
+        (_weight(item) for item in counted if item["values"] and _weight(item) is not None), Decimal(0)
     )
+    grams_known = all(item["grams"] is not None for item in counted)
+    grams = sum((item["grams"] for item in counted if item["grams"] is not None), Decimal(0))
     groups = {}
     for item in counted:
         if item["food_group"] and item["grams"] is not None:
             groups[item["food_group"]] = groups.get(item["food_group"], Decimal(0)) + item["grams"]
     return {
-        "grams": total if weighable else None,
+        "grams": grams if grams_known else None,
         "coverage": with_data / total if weighable and total > 0 else None,
         "nutrients": nutrients,
         "food_groups": groups,

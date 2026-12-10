@@ -630,6 +630,9 @@ def undo(db, user_id, key, cooking_id, *, operation=None):
                 )
             )
         record.status = "retracted"
+        from .meals import void_for_cooking
+
+        void_for_cooking(db, user_id, record.id)
         return {"id": record.id, "status": "retracted"}
 
     if operation is not None:

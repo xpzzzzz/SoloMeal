@@ -8,11 +8,11 @@ FastAPI + SQLAlchemy 2 + Alembic，正式数据库为 MySQL 8，测试默认用 
 | --- | --- |
 | `app/main.py` | 应用工厂 `create_app`，健康检查 `/health/live`、`/health/ready`（比较数据库版本与迁移 head） |
 | `app/api/` | 路由，统一前缀 `/api/v1` |
-| `app/services/` | 业务规则：库存与做饭（`food.py`）、推荐（`planning.py`）、方案（`plans.py`）、采购（`shopping.py`、`combined_shopping.py`）、小票（`receipt_*.py`）、菜谱发现（`recipe_discovery.py`）、首页（`home.py`）、营养估算（`nutrition.py`）、个性化与用时估计、主动提醒、Agent（`agent*.py`、`tool_protocol.py`）、Mem0 记忆（`memory*.py`） |
+| `app/services/` | 业务规则：库存与做饭（`food.py`）、推荐（`planning.py`）、方案（`plans.py`）、采购（`shopping.py`、`combined_shopping.py`）、小票（`receipt_*.py`）、菜谱发现（`recipe_discovery.py`）、首页（`home.py`）、营养（`nutrition.py`、`meals.py`、`nutrition_report.py`）、个性化与用时估计、主动提醒、Agent（`agent*.py`、`tool_protocol.py`）、Mem0 记忆（`memory*.py`） |
 | `app/models/`、`app/schemas/` | 数据表与请求/响应契约 |
 | `app/jobs/` | Celery 应用、小票任务、outbox 派发、OCR 权重准备 |
 | `app/commands/` | 命令行入口：`tick`（主动提醒）、`reconcile_memory` |
-| `migrations/` | Alembic 迁移，当前 head 为 `c4e8a2f61d07` |
+| `migrations/` | Alembic 迁移，当前 head 为 `e7b3d9a52c41` |
 | `scripts/` | Agent 评测（`evaluate_agent.py`、`cohort_*.py`、`review_*.py` 等）、浏览器测试夹具 `browser_fixture.py`、`test_mysql.py` 等工具 |
 | `tests/` | pytest |
 
