@@ -1,10 +1,11 @@
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
 
 from .food import Input, Quantity
+from .nutrition import CookingSource, FoodSource, InventorySource, MealSlot
 from .planning import AgentPlanningInput
 
 
@@ -41,3 +42,21 @@ class PurchaseEstimateInput(Input):
     quantity: Quantity
     unit: Literal["g", "kg", "ml", "l", "piece"]
     budget: Decimal | None = Field(default=None, ge=0, max_digits=8, decimal_places=2)
+
+
+class SearchFoodsInput(Input):
+    query: str = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def not_blank(self):
+        if not self.query.strip():
+            raise ValueError("Query cannot be blank")
+        return self
+
+
+class AgentMealInput(Input):
+    """A meal the assistant may propose for today. No field carries a nutrient amount: those come
+    from the reference library and the user's own ingredient settings, never from the model."""
+
+    meal_slot: MealSlot | None = None
+    source: Annotated[CookingSource | InventorySource | FoodSource, Field(discriminator="type")]

@@ -173,3 +173,85 @@ export function visibleTargets<T extends { key: string }>(rows: T[], hideEnergy:
 export function shanghaiToday(now = new Date()): string {
   return new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
 }
+
+// One portion against this meal's share of each focus target, as the planner and the addon
+// list return it. A ratio is how much of the share a minimum fills, or how much of what is left
+// of a limit the portion uses; it is null when there is nothing left to compare with.
+export type FitItem = {
+  key: string;
+  kind: 'min' | 'max';
+  amount: string | null;
+  share: string;
+  ratio: string | null;
+};
+export type FitView = { fit: number | null; coverage: string | null; items: FitItem[] };
+
+// Short tags for a card: what a portion fills (10% and up) and the limits it would pass.
+export function fitTags(view: FitView | null | undefined, hideEnergy = false): string[] {
+  if (!view) return [];
+  if (view.fit === null) return ['营养数据不足'];
+  const tags: string[] = [];
+  for (const item of visibleTargets(view.items, hideEnergy)) {
+    const ratio = num(item.ratio);
+    const amount = num(item.amount);
+    if (item.kind === 'min' && ratio !== null && ratio >= 0.095)
+      tags.push(`补${label(item.key)} ${Math.min(100, Math.round(ratio * 100))}%`);
+    if (item.kind === 'max' && amount !== null && amount > 0 && (ratio === null || ratio > 1))
+      tags.push(`${label(item.key)}偏高`);
+  }
+  return tags;
+}
+
+// The full sentence behind the tags, in the neutral wording: "补上" and "额度", never "超标".
+// A minimum the food adds nothing to is left out; a limit is always shown.
+export function fitLine(
+  view: FitView | null | undefined,
+  hideEnergy = false,
+  lead = '吃 1 份：',
+): string {
+  if (!view) return '';
+  if (view.fit === null) return '这道菜的营养数据不足，没有参与营养评分。';
+  const parts = visibleTargets(view.items, hideEnergy)
+    .filter((item) => item.kind === 'max' || num(item.amount) !== 0)
+    .map((item) => {
+      const ratio = num(item.ratio);
+      if (num(item.amount) === null) return label(item.key) + '暂无数据';
+      const head = label(item.key) + amountText(item.key, item.amount);
+      if (ratio === null)
+        return head + (item.kind === 'max' ? '，这顿已没有剩余额度' : '，这顿已不缺');
+      const percent = Math.round(ratio * 100);
+      return item.kind === 'min'
+        ? `${head}，补上这顿该补的 ${Math.min(percent, 100)}%`
+        : `${head}，用掉这顿剩余额度的 ${percent}%`;
+    });
+  return parts.length ? lead + parts.join('；') + '。' : '';
+}
+
+const GAP_STATUS: Record<string, string> = {
+  insufficient_data: '今天的记录数据不足，先不按营养推荐。',
+  no_targets: '关注项里没有「至少」或「不超过」型的目标，营养不参与推荐。',
+  recipe_insufficient_data: '这道菜的营养数据不足，算不出吃完还差什么。',
+};
+export const gapStatusText = (status: string | null | undefined): string =>
+  (status && GAP_STATUS[status]) || '';
+
+const AMOUNT_UNITS: Record<string, string> = { g: '克', ml: '毫升', piece: '个' };
+
+// The assistant's 记一餐 card: which meal, how much, and the estimate the server worked out.
+// The model never supplies a nutrient amount, so every number here comes from the server.
+export function mealPreviewText(meal: Record<string, any>, hideEnergy = false): string[] {
+  const amount =
+    meal.portion != null
+      ? `吃 ${Number(meal.portion)} 份（这次做了 ${meal.servings} 人份）`
+      : meal.quantity != null
+        ? `吃 ${Number(meal.quantity)} ${AMOUNT_UNITS[meal.unit] || meal.unit}，确认后从库存扣减`
+        : meal.grams != null
+          ? `吃 ${Number(meal.grams)} 克`
+          : '';
+  const values = [
+    ...(hideEnergy ? [] : ['能量' + amountText('energy_kcal', meal.energy_kcal)]),
+    '蛋白质' + amountText('protein_g', meal.protein_g),
+    coverageText(meal.coverage),
+  ];
+  return [[SLOTS[meal.meal_slot], amount].filter(Boolean).join(' · '), values.join(' · ')];
+}

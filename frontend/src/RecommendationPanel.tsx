@@ -3,29 +3,39 @@ import { SessionChangedError } from './session';
 import { timeLabel } from './personalTime';
 import { MoreActions } from './ui';
 import { methodName } from './cookingMethods';
+import type { Api } from './kitchen';
+import NutritionAddons from './NutritionAddons';
+import { fitLine, fitTags, gapStatusText } from './nutritionText';
 
-type Weights = { inventory: number; expiry: number; repetition: number; purchase_cost: number };
+type Weights = {
+  inventory: number;
+  expiry: number;
+  repetition: number;
+  purchase_cost: number;
+  nutrition: number;
+};
+const preset = (inventory: number, expiry: number, repetition: number, nutrition = 0) => ({
+  inventory,
+  expiry,
+  repetition,
+  purchase_cost: 0,
+  nutrition,
+});
 const PRESETS: Record<string, { label: string; weights: Weights }> = {
-  default: {
-    label: '默认',
-    weights: { inventory: 60, expiry: 40, repetition: 10, purchase_cost: 0 },
-  },
-  clear_fridge: {
-    label: '清冰箱',
-    weights: { inventory: 40, expiry: 80, repetition: 10, purchase_cost: 0 },
-  },
-  quick: {
-    label: '快速做',
-    weights: { inventory: 60, expiry: 40, repetition: 10, purchase_cost: 0 },
-  },
-  less_shopping: {
-    label: '少买东西',
-    weights: { inventory: 100, expiry: 20, repetition: 10, purchase_cost: 0 },
-  },
-  variety: {
-    label: '换换口味',
-    weights: { inventory: 60, expiry: 40, repetition: 30, purchase_cost: 0 },
-  },
+  default: { label: '默认', weights: preset(60, 40, 10) },
+  clear_fridge: { label: '清冰箱', weights: preset(40, 80, 10) },
+  quick: { label: '快速做', weights: preset(60, 40, 10) },
+  less_shopping: { label: '少买东西', weights: preset(100, 20, 10) },
+  variety: { label: '换换口味', weights: preset(60, 40, 30) },
+  // Only offered while nutrition is on; the server scores it the same either way.
+  nutrition: { label: '补营养', weights: preset(40, 30, 10, 60) },
+};
+const WEIGHT_LABELS: Record<keyof Weights, string> = {
+  inventory: '库存覆盖',
+  expiry: '临期优先',
+  repetition: '近期重复惩罚',
+  purchase_cost: '每元补购成本惩罚',
+  nutrition: '营养契合',
 };
 const rejectionLabels: Record<string, string> = {
   TIME_LIMIT: '超出用时上限',
@@ -46,8 +56,11 @@ export default function RecommendationPanel({
   onDiscover,
   favorites,
   onFavorite,
+  nutritionEnabled = false,
+  hideEnergy = false,
+  onMealLogged,
 }: {
-  api: (path: string, method?: string, body?: unknown) => Promise<any>;
+  api: Api;
   result: any;
   onResult: (value: any) => void;
   preferenceText: (candidate: any) => string;
@@ -61,10 +74,18 @@ export default function RecommendationPanel({
     candidate: any,
     next: { favorite: boolean; rating: 'neutral' | 'like' | 'dislike' },
   ) => Promise<unknown>;
+  nutritionEnabled?: boolean;
+  hideEnergy?: boolean;
+  onMealLogged?: () => Promise<void>;
 }) {
   const initial = result?.request || {};
   const [scenario, setScenario] = useState(initial.scenario || 'default');
-  const [weights, setWeights] = useState<Weights>(initial.score_weights || PRESETS.default.weights);
+  // A saved request leaves out a zero nutrition weight, so fill every key from the default.
+  const [weights, setWeights] = useState<Weights>({
+    ...PRESETS.default.weights,
+    ...initial.score_weights,
+  });
+  const [addonsFor, setAddonsFor] = useState('');
   const [minutes, setMinutes] = useState<number | null>(
     result && 'manualMinutes' in result ? result.manualMinutes : (initial.max_minutes ?? null),
   );
@@ -155,11 +176,13 @@ export default function RecommendationPanel({
         <label>
           推荐场景
           <select value={scenario} onChange={(e) => selectScenario(e.target.value)}>
-            {Object.entries(PRESETS).map(([key, p]) => (
-              <option value={key} key={key}>
-                {p.label}
-              </option>
-            ))}
+            {Object.entries(PRESETS)
+              .filter(([key]) => key !== 'nutrition' || nutritionEnabled)
+              .map(([key, p]) => (
+                <option value={key} key={key}>
+                  {p.label}
+                </option>
+              ))}
             <option value="custom">自定义</option>
           </select>
         </label>
@@ -183,6 +206,9 @@ export default function RecommendationPanel({
           <small>最多20分钟；切换其他场景会恢复手动基线或厨房偏好的用时。</small>
         )}
         {scenario === 'less_shopping' && <p>优先少缺几种食材，不代表价格最低。</p>}
+        {scenario === 'nutrition' && (
+          <p>按今天还差的关注项给菜加分，菜按「我吃 1 份」计算；营养数据不足的菜排在后面。</p>
+        )}
         <details className="recommendation-options">
           <summary>预算与更多偏好</summary>
           <label>
@@ -214,30 +240,25 @@ export default function RecommendationPanel({
           <details>
             <summary>推荐评分权重</summary>
             <p>厨具、忌口、数量和预算检查始终有效。成本权重启用时，未知价格排在完整报价之后。</p>
-            {(Object.keys(weights) as (keyof Weights)[]).map((k) => (
-              <label key={k}>
-                {
-                  {
-                    inventory: '库存覆盖',
-                    expiry: '临期优先',
-                    repetition: '近期重复惩罚',
-                    purchase_cost: '每元补购成本惩罚',
-                  }[k]
-                }
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={weights[k]}
-                  onChange={(e) => {
-                    changed();
-                    setScenario('custom');
-                    setWeights({ ...weights, [k]: Number(e.target.value) });
-                  }}
-                />
-              </label>
-            ))}
+            {(Object.keys(WEIGHT_LABELS) as (keyof Weights)[])
+              .filter((k) => k !== 'nutrition' || nutritionEnabled || weights.nutrition > 0)
+              .map((k) => (
+                <label key={k}>
+                  {WEIGHT_LABELS[k]}
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={weights[k]}
+                    onChange={(e) => {
+                      changed();
+                      setScenario('custom');
+                      setWeights({ ...weights, [k]: Number(e.target.value) });
+                    }}
+                  />
+                </label>
+              ))}
           </details>
         </details>
         <button onClick={() => void run(recommend)}>{busy ? '处理中…' : '生成本餐推荐'}</button>
@@ -251,6 +272,14 @@ export default function RecommendationPanel({
               ? ` · 基于最近${result.personalization.history_count}次完成记录`
               : ' · 偏好仍在积累'}
           </p>
+          {result.nutrition && result.nutrition.status !== 'ok' && (
+            <p className="muted">{gapStatusText(result.nutrition.status)}</p>
+          )}
+          {result.nutritionStale && (
+            <p role="status">
+              刚记了一餐。下面的营养标签还是按生成推荐时的记录算的，重新生成推荐会按新的缺口排序。
+            </p>
+          )}
           {candidates.length === 0 ? (
             <div>
               <p>没有符合条件的菜谱，请核对厨具、用时与忌口设置。</p>
@@ -298,6 +327,29 @@ export default function RecommendationPanel({
                       食材满足度 {Math.round(c.score_components.inventory_coverage * 100)}% ·
                       按食材行比例计算
                     </p>
+                    {c.nutrition && result.nutrition?.status === 'ok' && (
+                      <>
+                        <p className="nutrition-tags">
+                          {fitTags(c.nutrition, hideEnergy).map((tag) => (
+                            <span className="tag" key={tag}>
+                              {tag}
+                            </span>
+                          ))}
+                        </p>
+                        <p className="muted">{fitLine(c.nutrition, hideEnergy)}</p>
+                        {nutritionEnabled && c.nutrition.fit !== null && (
+                          <button
+                            className="text-button"
+                            aria-expanded={addonsFor === c.recipe.id}
+                            onClick={() =>
+                              setAddonsFor(addonsFor === c.recipe.id ? '' : c.recipe.id)
+                            }
+                          >
+                            再加一样
+                          </button>
+                        )}
+                      </>
+                    )}
                     <p>
                       {c.can_cook_now
                         ? '现有库存足够，无需采购'
@@ -385,6 +437,20 @@ export default function RecommendationPanel({
                       )}
                     </MoreActions>
                   </div>
+                  {nutritionEnabled && addonsFor === c.recipe.id && (
+                    <NutritionAddons
+                      api={api}
+                      recipeId={c.recipe.id}
+                      includeOptional={c.include_optional}
+                      hideEnergy={hideEnergy}
+                      onLogged={async () => {
+                        // The scores were worked out before this meal; say so rather than re-rank
+                        // the cards under the user's hand.
+                        onResult({ ...result, nutritionStale: true });
+                        await onMealLogged?.();
+                      }}
+                    />
+                  )}
                 </article>
               ))}
               <p>

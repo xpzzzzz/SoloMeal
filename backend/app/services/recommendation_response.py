@@ -5,6 +5,13 @@ REASONS = {
     "TIME_LIMIT": "用时超过限制", "MISSING_EQUIPMENT": "缺少所需厨具",
     "EXCLUDED_INGREDIENT": "含排除食材", "BUDGET_EXCEEDED": "补购超过预算",
 }
+NUTRIENTS = {
+    "protein_g": ("蛋白质", "克"), "fat_g": ("脂肪", "克"), "saturated_fat_g": ("饱和脂肪", "克"),
+    "fiber_g": ("膳食纤维", "克"), "sugars_g": ("糖", "克"), "sodium_mg": ("钠", "毫克"),
+    "calcium_mg": ("钙", "毫克"), "iron_mg": ("铁", "毫克"), "potassium_mg": ("钾", "毫克"),
+    "vitamin_c_mg": ("维生素C", "毫克"), "vegetable_g": ("蔬菜", "克"), "fruit_g": ("水果", "克"),
+    "dairy_g": ("奶类", "克"),
+}
 METHODS = {"stir_fry": "炒", "steam": "蒸", "boil": "煮", "stew": "炖",
            "bake": "烤", "pan_fry": "煎", "cold": "凉拌", "other": "其他"}
 
@@ -25,6 +32,23 @@ def quantity(line, key):
     return f"{line[key]}{UNITS.get(line['unit'], line['unit'])}"
 
 
+def nutrition_line(nutrition):
+    """One portion against this meal's share of each focus target, from the planner's own numbers."""
+    if nutrition["fit"] is None:
+        return "营养：这道菜的营养数据不足，未参与评分。"
+    parts = []
+    for item in nutrition["items"]:
+        label, unit = NUTRIENTS[item["key"]]
+        text = f"{label}约{item['amount']}{unit}"
+        if item["ratio"] is None:
+            text += "，这顿已无剩余额度" if item["kind"] == "max" else "，这顿已不缺"
+        else:
+            percent = round(float(item["ratio"]) * 100)
+            text += f"，补上这顿该补的{min(percent, 100)}%" if item["kind"] == "min" else f"，用掉这顿剩余额度的{percent}%"
+        parts.append(text)
+    return "营养（1份，估算）：" + "；".join(parts) + "。"
+
+
 def render(result):
     """Do not splice unrestricted model prose into a verified recommendation."""
     conditions = result["constraints"]
@@ -33,6 +57,10 @@ def render(result):
              "生效排除食材：" + ("、".join(conditions["excluded_ingredients"]) or "无") + "。"]
     if conditions["budget"] is not None:
         lines.append(f"补购预算：{conditions['budget']}元。")
+    day = result.get("nutrition")
+    scored = day is not None and day["status"] == "ok"
+    if day is not None and not scored:
+        lines.append("今天的饮食记录数据不足或没有可比的营养目标，营养未参与评分。")
     actions = []
     for candidate in result["candidates"]:
         recipe = candidate["recipe"]
@@ -50,6 +78,8 @@ def render(result):
             lines.append(f"长期偏好：{'偏好' if reason['polarity'] > 0 else '少推荐'}{target}。")
         lines.append("本餐用量：" + "；".join(
             f"{item['name']} {quantity(item, 'quantity')}" for item in candidate["required_ingredients"]))
+        if scored and "nutrition" in candidate:
+            lines.append(nutrition_line(candidate["nutrition"]))
         if not candidate["shopping"]:
             lines.append("查询时库存足够。")
         for item in candidate["shopping"]:

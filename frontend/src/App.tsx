@@ -62,6 +62,7 @@ export default function App() {
     setHistory([]);
     setPlans([]);
     setNutrition(NUTRITION_OFF);
+    setCooked(null);
     setPlanHistory({});
     setRecommendations(null);
     setEditingRecipe(null);
@@ -123,6 +124,7 @@ export default function App() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [history, setHistory] = useState<Cook[]>([]);
   const [nutrition, setNutrition] = useState(NUTRITION_OFF);
+  const [cooked, setCooked] = useState<{ id: string; name: string; servings: number } | null>(null);
   const [plans, setPlans] = useState<any[]>([]);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [planHistory, setPlanHistory] = useState<Record<string, any[]>>({});
@@ -581,6 +583,43 @@ export default function App() {
         <div role="status" className={notice ? 'notice' : 'notice hidden'}>
           {notice || ' '}
         </div>
+        {cooked && (
+          <section className="notice cooked-meal" aria-label="记下这一餐">
+            <span>
+              吃了这次做的「{cooked.name}」吗？记下来，今天的营养和下一次推荐会按新的缺口算。
+            </span>
+            <span className="row">
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    const portion = Math.min(1, cooked.servings);
+                    // One key per cooking: a retried click cannot log the serving twice.
+                    await api(
+                      '/meals',
+                      'POST',
+                      {
+                        source: {
+                          type: 'cooking',
+                          cooking_id: cooked.id,
+                          portion: String(portion),
+                        },
+                      },
+                      'cooked-' + cooked.id,
+                    );
+                    setCooked(null);
+                    setNotice(`已记下吃了 ${portion} 份「${cooked.name}」`);
+                  })
+                }
+              >
+                吃了 1 份
+              </button>
+              <button className="secondary" onClick={() => setCooked(null)}>
+                稍后再记
+              </button>
+            </span>
+          </section>
+        )}
         {offlineBar}
         {userId && (
           <CookingMode
@@ -589,9 +628,13 @@ export default function App() {
             start={cookingStart}
             onStartHandled={() => setCookingStart(null)}
             api={api}
-            onDone={() => {
+            onDone={(record) => {
               setTab('history');
               setNotice('已记录，库存同步更新');
+              // With nutrition on, offer to log the serving just cooked, so today's gap and the
+              // next recommendation know about it.
+              if (nutrition.enabled && record?.id)
+                setCooked({ id: record.id, name: record.recipe.name, servings: record.servings });
               void perform(refresh);
             }}
           />
@@ -640,7 +683,14 @@ export default function App() {
             favorite={favoriteCandidate}
           />
         )}
-        {tab === 'agent' && <AgentPanel api={api} token={token} onChanged={refresh} />}
+        {tab === 'agent' && (
+          <AgentPanel
+            api={api}
+            token={token}
+            onChanged={refresh}
+            hideEnergy={nutrition.enabled && nutrition.hide_energy}
+          />
+        )}
         {tab === 'inventory' && (
           <InventoryPage
             items={items}
@@ -744,6 +794,9 @@ export default function App() {
                   setDiscoverySeed(constraints);
                   setTab('discovery');
                 }}
+                nutritionEnabled={nutrition.enabled}
+                hideEnergy={nutrition.hide_energy}
+                onMealLogged={refresh}
               />
             </details>
             <div className="recipe-grid">

@@ -8,6 +8,7 @@ transaction, and deleting that log puts the food back.
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
 from sqlalchemy import func, select, update
 
@@ -103,10 +104,7 @@ def _inventory_log(db, user_id, op, source):
         .order_by(InventoryBatch.id)
         .with_for_update()
     ).all()
-    usable = sorted(
-        [b for b in batches if not b.archived and (b.expires_on is None or b.expires_on >= date.today())],
-        key=lambda b: (b.expires_on or date.max, b.created_at, b.id),
-    )
+    usable = sorted(_usable_batches(batches), key=lambda b: (b.expires_on or date.max, b.created_at, b.id))
     remaining, consumed = quantity, []
     for batch in usable:
         taken = min(batch.quantity, remaining)
@@ -157,7 +155,7 @@ def _source_log(db, user_id, op, source):
     return {"source_type": "note", "title": source.name, "items": [{"name": source.name}]}
 
 
-def add_meal(db, user_id, key, body):
+def add_meal(db, user_id, key, body, *, operation=None):
     def action(op):
         now = shanghai_now()
         day = body.eaten_on or now.date()
@@ -168,7 +166,67 @@ def add_meal(db, user_id, key, body):
         db.flush()
         return meal_views(db, user_id, [log])[0]
 
+    if operation is not None:
+        return action(operation)
     return run_operation(db, user_id, key, "meal_log", body.model_dump(mode="json"), action)
+
+
+def _usable_batches(batches):
+    today = date.today()
+    return [b for b in batches if not b.archived and (b.expires_on is None or b.expires_on >= today)]
+
+
+def preview_meal(db, user_id, body):
+    """Check a proposed meal without writing it: (state that must still hold, what to show).
+
+    The same rules as logging it: a retracted cooking, more servings than are left or more than
+    the usable stock all fail here, and the estimate shown is computed the way the log will be read.
+    """
+    source = body.source
+    if source.type == "cooking":
+        record = owned(db, CookingRecord, source.cooking_id, user_id)
+        if record.status != "completed":
+            raise AppError(409, "COOKING_RETRACTED", "Retracted cooking cannot be logged")
+        eaten = eaten_portion(db, user_id, record.id)
+        if source.portion > record.servings - eaten:
+            raise AppError(409, "MEAL_PORTION_EXCEEDS", "More servings than remain from this cooking")
+        title, entries = record.recipe_snapshot["name"], cooking_items(record, source.portion)
+        state = {"cooking_id": record.id, "status": record.status, "eaten": _text(eaten)}
+        detail = {"portion": _text(source.portion), "servings": record.servings}
+    elif source.type == "inventory":
+        item = owned(db, Ingredient, source.ingredient_id, user_id)
+        quantity = convert(source.quantity, source.unit, item.unit)
+        batches = db.scalars(select(InventoryBatch).where(
+            InventoryBatch.user_id == user_id, InventoryBatch.ingredient_id == item.id)).all()
+        usable = sum((b.quantity for b in _usable_batches(batches)), Decimal(0))
+        if usable < quantity:
+            raise AppError(409, "INSUFFICIENT_STOCK", "Not enough usable inventory")
+        title = item.name
+        entries = [{"ingredient_id": item.id, "name": item.name, "unit": item.unit, "quantity": _text(quantity)}]
+        state = {"ingredient_id": item.id, "usable": _text(usable)}
+        detail = {"quantity": _text(quantity), "unit": item.unit}
+    else:
+        food = library().foods.get(source.reference_id)
+        if food is None:
+            raise AppError(422, "NUTRITION_REFERENCE_UNKNOWN", "Unknown reference food")
+        title = food["name"]
+        entries = [{"reference_id": food["id"], "name": food["name"], "grams": _text(source.grams)}]
+        state = {"reference_id": food["id"]}
+        detail = {"grams": _text(source.grams)}
+    draft = SimpleNamespace(id="preview", items=entries)
+    summary = summarize(measure_logs(db, user_id, [draft])["preview"])
+    nutrients = summary["nutrients"]
+    return state, {
+        "action": "记一餐",
+        "name": title[:100],
+        "meal": {
+            "meal_slot": body.meal_slot,
+            **detail,
+            "energy_kcal": _text(nutrients["energy_kcal"]["amount"], "1"),
+            "protein_g": _text(nutrients["protein_g"]["amount"], "0.1"),
+            "coverage": _text(summary["coverage"], "0.01"),
+        },
+    }
 
 
 def _active(db, user_id, meal_id, expected_version):

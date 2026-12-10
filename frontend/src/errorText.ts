@@ -46,6 +46,7 @@ const messages: Record<string, string> = {
   BATCH_ARCHIVED: '批次已归档，请先恢复',
   VERSION_CONFLICT: '记录已变化，请刷新后重试',
   NUTRITION_REFERENCE_UNKNOWN: '参考食物不存在，请重新搜索选择',
+  NUTRITION_DISABLED: '营养功能还没开启，可以在设置里打开',
   MEAL_PORTION_EXCEEDS: '份数超过了这次做饭剩下的量',
   MEAL_NOT_ACTIVE: '这条记录已删除，或对应的做饭已撤销，请刷新',
   MEAL_FIELD_MISMATCH: '这类记录不能改这个数量，请删除后重新记录',

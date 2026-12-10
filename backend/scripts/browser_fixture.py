@@ -211,8 +211,13 @@ def main():
                         name, args = "prepare_undo", {"cooking_id": row.id}
                     elif "做饭" in text:
                         name, args = "prepare_cooking", {"recipe_id": recipe.id, "servings": 1}
+                    elif "记一餐" in text:
+                        # Only offered once nutrition is on; the model names a food and an amount,
+                        # never a nutrient value.
+                        name, args = "prepare_meal_log", {"meal_slot": "lunch", "source": {
+                            "type": "food", "reference_id": "chicken-breast", "grams": "200"}}
                     else:
-                        return {"content": "脚本测试只支持：测试查询、测试入库、测试做饭、测试撤销"}
+                        return {"content": "脚本测试只支持：测试查询、测试入库、测试做饭、测试撤销、测试记一餐"}
                 return {"tool_calls": [{"id": "fixture-call", "type": "function",
                     "function": {"name": name, "arguments": json.dumps(args)}}]}
 

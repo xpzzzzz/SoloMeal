@@ -67,7 +67,7 @@ export default function CookingMode({
   start: CookingStart | null;
   onStartHandled: () => void;
   api: (path: string, method?: string, body?: unknown, key?: string) => Promise<any>;
-  onDone: () => void;
+  onDone: (record?: { id: string; servings: number; recipe: { name: string } }) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null),
     [saved, setSaved] = useState(() => drafts(userId));
@@ -154,11 +154,11 @@ export default function CookingMode({
     setBusy(true);
     setError('');
     try {
-      await api('/cooking', 'POST', body, draft.operation_key);
+      const record = await api('/cooking', 'POST', body, draft.operation_key);
       if (!alive.current) return;
       discard(draft);
       setDraft(null);
-      onDone();
+      onDone(record);
     } catch (e) {
       if (!alive.current || e instanceof SessionChangedError) return;
       const status = (e as { status?: number }).status;

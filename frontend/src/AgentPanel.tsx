@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui';
 import { displayMessages } from './agentMessages';
 import { errorText } from './errorText';
+import { mealPreviewText } from './nutritionText';
 import { watchRun, type ConnectionState } from './sse';
 type API = (path: string, method?: string, body?: unknown, key?: string) => Promise<any>;
 const methodLabels: Record<string, string> = {
@@ -26,10 +27,12 @@ export default function AgentPanel({
   api,
   token,
   onChanged,
+  hideEnergy = false,
 }: {
   api: API;
   token: string;
   onChanged: () => Promise<void>;
+  hideEnergy?: boolean;
 }) {
   const [sessions, setSessions] = useState<any[]>([]);
   const [runs, setRuns] = useState<any[]>([]),
@@ -387,6 +390,10 @@ export default function AgentPanel({
                         {i.archived ? '（恢复数量后仍保持归档）' : ''}
                       </p>
                     ))}
+                    {run.pending.preview.meal &&
+                      mealPreviewText(run.pending.preview.meal, hideEnergy).map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
                     <p>确认有效期15分钟。对象变化后需重新准备操作。</p>
                   </>
                 ) : (
@@ -417,13 +424,13 @@ export default function AgentPanel({
                 {
                   (
                     {
-                      prepare_inventory: '已入库',
-                      prepare_cooking: '已记录做饭并扣减库存',
-                      prepare_undo: '已撤销做饭并恢复食材',
+                      prepare_inventory: '已入库。可在库存或用餐记录页查看。',
+                      prepare_cooking: '已记录做饭并扣减库存。可在库存或用餐记录页查看。',
+                      prepare_undo: '已撤销做饭并恢复食材。可在库存或用餐记录页查看。',
+                      prepare_meal_log: '已记一餐。可在营养页查看，从库存吃的已经扣减。',
                     } as Record<string, string>
                   )[run.result.action]
                 }
-                。可在库存或用餐记录页查看。
               </p>
             )}
             <div className="row">
