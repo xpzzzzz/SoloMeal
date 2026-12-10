@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   desktopContext,
+  horizontalOverflow,
   launchBrowser,
   makeApi,
   openPage,
@@ -34,6 +35,15 @@ test('打开营养助手后记一餐，营养页和首页显示关注项', async
     await useTab(page, '营养');
     assert.match(page.url(), /#\/nutrition$/);
     await waitText(page, /这一天还没有记录/);
+    // On a phone the fifth page still fits on the one row of tabs.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const tops = await primary
+      .getByRole('button')
+      .evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().top)));
+    assert.equal(tops.length, 5);
+    assert.equal(new Set(tops).size, 1, `手机上主导航应在同一行：${tops.join(',')}`);
+    assert.equal(await horizontalOverflow(page), 0, '五个入口不应撑出横向滚动');
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     const form = page.locator('.meal-log-form');
     await form.getByRole('tab', { name: '参考食物' }).click();

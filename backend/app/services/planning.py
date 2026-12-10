@@ -192,12 +192,18 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
         reasons = []
         if time_estimate["estimated_minutes"] > minutes:
             reasons.append("TIME_LIMIT")
-        if not {normalize(x) for x in recipe["equipment"]} <= equipment:
+        # Named as the recipe writes them, so the page can offer to add exactly these.
+        missing_equipment = list(dict.fromkeys(
+            x for x in recipe["equipment"] if normalize(x) not in equipment))
+        if missing_equipment:
             reasons.append("MISSING_EQUIPMENT")
         if any(x["ingredient_id"] in forbidden or normalize(x["name"]) in excluded for x in lines):
             reasons.append("EXCLUDED_INGREDIENT")
         if reasons:
-            rejected.append({"recipe_id": recipe_id, "reasons": reasons})
+            row = {"recipe_id": recipe_id, "reasons": reasons}
+            if missing_equipment:
+                row["missing_equipment"] = missing_equipment
+            rejected.append(row)
             continue
         shopping, cost = [], Decimal(0)
         unknown = False

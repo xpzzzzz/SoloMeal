@@ -203,20 +203,7 @@ export default function CookingMode({
       <section className="panel cooking-mode">
         <h2>开始做饭 · {setup.recipe.name}</h2>
         {previous ? (
-          <>
-            <p>发现这道菜的未完成计时（版本 {previous.recipe_version}）。</p>
-            <button
-              onClick={() => {
-                save(previous);
-                setSetup(null);
-              }}
-            >
-              继续未完成做饭
-            </button>
-            <button className="secondary" onClick={() => discard(previous)}>
-              丢弃计时
-            </button>
-          </>
+          <p>发现这道菜的未完成计时（版本 {previous.recipe_version}）。</p>
         ) : (
           <>
             <label>
@@ -229,14 +216,32 @@ export default function CookingMode({
                 onChange={(e) => setSetup({ ...setup, servings: Number(e.target.value) })}
               />
             </label>
-            <label>
-              使用可选食材
+            <label className="check-label">
               <input
                 type="checkbox"
                 checked={setup.includeOptional ?? false}
                 onChange={(e) => setSetup({ ...setup, includeOptional: e.target.checked })}
               />
+              使用可选食材
             </label>
+          </>
+        )}
+        <div className="row">
+          {previous ? (
+            <>
+              <button
+                onClick={() => {
+                  save(previous);
+                  setSetup(null);
+                }}
+              >
+                继续未完成做饭
+              </button>
+              <button className="secondary" onClick={() => discard(previous)}>
+                丢弃计时
+              </button>
+            </>
+          ) : (
             <button
               disabled={
                 !Number.isInteger(setup.servings ?? setup.recipe.servings) ||
@@ -247,11 +252,11 @@ export default function CookingMode({
             >
               开始步骤与计时
             </button>
-          </>
-        )}
-        <button className="secondary" onClick={() => setSetup(null)}>
-          取消开始
-        </button>
+          )}
+          <button className="secondary" onClick={() => setSetup(null)}>
+            取消开始
+          </button>
+        </div>
       </section>
     );
   }

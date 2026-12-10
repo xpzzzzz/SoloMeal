@@ -36,7 +36,10 @@ export function scaledQuantity(quantity: string, servings: number, base: number,
   const numerator = value * BigInt(servings) * precision,
     denominator = scale * BigInt(base);
   const rounded = (numerator + denominator - 1n) / denominator;
-  return unit === 'piece'
-    ? String(rounded)
-    : String(rounded / 1000n) + '.' + String(rounded % 1000n).padStart(3, '0');
+  if (unit === 'piece') return String(rounded);
+  // 150 g reads as "150", not "150.000"; a real fraction keeps only the digits it needs.
+  const decimals = String(rounded % 1000n)
+    .padStart(3, '0')
+    .replace(/0+$/, '');
+  return String(rounded / 1000n) + (decimals ? '.' + decimals : '');
 }

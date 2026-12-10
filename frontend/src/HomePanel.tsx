@@ -266,6 +266,9 @@ export default function HomePanel({
                   setNotice('');
                   try {
                     await onImport();
+                    // The block was worked out before there were any recipes; ask again, unless
+                    // the person already changed its conditions.
+                    if (!edited.current) await retry('recommendations');
                     say('示例菜谱已就绪：库存和用餐记录还需要你按实际填写。');
                   } catch (e) {
                     if (!(e instanceof SessionChangedError)) say(text(e));

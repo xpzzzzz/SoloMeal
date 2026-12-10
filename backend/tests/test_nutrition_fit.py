@@ -242,3 +242,13 @@ def test_addons_pick_ready_to_eat_food_from_inventory(client, noon):
     assert "牛奶" not in {a["name"] for a in client.get("/api/v1/nutrition/addons", headers=h).json()["addons"]}
     missing = client.get("/api/v1/nutrition/addons?recipe_id=00000000-0000-0000-0000-000000000000", headers=h)
     assert missing.status_code == 404
+
+
+def test_a_raw_egg_is_not_offered_as_something_to_eat_without_cooking(client, noon):
+    _, token = account(client, "fit_raw_egg")
+    h = auth(token)
+    custom(client, h, {"protein_g": ("min", "60")}, ["protein_g"])
+    egg = ingredient(client, h, "鸡蛋", "piece")
+    stock(client, h, egg, "6", "piece", "raw-egg-stock-01")
+    result = client.get("/api/v1/nutrition/addons", headers=h).json()
+    assert result["status"] == "ok" and result["addons"] == []

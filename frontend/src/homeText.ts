@@ -102,3 +102,35 @@ export function emptyText(name: string): string {
     )[name] || '这里暂时没有内容。'
   );
 }
+
+// The server writes times in UTC without a zone; the kitchen's day is Shanghai's, as for meals.
+function shanghaiParts(value: string) {
+  const zoned = /[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : value + 'Z';
+  const ms = Date.parse(zoned);
+  if (!Number.isFinite(ms)) return null;
+  const local = new Date(ms + 8 * 3600_000).toISOString();
+  return { day: local.slice(0, 10), time: local.slice(11, 16) };
+}
+
+// "今天 18:32", "昨天 12:05" or "12月8日 19:10" (with the year when it is not this year).
+export function cookedAtText(createdAt: unknown, now = new Date()): string {
+  const at = typeof createdAt === 'string' ? shanghaiParts(createdAt) : null;
+  if (!at) return '';
+  const today = new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+  const yesterday = new Date(now.getTime() + 8 * 3600_000 - 86400_000).toISOString().slice(0, 10);
+  if (at.day === today) return '今天 ' + at.time;
+  if (at.day === yesterday) return '昨天 ' + at.time;
+  const [year, month, day] = at.day.split('-').map(Number);
+  const prefix = at.day.slice(0, 4) === today.slice(0, 4) ? '' : `${year}年`;
+  return `${prefix}${month}月${day}日 ${at.time}`;
+}
+
+// The latest meal first: that is the one a person comes here to fix or undo.
+export function newestFirst<T extends { id: string; created_at?: string | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => {
+    const at = String(a.created_at || ''),
+      bt = String(b.created_at || '');
+    if (at !== bt) return at < bt ? 1 : -1;
+    return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+  });
+}

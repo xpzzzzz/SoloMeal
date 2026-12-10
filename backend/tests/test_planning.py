@@ -27,7 +27,11 @@ def plan(client, h, body=None):
 def test_constraints_alias_exclusion_and_tenant(client):
     h, item, rid = setup(client)
     assert plan(client, h)["candidates"][0]["recipe"]["id"] == rid
-    assert plan(client, h, {"equipment": []})["rejected"][0]["reasons"] == ["MISSING_EQUIPMENT"]
+    # The missing tools are named as the recipe writes them, so the page can offer to add them.
+    assert plan(client, h, {"equipment": []})["rejected"] == [
+        {"recipe_id": rid, "reasons": ["MISSING_EQUIPMENT"], "missing_equipment": ["rice cooker"]}
+    ]
+    assert "missing_equipment" not in plan(client, h, {"max_minutes": 10})["rejected"][0]
     assert plan(client, h, {"max_minutes": 10})["rejected"][0]["reasons"] == ["TIME_LIMIT"]
     assert (
         client.post(

@@ -21,9 +21,10 @@ from .nutrition import _text, measure, scale_summary, settings_for, summarize
 
 ZERO = Decimal(0)
 
-# Things that can be eaten as they are (or, for an egg, boiled), with a usual portion. Amounts
-# are edible grams unless the unit says millilitres or pieces. Only reference foods are listed:
-# a portion is a habit, not a nutrient value, so it is safe to keep in code.
+# Things that can be eaten as they are, with a usual portion: the page promises "no cooking", so a
+# raw egg is not one of them. Amounts are edible grams unless the unit says millilitres or pieces.
+# Only reference foods are listed: a portion is a habit, not a nutrient value, so it is safe to
+# keep in code.
 READY_TO_EAT = {
     **{food: ("200", "g") for food in (
         "apple", "pear", "banana", "orange", "mandarin", "pomelo", "grape", "strawberry",
@@ -42,8 +43,6 @@ READY_TO_EAT = {
     **{food: ("15", "g") for food in (
         "peanut", "walnut", "almond", "cashew", "pistachio", "sunflower-seeds",
     )},
-    "egg": ("1", "piece"),
-    "duck-egg": ("1", "piece"),
 }
 ADDON_LIMIT = 3
 

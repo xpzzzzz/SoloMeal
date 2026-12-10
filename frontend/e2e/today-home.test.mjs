@@ -224,6 +224,10 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     assert.match(await page.evaluate(() => document.body.innerText), /三天内没有需要处理的食材。/);
     assert.match(await page.evaluate(() => document.body.innerText), /没有待办采购清单。/);
     await waitText(page, /先把厨房装起来/);
+    const recommendations = page.locator('.home-recommendations');
+    // With no recipes at all, the block says so rather than asking to check tools and time.
+    await recommendations.getByText('还没有菜谱。').waitFor();
+    assert.doesNotMatch(await recommendations.innerText(), /核对厨具|不可相加/);
     if (process.env.F8_PREVIEW_URL)
       await page.screenshot({ path: '.tmp-e2e/f8-empty-start.png', fullPage: true });
     const added = page
@@ -249,6 +253,17 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       '导入示例不生成采购清单',
     );
     assert.match(await page.evaluate(() => document.body.innerText), /还没有完成的用餐记录。/);
+    // The block is asked again after the import. A new kitchen has no tools saved, so it names
+    // the ones the examples need and adds them in one press.
+    await recommendations.getByText('缺少厨具：3道').waitFor();
+    assert.doesNotMatch(await recommendations.innerText(), /不可相加/, '只有一种原因时不提相加');
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/me/preferences') && r.request().method() === 'PUT',
+    );
+    await recommendations.getByRole('button', { name: '我有炒锅、煮锅', exact: true }).click();
+    assert.equal((await saved).status(), 200);
+    await recommendations.locator('.recommendation-card').first().waitFor();
+    assert.deepEqual((await api.call(fresh, '/me/preferences')).data.equipment, ['炒锅', '煮锅']);
     assert.equal((await call('/inventory'))[0].name, '鸡蛋', '上一个账号的数据仍在');
     assert.deepEqual(page.problems, [], '页面不应出现未捕获异常');
     await context.close();

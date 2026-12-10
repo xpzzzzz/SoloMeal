@@ -48,6 +48,7 @@ export type Cook = {
   recipe: Recipe;
   servings: number;
   status: string;
+  created_at?: string | null;
   actual_minutes: number | null;
   duration_source: string | null;
   feedback_version: number;
@@ -68,6 +69,8 @@ export const fbOf = (recipe: Recipe): Feedback =>
     version: 0,
     updated_at: null,
   };
+// The panel already says this once above the cards, so a card leaves it out.
+export const NO_HISTORY = '暂无完成记录，偏好仍在积累';
 export function preferenceText(candidate: any) {
   const p = candidate.personalization;
   if (!p?.enabled) return '个性化排序已关闭';
@@ -76,7 +79,7 @@ export function preferenceText(candidate: any) {
     return reason.rating === 'dislike'
       ? '根据你的不喜欢评价降低排序'
       : '根据你的收藏/喜欢评价提高排序';
-  if (!p.history_count) return '暂无完成记录，偏好仍在积累';
+  if (!p.history_count) return NO_HISTORY;
   if (reason?.type === 'method')
     return `最近${reason.window_count}次完成记录中${reason.occurrence_count}次使用${methodName(reason.method)}${reason.window_count < 5 ? '，偏好仍在积累' : ''}`;
   const line = candidate.recipe.ingredients.find(

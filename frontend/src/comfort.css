@@ -1246,7 +1246,9 @@ td small {
   }
   .sidebar > nav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* One row however many pages there are: 营养 appears only while it is turned on. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     margin: 17px -5px 0;
     gap: 2px;
     padding-bottom: 8px;

@@ -107,6 +107,11 @@ export default function App() {
     if (window.location.hash !== hash)
       window.history[replace ? 'replaceState' : 'pushState'](null, '', hash);
   }
+  // A page the person opens from the navigation starts without the last page's message.
+  function openPage(next: Page) {
+    setNotice('');
+    setTab(next);
+  }
   useEffect(() => {
     const follow = () => setPage(pageFromHash(window.location.hash));
     window.addEventListener('popstate', follow);
@@ -477,7 +482,7 @@ export default function App() {
                 aria-label={label}
                 className={active ? 'active' : ''}
                 aria-current={active ? 'page' : undefined}
-                onClick={() => setTab(id)}
+                onClick={() => openPage(id)}
               >
                 <Icon name={id} />
                 <span>{label}</span>
@@ -491,7 +496,7 @@ export default function App() {
         <button
           aria-label="一人食助手"
           className={'assistant-launch ' + (tab === 'agent' ? 'active' : '')}
-          onClick={() => setTab('agent')}
+          onClick={() => openPage('agent')}
         >
           <Icon name="agent" />
           <span>
@@ -504,7 +509,7 @@ export default function App() {
               className={tab === 'history' ? 'active' : ''}
               title="用餐记录"
               aria-label="用餐记录"
-              onClick={() => setTab('history')}
+              onClick={() => openPage('history')}
             >
               <Icon name="history" />
               用餐记录
@@ -513,7 +518,7 @@ export default function App() {
               className={tab === 'settings' ? 'active' : ''}
               title="厨房偏好"
               aria-label="厨房偏好"
-              onClick={() => setTab('settings')}
+              onClick={() => openPage('settings')}
             >
               <Icon name="settings" />
               厨房偏好
@@ -570,13 +575,13 @@ export default function App() {
           <div className="workspace-tabs" role="navigation" aria-label="库存功能">
             <button
               className={tab === 'inventory' ? 'active' : ''}
-              onClick={() => setTab('inventory')}
+              onClick={() => openPage('inventory')}
             >
               我的库存
             </button>
             <button
               className={tab === 'receipts' ? 'active' : ''}
-              onClick={() => setTab('receipts')}
+              onClick={() => openPage('receipts')}
             >
               <Icon name="receipt" />
               小票录入
@@ -585,12 +590,15 @@ export default function App() {
         )}
         {(tab === 'recipes' || tab === 'discovery') && (
           <div className="workspace-tabs" role="navigation" aria-label="菜谱功能">
-            <button className={tab === 'recipes' ? 'active' : ''} onClick={() => setTab('recipes')}>
+            <button
+              className={tab === 'recipes' ? 'active' : ''}
+              onClick={() => openPage('recipes')}
+            >
               菜谱库
             </button>
             <button
               className={tab === 'discovery' ? 'active' : ''}
-              onClick={() => setTab('discovery')}
+              onClick={() => openPage('discovery')}
             >
               <Icon name="spark" />
               发现菜谱
@@ -647,12 +655,15 @@ export default function App() {
             api={api}
             onDone={(record) => {
               setTab('history');
-              setNotice('已记录，库存同步更新');
               // With nutrition on, offer to log the serving just cooked, so today's gap and the
               // next recommendation know about it.
               if (nutrition.enabled && record?.id)
                 setCooked({ id: record.id, name: record.recipe.name, servings: record.servings });
-              void perform(refresh);
+              // perform() clears the notice when it starts, so the message goes in afterwards.
+              void perform(async () => {
+                await refresh();
+                setNotice('已记录，库存同步更新');
+              });
             }}
           />
         )}

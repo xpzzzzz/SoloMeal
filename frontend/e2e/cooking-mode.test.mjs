@@ -48,6 +48,8 @@ export async function cookingFlow(url, context, username, { clock = true } = {})
     await page.clock.pauseAt(new Date(Date.now() + 1000));
   }
   await page.getByRole('button', { name: '开始步骤与计时' }).click();
+  // Amounts read like the inventory list: 80 g, not 80.000 g.
+  await page.locator('.cooking-mode').getByText('做饭测试米：80 克').waitFor();
   if (clock) await page.clock.runFor(120000);
   await page.getByRole('button', { name: '暂停计时', exact: true }).click();
   if (clock) {
@@ -87,6 +89,14 @@ export async function cookingFlow(url, context, username, { clock = true } = {})
   await waitText(page, /无法连接服务器/);
   await page.getByRole('button', { name: '重试同一次确认', exact: true }).click();
   await waitText(page, /修改用时/);
+  // The success message stays up after the lists reload.
+  await waitText(page, /已记录，库存同步更新/);
+  assert.match(
+    await page.locator('.history-row').first().innerText(),
+    // The page clock runs a few minutes ahead, so a run at midnight may read 昨天.
+    /(今天|昨天) \d\d:\d\d · 1 人份 · 已完成/,
+    '用餐记录写出是什么时候做的',
+  );
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[0], sent[1]);
   let rows = (await api.call(token, '/cooking')).data;
