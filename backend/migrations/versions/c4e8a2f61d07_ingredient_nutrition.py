@@ -46,5 +46,5 @@ def upgrade():
 
 
 def downgrade():
-    op.drop_index(op.f("ix_ingredient_nutrition_user_id"), table_name="ingredient_nutrition")
+    # MySQL keeps the user_id index for the foreign key, so it goes with the table.
     op.drop_table("ingredient_nutrition")
