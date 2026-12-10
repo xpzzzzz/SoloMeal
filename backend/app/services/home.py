@@ -1,4 +1,4 @@
-"""Read-only "today" home aggregate. Four blocks, each of which may fail alone.
+"""Read-only "today" home aggregate. Four blocks (five with nutrition on), each may fail alone.
 
 Nothing here recomputes a recommendation, a shortage or a cooking deduction: the
 recommendation block calls the existing planner, and the other three only project
@@ -176,7 +176,14 @@ BUILDERS = {
     "recommendations": recommendations,
     "shopping": shopping,
     "recent": recent,
+    "nutrition": lambda db, user_id, today: _nutrition(db, user_id),
 }
+
+
+def _nutrition(db, user_id):
+    from .nutrition_report import home_section
+
+    return home_section(db, user_id)
 
 
 def _meta(now: datetime) -> dict:
@@ -200,10 +207,24 @@ def selected(names: str | None):
     return wanted
 
 
+def _nutrition_enabled(db, user_id):
+    from .nutrition_report import enabled
+
+    try:
+        return enabled(db, user_id)
+    except Exception:
+        db.rollback()
+        # Report the block as failed rather than hiding a problem behind "not enabled".
+        return True
+
+
 def build(db, user_id, names=SECTIONS):
     """One envelope per block: a failure is reported in that block, never as a blank page."""
     now = datetime.now(timezone.utc)
     today = utc_today(now)
+    if names == SECTIONS and _nutrition_enabled(db, user_id):
+        # The nutrition block only appears once the user turns nutrition on.
+        names = (*SECTIONS, "nutrition")
     sections = {}
     for name in names:
         try:
