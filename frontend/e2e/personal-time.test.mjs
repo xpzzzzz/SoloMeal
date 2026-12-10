@@ -60,14 +60,20 @@ test('个人用时估计改变候选与卡片文案，关闭开关与撤销同�
       );
     };
 
+    // A save that is still in flight when the next recommendation is asked for would be read
+    // after it, so every change waits for its own reply before recommending.
+    const savePreferences = async () => {
+      const saved = page.waitForResponse(
+        (r) => r.url().endsWith('/me/preferences') && r.request().method() === 'PUT',
+      );
+      await page.getByRole('button', { name: '保存偏好' }).click();
+      assert.equal((await saved).status(), 200);
+    };
+
     await openPreferences(page);
     await page.getByLabel('现有厨具（逗号分隔）').fill('煮锅');
     await page.getByLabel('最多用时（分钟）').fill('24');
-    const savedPreferences = page.waitForResponse(
-      (r) => r.url().endsWith('/me/preferences') && r.request().method() === 'PUT',
-    );
-    await page.getByRole('button', { name: '保存偏好' }).click();
-    assert.equal((await savedPreferences).status(), 200);
+    await savePreferences();
     await recommend();
     await expectEstimate('标准20分钟，暂无个人记录');
 
@@ -86,7 +92,7 @@ test('个人用时估计改变候选与卡片文案，关闭开关与撤销同�
 
     await openPreferences(page);
     await page.getByLabel('最多用时（分钟）').fill('30');
-    await page.getByRole('button', { name: '保存偏好' }).click();
+    await savePreferences();
     await recommend();
     await expectEstimate('标准20分钟 / 你的预计25分钟，基于1次记录');
 
@@ -94,7 +100,7 @@ test('个人用时估计改变候选与卡片文案，关闭开关与撤销同�
     await openPreferences(page);
     await page.getByLabel('最多用时（分钟）').fill('24');
     await page.getByLabel('按我做过的实际用时估计').uncheck();
-    await page.getByRole('button', { name: '保存偏好' }).click();
+    await savePreferences();
     await recommend();
     await expectEstimate('标准20分钟，已关闭个人用时估计（另有1次记录未使用）');
 

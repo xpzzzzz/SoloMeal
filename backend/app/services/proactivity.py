@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
+from decimal import ROUND_HALF_UP
 
 from sqlalchemy import select
 
@@ -61,6 +62,8 @@ def select_signals(signals: list[Signal], ctx: DecisionContext) -> list[Signal]:
 
 
 def build_action(payload: dict) -> dict:
+    if payload.get("kind") == "nutrition_gap":
+        return {"type": "recommend_nutrition"}
     if payload.get("kind") == "shopping_stale":
         return {"type": "open_shopping", "shopping_id": payload["shopping_id"]}
     if payload.get("recipe_id"):
@@ -131,4 +134,34 @@ def collect(db, user_id: str, now: datetime) -> list[Signal]:
         signals.append(Signal("shopping_stale", f"shopping:{draft.id}", 50,
                               f"{name}已放置 {days} 天", f"还有 {pending} 项未勾选",
                               f"采购草稿已超过 {STALE_HOURS} 小时", payload, draft.version, None))
+    gap = nutrition_gap(db, user_id, now)
+    if gap is not None:
+        signals.append(gap)
     return signals
+
+
+def nutrition_gap(db, user_id: str, now: datetime) -> Signal | None:
+    """Opt-in: what today's minimum focus targets still lack, late enough to still eat for it."""
+    # Imported here: the nutrition side reaches the planner, which the home module imports.
+    from .nutrition_fit import approx, gap_reminder
+    from .recommendation_response import NUTRIENTS
+
+    found = gap_reminder(db, user_id, now)
+    if found is None:
+        return None
+    local, low, names = found["local"], found["low"], found["addons"]
+    remaining = [
+        f"{NUTRIENTS[e['key']][0]}还差约 {approx(e['key'], e['target'] - e['eaten'])} {NUTRIENTS[e['key']][1]}"
+        for e in low[:2]
+    ]
+    first = low[0]
+    percent = int((first["ratio"] * 100).to_integral_value(rounding=ROUND_HALF_UP))
+    body = (f"家里的{'、'.join(names)}可以直接吃，能补一些；也可以看看「补营养」推荐。" if names
+            else "可以看看「补营养」推荐，会按还差的营养给菜加分。")
+    payload = {"kind": "nutrition_gap", "date": local.date().isoformat(), "addons": names,
+               "items": [{"key": e["key"], "target": str(e["target"]), "eaten": str(e["eaten"]),
+                          "remaining": str(e["target"] - e["eaten"])} for e in low]}
+    expires_at = datetime.combine(local.date() + timedelta(days=1), time.min, SHANGHAI).astimezone(timezone.utc)
+    return Signal("nutrition_gap", "nutrition", 60, "今天" + "，".join(remaining), body,
+                  f"按 {local:%H:%M} 的记录 · {NUTRIENTS[first['key']][0]}只到目标的 {percent}%",
+                  payload, found["profile"].version, expires_at)

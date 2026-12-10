@@ -292,6 +292,23 @@ export default function App() {
     } else if (action.type === 'open_shopping') {
       setShoppingFocus(action.shopping_id);
       setTab('shopping');
+    } else if (action.type === 'recommend_nutrition') {
+      // The 补营养 scene with its own preset weights; the server applies them for the scene.
+      const body = {
+        scenario: 'nutrition',
+        include_optional: false,
+        use_saved_quotes: true,
+        score_weights: {
+          inventory: 40,
+          expiry: 30,
+          repetition: 10,
+          purchase_cost: 0,
+          nutrition: 60,
+        },
+      };
+      setRecommendations({ ...(await api('/recommendations', 'POST', body)), request: body });
+      setTab('recipes');
+      openSection('recipe-recommendations');
     } else setTab('inventory');
   }
   async function perform(action: () => Promise<void>) {

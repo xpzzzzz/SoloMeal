@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from ..core.errors import AppError
 from ..models.food import InventoryBatch, Recipe
 from ..models.identity import User
+from ..models.nutrition import NutritionProfile
 from ..models.proactivity import ProactiveItem, ProactiveSetting
 from ..models.shopping import ShoppingList
 from .food import run_operation
@@ -145,9 +146,17 @@ def resolve_item(db, user_id, key, item_id, body, now, *, accept):
         if accept:
             if row.version != body.expected_version:
                 raise AppError(409, "PROACTIVE_CONFLICT", "Proactive item version changed")
-            model = InventoryBatch if row.kind == "expiring_batch" else ShoppingList
-            subject_id = row.payload.get("batch_id" if row.kind == "expiring_batch" else "shopping_id")
-            subject = db.scalar(select(model).where(model.id == subject_id, model.user_id == user_id).with_for_update())
+            if row.kind == "nutrition_gap":
+                # Targets changed or nutrition turned off since: the numbers no longer hold.
+                subject = db.scalar(select(NutritionProfile).where(
+                    NutritionProfile.user_id == user_id).with_for_update())
+                if subject is None or not subject.enabled:
+                    raise AppError(409, "PROACTIVE_STALE", "Nutrition profile changed")
+            else:
+                model = InventoryBatch if row.kind == "expiring_batch" else ShoppingList
+                subject_id = row.payload.get("batch_id" if row.kind == "expiring_batch" else "shopping_id")
+                subject = db.scalar(select(model).where(model.id == subject_id,
+                                                        model.user_id == user_id).with_for_update())
             if subject is None or subject.version != row.snapshot_version:
                 raise AppError(409, "PROACTIVE_STALE", "Proactive subject changed")
             if row.kind == "expiring_batch" and row.payload.get("recipe_id"):

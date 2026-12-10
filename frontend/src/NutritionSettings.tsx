@@ -10,6 +10,7 @@ export type Profile = {
   targets: Record<string, Target>;
   focus: string[];
   hide_energy: boolean;
+  remind_gap: boolean;
   version: number;
 };
 
@@ -82,6 +83,7 @@ export default function NutritionSettings({
                 targets: custom ? draft.targets : null,
                 focus: draft.focus,
                 hide_energy: draft.hide_energy,
+                remind_gap: draft.remind_gap,
                 expected_version: profile.version,
               },
               'PUT',
@@ -204,6 +206,18 @@ export default function NutritionSettings({
           />
           不看热量（隐藏所有能量数字）
         </label>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={draft.remind_gap}
+            onChange={(e) => edit({ ...draft, remind_gap: e.target.checked })}
+          />
+          下午提醒我今天还差多少
+        </label>
+        <p className="footnote">
+          下午 4 点后，如果今天记了饭、数据够完整，某个「至少」型关注项还不到目标的
+          40%，首页会提醒一次。它和其他主动提醒共用每天的条数上限和免打扰时间。
+        </p>
         <div className="row">
           <button disabled={busy}>保存营养目标</button>
         </div>

@@ -108,6 +108,7 @@ class ProfileInput(Input):
     targets: dict[TargetKey, Target] | None = None
     focus: list[TargetKey] = Field(min_length=1, max_length=5)
     hide_energy: bool = Field(default=False, strict=True)
+    remind_gap: bool = Field(default=False, strict=True)
     expected_version: int = Field(ge=0, strict=True)
 
     @model_validator(mode="after")
