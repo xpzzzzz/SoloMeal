@@ -6,6 +6,7 @@ REASONS = {
     "EXCLUDED_INGREDIENT": "含排除食材", "BUDGET_EXCEEDED": "补购超过预算",
 }
 NUTRIENTS = {
+    "energy_kcal": ("能量", "千卡"), "carbohydrate_g": ("碳水化合物", "克"), "vitamin_a_ug": ("维生素A", "微克"),
     "protein_g": ("蛋白质", "克"), "fat_g": ("脂肪", "克"), "saturated_fat_g": ("饱和脂肪", "克"),
     "fiber_g": ("膳食纤维", "克"), "sugars_g": ("糖", "克"), "sodium_mg": ("钠", "毫克"),
     "calcium_mg": ("钙", "毫克"), "iron_mg": ("铁", "毫克"), "potassium_mg": ("钾", "毫克"),
