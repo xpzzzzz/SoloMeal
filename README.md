@@ -104,7 +104,7 @@ docker compose --env-file ../solomeal-private/local.env -p solomeal-local up -d 
 | `frontend/` | `npm test` | 网络、会话、SSE 等前端逻辑单测 |
 | `frontend/` | `npm run e2e` | Playwright 真实浏览器流程（临时 SQLite + 脚本模型，不调用真实模型） |
 
-GitHub Actions（`.github/workflows/tests.yml`）对每个 PR 跑后端（MySQL 与 SQLite 各一遍）、前端、浏览器流程和完整 Compose 小票流水线，全部汇入 `ci-complete`；`main` 受保护，只有 `ci-complete` 通过才能合并。
+GitHub Actions（`.github/workflows/tests.yml`）对每个 PR 跑后端（MySQL 与 SQLite 各一遍）、前端、浏览器流程和完整 Compose 小票流水线，全部汇入 `ci-complete`；约定只有 `ci-complete` 通过才合并到 `main`。
 
 ## 6. 目录
 
