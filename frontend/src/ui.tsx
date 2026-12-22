@@ -267,6 +267,21 @@ const FOODS: Record<Kind, ReactNode> = {
       <rect x="-15" y="-2" width="30" height="12" fill="#e9c27a" />
     </>
   ),
+  banana: (
+    <>
+      <path d="M-22-14c4 22 20 34 44 30-4 6-14 10-24 8C-16 20-26 4-22-14z" fill="#e9b93a" />
+      <path d="M-16-20c2 22 18 34 40 30-2 5-12 9-22 7C-12 14-20 0-16-20z" fill="#f4d05a" />
+      <path d="M-18-24l2 6m-6-4 2 6" stroke="#7a5a24" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  oil: (
+    <>
+      <rect x="-5" y="-28" width="10" height="7" rx="2" fill="#b98b2e" />
+      <path d="M-5-21h10v8q9 4 9 14v21q0 6-6 6h-16q-6 0-6-6V1q0-10 9-14z" fill="#f0c95a" />
+      <path d="M-9 3h18v16h-18z" fill="#fffaf1" />
+      <ellipse cx="-6" cy="-4" rx="2" ry="5" fill="#f8de92" />
+    </>
+  ),
   generic: (
     <>
       <path d="M-26 6c0-18 52-18 52 0 0 12-12 18-26 18s-26-6-26-18z" fill="#f1e5c8" />

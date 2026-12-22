@@ -16,6 +16,8 @@ export type Kind =
   | 'dairy'
   | 'fruit'
   | 'seasoning'
+  | 'oil'
+  | 'banana'
   | 'generic';
 
 // Seasonings and water are in most recipes and say nothing about how the dish looks.
@@ -63,9 +65,13 @@ export function kindOf(name: string): Kind | null {
   return null;
 }
 
-// A stock tile shows one food on its own; a seasoning gets a jar rather than the plain bowl.
+// A stock tile shows one food on its own; cooking oil gets a bottle and other seasonings a jar,
+// so they tell apart from each other and from the plain bowl.
 export function badgeKind(name: string): Kind {
-  return kindOf(name) || (SEASONING.test(name.trim()) ? 'seasoning' : 'generic');
+  const text = name.trim();
+  if (/油$/.test(text) && !/酱油|蚝油/.test(text)) return 'oil';
+  if (/香蕉|芭蕉/.test(text)) return 'banana';
+  return kindOf(text) || (SEASONING.test(text) ? 'seasoning' : 'generic');
 }
 
 // At most three foods, so the picture stays readable at card size. A dish of only unknown
@@ -96,5 +102,7 @@ export const TONES: Record<Kind, string> = {
   dairy: '#e6edf2',
   fruit: '#f6ecd2',
   seasoning: '#ece8de',
+  oil: '#f3edd6',
+  banana: '#f6ecd2',
   generic: '#edf0df',
 };
