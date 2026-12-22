@@ -58,7 +58,7 @@ for (const scenario of ['ocr_only', 'conflict']) {
       const accepted = await accepting;
       assert.equal(accepted.status(), 202);
       const receipt = await accepted.json();
-      await waitText(page, /识别结果待人工核对/);
+      await waitText(page, /识别好了，请对照原图核对/);
       assert.deepEqual((await api.call(token, '/inventory')).data, []);
       assert.equal(await page.getByLabel('仍需核对').first().isChecked(), true);
       await page.getByText('文字识别与核对信息', { exact: true }).click();

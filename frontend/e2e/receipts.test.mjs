@@ -83,14 +83,14 @@ test('小票私有上传、未知字段、丢包重试与重登录恢复，核�
     assert.deepEqual((await api.call(token, '/inventory')).data, []);
     await reloadSignedIn(page);
     await useTab(page, '小票录入');
-    await waitText(page, /小票 · 版本 2/);
+    await page.locator('.receipt-editor[data-version="2"]').waitFor();
     assert.equal(await page.getByLabel('小票名称').inputValue(), '鲜鸡蛋');
     assert.equal(await page.getByLabel('数量（未知留空）').inputValue(), '');
     await page.getByLabel('数量（未知留空）').fill('6');
     await page.getByLabel('小票单位', { exact: true }).selectOption('piece');
     await page.getByLabel('仍需核对').uncheck();
     await page.getByRole('button', { name: '保存小票草稿' }).click();
-    await waitText(page, /小票 · 版本 3/);
+    await page.locator('.receipt-editor[data-version="3"]').waitFor();
     saved = (await api.call(token, '/receipts')).data[0];
     assert.equal(saved.draft.items[0].quantity, '6');
     assert.equal(saved.draft.items[0].uncertain, false);
@@ -186,7 +186,7 @@ test('窄屏小票显示单位冲突和确认失败，修正后只入库一次',
     await page.getByLabel('小票单位', { exact: true }).selectOption('piece');
     await page.getByLabel('仍需核对').uncheck();
     await page.getByRole('button', { name: '保存小票草稿' }).click();
-    await waitText(page, /小票 · 版本 2/);
+    await page.locator('.receipt-editor[data-version="2"]').waitFor();
     const alert = page.locator('.purchase-line').getByRole('alert');
     assert.match(await alert.innerText(), /不能直接换算/);
     assert.equal(
@@ -197,7 +197,7 @@ test('窄屏小票显示单位冲突和确认失败，修正后只入库一次',
     await page.getByLabel('数量（未知留空）').fill('0.7');
     await page.getByLabel('小票单位', { exact: true }).selectOption('kg');
     await page.getByRole('button', { name: '保存小票草稿' }).click();
-    await waitText(page, /小票 · 版本 3/);
+    await page.locator('.receipt-editor[data-version="3"]').waitFor();
     await page.getByRole('button', { name: '核对小票入库', exact: true }).click();
     const saved = (await api.call(token, '/receipts')).data[0];
     const url = server.url + '/api/v1/receipts/' + saved.id + '/confirm';

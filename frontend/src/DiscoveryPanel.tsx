@@ -218,13 +218,11 @@ export default function DiscoveryPanel({
           {failure}
         </p>
       )}
-      <section className="panel">
+      <section className="panel" data-model={capability.model_enabled ? 'on' : 'off'}>
         <h2>发现新菜谱</h2>
-        <p>
-          {capability.model_enabled
-            ? '根据现有食材和厨房偏好发现新菜。生成后先核对，再加入我的菜谱。'
-            : '智能生成暂未开启，可以先手工新建菜谱草稿。'}
-        </p>
+        {!capability.model_enabled && (
+          <p className="muted">智能生成没打开，可以先手工写一份草稿。</p>
+        )}
         <details className="condition-details">
           <summary>调整生成条件</summary>
           <div className="row">
@@ -292,12 +290,8 @@ export default function DiscoveryPanel({
             刷新候选列表
           </button>
         </div>
-        {running && <p role="status">正在生成候选，请勿重复点击。</p>}
-        {newCall && (
-          <p role="status">
-            上一次生成没有成功。再点一次会新建一次请求，可能产生新的模型调用费用；填写的条件保持不变。
-          </p>
-        )}
+        {running && <p role="status">正在生成候选…</p>}
+        {newCall && <p role="status">上次没生成成功。再点一次会重新请求模型，可能再产生费用。</p>}
         {batches.length > 0 && (
           <details>
             <summary>最近的生成记录</summary>
@@ -318,9 +312,6 @@ export default function DiscoveryPanel({
       </section>
       <section className="panel">
         <h2>候选草稿</h2>
-        <p>
-          逐道编辑并校验。「确认加入菜谱库」才会写入正式菜谱；「丢弃」不改变库存与菜谱。生成、编辑、校验都不扣减库存。
-        </p>
         <button
           className="secondary"
           disabled={busy}
@@ -334,9 +325,7 @@ export default function DiscoveryPanel({
         >
           手工新建草稿
         </button>
-        {drafts.length === 0 && (
-          <p className="muted">还没有待核对的候选。可以「生成候选」，或手工新建一份草稿。</p>
-        )}
+        {drafts.length === 0 && <p className="muted">还没有候选。</p>}
         {drafts.map((d) => (
           <DraftEditor
             key={d.id}
@@ -399,11 +388,11 @@ export default function DiscoveryPanel({
         <section className="panel">
           <h2>加入之后</h2>
           {added.batchId === null ? (
-            <p>「{added.name}」已进入菜谱库。这是手工草稿，重新推荐会按当前厨房偏好进行。</p>
+            <p>「{added.name}」已进入菜谱库。</p>
           ) : added.constraints ? (
             <p>
-              「{added.name}」已进入菜谱库。可以按本次发现的条件（{added.constraints.servings}{' '}
-              人、最多 {added.constraints.max_minutes} 分钟）继续生成推荐，条件不会被自动放宽。
+              「{added.name}」已进入菜谱库，可以按这次的条件（{added.constraints.servings} 人、最多{' '}
+              {added.constraints.max_minutes} 分钟）推荐。
             </p>
           ) : (
             <p role="alert" className="error">
@@ -501,20 +490,18 @@ function DraftEditor({
   const creating = newIngredientHints(value.ingredients, items);
   const stray = value.cooking_methods.filter((m) => !isCookingMethod(m));
   return (
-    <section className="panel draft-editor">
+    <section
+      className="panel draft-editor"
+      data-version={draft.version}
+      data-constraints={
+        batch
+          ? batch.constraints.servings + ' 人、最多 ' + batch.constraints.max_minutes + ' 分钟'
+          : undefined
+      }
+    >
       <h3>{value.name || '未命名候选'}</h3>
-      <small>
-        {draft.source_type === 'llm' ? '模型生成，待人工核对' : '手工草稿'} · 已保存版本{' '}
-        {draft.version}
-        {batch
-          ? ' · 本次条件：' +
-            batch.constraints.servings +
-            ' 人、最多 ' +
-            batch.constraints.max_minutes +
-            ' 分钟'
-          : ''}
-      </small>
-      {dirty && <p role="status">有未保存的修改；保存后才会写入草稿。</p>}
+      <small>{draft.source_type === 'llm' ? '模型生成，请核对' : '手工草稿'}</small>
+      {dirty && <p role="status">有改动还没保存。</p>}
       <label>
         菜谱名称
         <input maxLength={100} value={value.name} onChange={(e) => set({ name: e.target.value })} />
@@ -612,7 +599,6 @@ function DraftEditor({
           </p>
         ))}
       </div>
-      <p>数量与单位逐项填写。「适量」「一碗」这类无法换算的写法会标在对应行上，修正后才能入库。</p>
       {value.ingredients.map((line, n) => (
         <div className="draft-line" key={n}>
           <div className="row">
@@ -678,8 +664,7 @@ function DraftEditor({
       ))}
       {creating.length > 0 && (
         <p role="status">
-          确认后将新建食材：{creating.map((x) => x.name + '（' + x.unit + '）').join('、')}
-          。已有食材的单位不会被改写。
+          加入后会新建食材：{creating.map((x) => x.name + '（' + x.unit + '）').join('、')}
         </p>
       )}
       <button
@@ -692,7 +677,7 @@ function DraftEditor({
       </button>
       {warnings.length > 0 && (
         <div className="warn-list">
-          <h4>需要人工核对的提示</h4>
+          <h4>请核对</h4>
           {warnings.map((w, n) => (
             <p key={n}>{issueText(w)}</p>
           ))}
@@ -726,9 +711,7 @@ function DraftEditor({
         </button>
       </div>
       {dirty && !fresh && (errors.length > 0 || warnings.length > 0) && (
-        <p role="status">
-          上面的提示对应已保存的版本；保存草稿或点「按当前填写校验」可看到当前填写的结果。
-        </p>
+        <p role="status">这些提示按已保存的版本算，点「按当前填写校验」看最新结果。</p>
       )}
     </section>
   );

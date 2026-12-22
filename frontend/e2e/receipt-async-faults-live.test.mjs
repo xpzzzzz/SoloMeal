@@ -62,7 +62,7 @@ test(
       });
       await page.getByRole('button', { name: '自动识别小票', exact: true }).click();
       await page.getByRole('button', { name: '发送图片并识别', exact: true }).click();
-      await waitText(page, /识别结果待人工核对/);
+      await waitText(page, /识别好了，请对照原图核对/);
       assert.equal(keys.length, 2);
       assert.equal(keys[0], keys[1]);
       const parsed = (await api.call(token, '/receipts')).data[0];
@@ -71,7 +71,7 @@ test(
       assert.deepEqual((await api.call(token, '/inventory')).data, []);
       await reloadSignedIn(page);
       await useTab(page, '小票录入');
-      await waitText(page, /识别结果待人工核对/);
+      await waitText(page, /识别好了，请对照原图核对/);
       assert.equal(
         await page.getByRole('button', { name: '核对小票入库', exact: true }).isDisabled(),
         true,
