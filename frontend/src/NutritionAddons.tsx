@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Api } from './kitchen';
 import { units } from './kitchen';
 import { SessionChangedError } from './session';
-import { FOOD_GROUPS, fitLine, fitTags, gapStatusText, type FitView } from './nutritionText';
+import { FOOD_GROUPS, fitTags, gapStatusText, type FitView } from './nutritionText';
+import { FoodBadge } from './ui';
 
 type Addon = FitView & {
   ingredient_id: string;
@@ -95,7 +96,7 @@ export default function NutritionAddons({
       {standalone ? (
         <div className="panel-heading">
           <h2>加一样</h2>
-          <span className="muted">不用做饭，从库存里挑能直接吃的</span>
+          <span className="muted">不用做饭，家里现成的</span>
         </div>
       ) : (
         <h4>再加一样</h4>
@@ -120,16 +121,16 @@ export default function NutritionAddons({
         <ul>
           {addons.map((addon) => (
             <li key={addon.ingredient_id} className="row">
+              <FoodBadge name={addon.name} />
               <span>
                 <b>
                   {addon.name} {amount(addon)}
                 </b>
                 {fitTags(addon, hideEnergy).map((tag) => (
                   <span className="tag" key={tag}>
-                    {tag}
+                    {tag.replace(/\s*\d+%$/, '')}
                   </span>
                 ))}
-                <small className="muted"> {fitLine(addon, hideEnergy, '')}</small>
               </span>
               <button
                 className="secondary"
@@ -142,7 +143,6 @@ export default function NutritionAddons({
           ))}
         </ul>
       )}
-      <p className="footnote">按标准一份估算，只从库存里没过期的东西里挑；点「吃了」会扣减库存。</p>
     </div>
   );
 }

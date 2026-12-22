@@ -68,9 +68,7 @@ export default function NutritionSettings({
   return (
     <section className="panel nutrition-settings">
       <h2>营养目标</h2>
-      <p className="muted">
-        按食材的参考数据估算每天吃了多少营养，只作日常参考，不是医疗或营养建议。打开后「营养」页会显示每天的记录和进度。
-      </p>
+      <p className="muted">估算值，只作日常参考，不是医疗建议。</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -130,72 +128,75 @@ export default function NutritionSettings({
             />
             自定义每一项
           </label>
-          {!custom && <p className="footnote">{profile.template === 'nrv' && profile.source}</p>}
         </fieldset>
         <fieldset>
-          <legend>
-            首页关注项（最多 {MAX_FOCUS} 项，已选 {draft.focus.length} 项）
-          </legend>
-          <div className="nutrition-target-grid">
-            {TARGET_KEYS.map((key) => {
-              const target = draft.targets[key];
-              return (
-                <div className="nutrition-target-row" key={key}>
-                  <label className="check-label">
-                    <input
-                      type="checkbox"
-                      aria-label={'关注' + label(key)}
-                      checked={draft.focus.includes(key)}
-                      disabled={!draft.focus.includes(key) && draft.focus.length >= MAX_FOCUS}
-                      onChange={() => toggleFocus(key)}
-                    />
-                    {label(key)}
-                  </label>
-                  {custom ? (
-                    <span className="row">
-                      <select
-                        aria-label={label(key) + '目标类型'}
-                        value={target?.kind || ''}
-                        onChange={(e) =>
-                          setTarget(
-                            key,
-                            e.target.value
-                              ? {
-                                  kind: e.target.value as Target['kind'],
-                                  value: target?.value || '',
-                                }
-                              : null,
-                          )
-                        }
-                      >
-                        <option value="">不设目标</option>
-                        {KINDS.map(([kind, text]) => (
-                          <option key={kind} value={kind}>
-                            {text}
-                          </option>
-                        ))}
-                      </select>
-                      {target && (
-                        <input
-                          aria-label={label(key) + '目标数值'}
-                          inputMode="decimal"
-                          value={target.value}
-                          onChange={(e) => setTarget(key, { ...target, value: e.target.value })}
-                        />
-                      )}
-                      <span className="muted">{target ? unitOf(key) : ''}</span>
-                    </span>
-                  ) : (
-                    <span className="muted">
-                      {target
-                        ? targetText({ key, kind: target.kind, target: target.value })
-                        : '不设目标'}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <legend>首页关注项</legend>
+          <details className="nutrition-focus">
+            <summary>
+              {draft.focus.length ? draft.focus.map((key) => label(key)).join('、') : '还没选'}
+              <span className="muted"> · 最多 {MAX_FOCUS} 项</span>
+            </summary>
+            <div className="nutrition-target-grid">
+              {TARGET_KEYS.map((key) => {
+                const target = draft.targets[key];
+                return (
+                  <div className="nutrition-target-row" key={key}>
+                    <label className="check-label">
+                      <input
+                        type="checkbox"
+                        aria-label={'关注' + label(key)}
+                        checked={draft.focus.includes(key)}
+                        disabled={!draft.focus.includes(key) && draft.focus.length >= MAX_FOCUS}
+                        onChange={() => toggleFocus(key)}
+                      />
+                      {label(key)}
+                    </label>
+                    {custom ? (
+                      <span className="row">
+                        <select
+                          aria-label={label(key) + '目标类型'}
+                          value={target?.kind || ''}
+                          onChange={(e) =>
+                            setTarget(
+                              key,
+                              e.target.value
+                                ? {
+                                    kind: e.target.value as Target['kind'],
+                                    value: target?.value || '',
+                                  }
+                                : null,
+                            )
+                          }
+                        >
+                          <option value="">不设目标</option>
+                          {KINDS.map(([kind, text]) => (
+                            <option key={kind} value={kind}>
+                              {text}
+                            </option>
+                          ))}
+                        </select>
+                        {target && (
+                          <input
+                            aria-label={label(key) + '目标数值'}
+                            inputMode="decimal"
+                            value={target.value}
+                            onChange={(e) => setTarget(key, { ...target, value: e.target.value })}
+                          />
+                        )}
+                        <span className="muted">{target ? unitOf(key) : ''}</span>
+                      </span>
+                    ) : (
+                      <span className="muted">
+                        {target
+                          ? targetText({ key, kind: target.kind, target: target.value })
+                          : '不设目标'}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
           {custom && <p className="footnote">能量目标需在 1200–4000 千卡之间。</p>}
         </fieldset>
         <label className="check-label">
@@ -214,10 +215,6 @@ export default function NutritionSettings({
           />
           下午提醒我今天还差多少
         </label>
-        <p className="footnote">
-          下午 4 点后，如果今天记了饭、数据够完整，某个「至少」型关注项还不到目标的
-          40%，首页会提醒一次。它和其他主动提醒共用每天的条数上限和免打扰时间。
-        </p>
         <div className="row">
           <button disabled={busy}>保存营养目标</button>
         </div>

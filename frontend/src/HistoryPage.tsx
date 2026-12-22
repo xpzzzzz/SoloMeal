@@ -1,6 +1,7 @@
 import { DurationEditor } from './CookingMode';
 import { cookedAtText, newestFirst } from './homeText';
 import type { Api, Cook, Perform } from './kitchen';
+import { RecipeArt } from './ui';
 
 // 用餐记录: completed and retracted meals, with duration edits and undo.
 export default function HistoryPage({
@@ -25,17 +26,17 @@ export default function HistoryPage({
       {meals.length === 0 ? (
         <div className="empty">
           <h2>还没有用餐记录</h2>
-          <p>确认做完一道菜后，这里会保留记录。</p>
         </div>
       ) : (
         newestFirst(meals).map((h) => (
           <div className="history-row" id={'meal-' + h.id} tabIndex={-1} key={h.id}>
+            <RecipeArt names={(h.recipe.ingredients || []).map((i) => i.name).join('、')} compact />
             <div>
               <h3>{h.recipe.name}</h3>
               <small>
                 {cookedAtText(h.created_at) && cookedAtText(h.created_at) + ' · '}
-                {h.servings} 人份 · {h.status === 'retracted' ? '已撤销' : '已完成'} ·{' '}
-                {h.actual_minutes === null ? '未记录用时' : h.actual_minutes + ' 分钟'}
+                {h.servings} 人份 · {h.status === 'retracted' ? '已撤销' : '已完成'}
+                {h.actual_minutes !== null && ' · ' + h.actual_minutes + ' 分钟'}
               </small>
               {h.status === 'completed' && (
                 <DurationEditor

@@ -106,11 +106,13 @@ test('手机纯键盘可以建号、录库存、保存偏好与包装报价，�
   await page.locator('input[name="expires"]').fill(testDate(12));
   await page.locator('select[name="location"]').selectOption('冷藏');
   await page.keyboard.press('Enter');
-  await page.locator('table tbody tr', { hasText: '番茄' }).first().waitFor();
-  const table = await page.locator('table').innerText();
-  assert.match(table, /番茄/);
-  assert.ok(table.includes(testDate(12)));
-  assert.match(table, /3 个/);
+  const tile = page.locator('.stock-tile', { hasText: '番茄' }).first();
+  await tile.waitFor();
+  assert.match(await tile.innerText(), /3 个/);
+  // A fresh batch shows only its amount; the saved date is in the batch editor's list.
+  assert.equal(await tile.locator('.tag').count(), 0);
+  const saved = page.getByLabel('需要编辑的批次').locator('option', { hasText: '番茄' }).first();
+  assert.ok((await saved.textContent()).includes(testDate(12)));
 
   await openPreferences(page);
   await page.getByLabel('现有厨具（逗号分隔）').tap();
@@ -197,11 +199,11 @@ test('手机上可以从报价走到采购入库、做饭与撤销', async () =>
   await waitText(page, /已保存方案/);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.getByRole('button', { name: '准备采购' }).tap();
-  await waitText(page, /采购版本/);
-  const editor = page.locator('section.panel').filter({ hasText: '采购版本' });
+  await page.locator('.purchase-editor').first().waitFor();
+  const editor = page.locator('.purchase-editor').first();
   assert.equal(
     await editor.locator('input[type="number"]').first().inputValue(),
-    '6.000',
+    '6',
     '整包报价应给出 6 个的建议量',
   );
   await editor.locator('input[type="number"]').first().tap();

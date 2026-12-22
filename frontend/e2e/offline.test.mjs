@@ -129,7 +129,7 @@ test('离线横幅即时出现，恢复网络后无需点击就同步服务端�
   await waitText(page, /浏览器已离线/);
   await page.getByRole('button', { name: '刷新库存' }).click();
   await waitText(page, /浏览器已离线，恢复网络后可重试/);
-  assert.match(await page.locator('table').innerText(), /酱油/, '离线时已加载的批次仍然可见');
+  assert.match(await page.locator('.stock-grid').innerText(), /酱油/, '离线时已加载的批次仍然可见');
   await shot(page, 'offline-stale-data.png');
 
   // Somebody else changes the kitchen while this browser is offline, and the page must catch up
@@ -150,14 +150,14 @@ test('离线横幅即时出现，恢复网络后无需点击就同步服务端�
     201,
   );
   assert.doesNotMatch(
-    await page.locator('table').innerText(),
+    await page.locator('.stock-grid').innerText(),
     /番茄/,
     '离线期间页面不应看到新数据',
   );
 
   await context.setOffline(false);
   await waitText(page, /番茄/, 30_000);
-  assert.equal(await page.locator('table tbody tr').count(), 2, '恢复后应当看到两个批次');
+  assert.equal(await page.locator('.stock-tile').count(), 2, '恢复后应当看到两个批次');
   assert.equal(await page.locator('.offline-bar').count(), 0, '横幅应随网络恢复消失');
   assert.equal(page.problems.length, 0, `页面不应出现未捕获异常：${page.problems.join('; ')}`);
   await context.close();

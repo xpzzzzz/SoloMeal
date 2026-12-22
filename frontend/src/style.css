@@ -831,15 +831,15 @@ input[type='checkbox'] {
   padding: 0;
   margin: 6px 0;
 }
-/* A grid, so the description takes the room and the button keeps its own */
+/* A grid: the food's picture, the description taking the room, and the button keeping its own */
 .nutrition-addons li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   padding: 6px 0;
   gap: 8px;
 }
-.nutrition-addons li > span {
+.nutrition-addons li > span:not(.food-badge) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

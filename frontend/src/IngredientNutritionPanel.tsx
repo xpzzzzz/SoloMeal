@@ -238,6 +238,7 @@ export default function IngredientNutritionPanel({
   const [rows, setRows] = useState<Setting[]>([]);
   const [onlyGaps, setOnlyGaps] = useState(true);
   const [editing, setEditing] = useState('');
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     void perform(async () => setRows(await api('/nutrition/ingredients')));
   }, []);
@@ -245,6 +246,7 @@ export default function IngredientNutritionPanel({
     if (focusId) {
       setOnlyGaps(false);
       setEditing(focusId);
+      setOpen(true);
     }
   }, [focusId]);
   const shown = rows.filter(
@@ -252,13 +254,15 @@ export default function IngredientNutritionPanel({
   );
   const gaps = rows.filter((row) => row.status === 'unmatched').length;
   return (
-    <section className="panel ingredient-nutrition">
-      <div className="panel-heading">
-        <h2>食材营养数据</h2>
-        <span className="muted">
-          {rows.length} 种食材，{gaps} 种未匹配
-        </span>
-      </div>
+    <details
+      className="panel ingredient-nutrition"
+      open={open}
+      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary>
+        食材营养数据
+        {gaps > 0 && <span className="muted"> · {gaps} 种缺数据</span>}
+      </summary>
       <label className="check-label">
         <input type="checkbox" checked={onlyGaps} onChange={(e) => setOnlyGaps(e.target.checked)} />
         只看未匹配的食材
@@ -303,6 +307,6 @@ export default function IngredientNutritionPanel({
           ))}
         </ul>
       )}
-    </section>
+    </details>
   );
 }

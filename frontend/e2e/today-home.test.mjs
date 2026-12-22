@@ -218,7 +218,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     const added = page
       .locator('.home-start')
       .getByRole('button', { name: '导入示例菜谱', exact: true });
-    assert.equal(await page.locator('table tbody tr').count(), 0, '示例内容只在显式点击后写入');
+    assert.equal(await page.locator('.stock-tile').count(), 0, '示例内容只在显式点击后写入');
     await added.click();
     await waitText(page, /示例菜谱已就绪/);
     assert.equal((await api.call(fresh, '/recipes')).data.length, 3, '导入示例只添加菜谱');

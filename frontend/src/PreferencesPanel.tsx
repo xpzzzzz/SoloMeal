@@ -108,18 +108,14 @@ export default function PreferencesPanel({
             onChange={(e) => edit({ ...value, personalization_enabled: e.target.checked })}
           />
         </label>
-        <p className="footnote">
-          开启后，完成记录和收藏/评价会影响推荐排序；关闭后恢复原有库存、临期和重复次数排序。它与个人用时估计开关独立。
-        </p>
         <button disabled={busy}>保存偏好</button>
       </form>
       {personalization && (
         <div className="preference-summary">
           <h3>我的偏好摘要</h3>
-          <p>
-            {personalization.message} · 最近{personalization.window_days}天完成记录{' '}
-            {personalization.history_count} 条。
-          </p>
+          {personalization.top_ingredients.length + personalization.top_methods.length === 0 && (
+            <p className="muted">多做几次饭，这里会记下你常用的食材和做法。</p>
+          )}
           {personalization.top_ingredients.length > 0 && (
             <p>
               常用食材：
@@ -136,7 +132,6 @@ export default function PreferencesPanel({
               {personalization.top_methods.map((x: any) => methodName(x.method)).join('、')}
             </p>
           )}
-          <small>这是基于你的真实完成记录与反馈的可解释摘要，不是模型训练结果。</small>
         </div>
       )}
     </section>

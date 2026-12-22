@@ -71,7 +71,7 @@ try {
 
   await signIn(page, credentials.username, credentials.password);
   await useTab(page, '食材库存');
-  await page.waitForSelector('table tbody tr');
+  await page.waitForSelector('.stock-tile');
   const riceBefore = (await bodyText(page)).includes('演示大米');
 
   let allowed = 0,

@@ -15,7 +15,7 @@
 | Mem0 长期偏好 | 完成，默认关闭 | 见 [Mem0 集成说明](mem0-personalization.md) |
 | 单 Agent 助手 | 完成，默认关闭 | 效果评测未达门槛，见下方缺口 2 |
 | 用户视角走查 | 2026-12-10 一轮完成 | 新用户从注册走到做饭、营养、采购和手机端，修了 14 处，随后补完剩下的 4 处；见 [走查报告](validation/ux-walkthrough-1210.md)、[补做记录](validation/ux-walkthrough-followup-1210.md) |
-| 界面简化 | 第一轮完成（2026-12-22） | 首页只留推荐、营养、要处理；推荐卡片改成插画加菜名，条件和原因收起；营养入口常驻导航。其他页面下一轮。见 [报告](validation/ui-simplification-1222.md) |
+| 界面简化 | 两轮完成（2026-12-22） | 首页只留推荐、营养、要处理，推荐卡片改成插画加菜名，营养入口常驻导航（[第一轮](validation/ui-simplification-1222.md)）；库存改成带小图的食材卡片，菜谱库、采购、营养、做饭、设置、用餐记录去掉说明文字，次要字段收起（[第二轮](validation/ui-simplification-round2-1222.md)）。小票录入和发现菜谱未改 |
 | 个人营养助手 | P0～P2 完成，默认关闭 | 参考库、食材营养设置、菜谱每份营养、每日目标、饮食记录、单日/近 7 天对照、营养页和首页块；推荐的「补营养」场景和营养标签、「加一样」、助手的营养工具（P2）；营养缺口的下午提醒（需单独打开）；每周食物类别提醒和按缺口补采购未做。见 [营养助手](nutrition.md)，验证见 [P0/P1 报告](validation/nutrition-assistant-1210.md)、[P2 报告](validation/nutrition-p2-1210.md)、[提醒报告](validation/nutrition-gap-reminder-1210.md) |
 
 ## 最近一次验证

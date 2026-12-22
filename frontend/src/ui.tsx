@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { dishKinds, TONES, type Kind } from './dishArt';
+import { badgeKind, dishKinds, TONES, type Kind } from './dishArt';
 
 const paths: Record<string, string> = {
   today: 'M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7',
@@ -70,6 +70,23 @@ export function RecipeArt({ names = '', compact = false }: { names?: string; com
         />
       </svg>
     </div>
+  );
+}
+
+// One food on its own, for a stock tile: the same drawings as the plates, on the same tones.
+export function FoodBadge({ name }: { name: string }) {
+  const kind = badgeKind(name);
+  return (
+    <span
+      className="food-badge"
+      style={{ background: TONES[kind] }}
+      aria-hidden="true"
+      data-kind={kind}
+    >
+      <svg viewBox="-34 -34 68 68" fill="none">
+        {FOODS[kind]}
+      </svg>
+    </span>
   );
 }
 
@@ -226,6 +243,28 @@ const FOODS: Record<Kind, ReactNode> = {
     <>
       <path d="M-14-22h28l-4 44h-20z" fill="#fff" stroke="#cfd9e4" strokeWidth="2.5" />
       <path d="M-12-8h24l-3 28h-18z" fill="#f4f7fb" />
+    </>
+  ),
+  fruit: (
+    <>
+      <path d="M-4-18c14 2 26 14 26 30-6-10-16-16-28-18z" fill="#f2c94c" />
+      <path d="M-4-18l-3-4" stroke="#8a6d2b" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="-8" cy="8" r="15" fill="#d9584a" />
+      <path d="M-8-7q1-5 5-7" stroke="#6b4a2b" strokeWidth="2" strokeLinecap="round" />
+      <path d="M-6-9q8-6 12 0-8 4-12 0z" fill="#5f8f5a" />
+      <ellipse cx="-14" cy="4" rx="3" ry="5" fill="#ec8577" />
+    </>
+  ),
+  seasoning: (
+    <>
+      <rect x="-11" y="-24" width="22" height="9" rx="3" fill="#7a8f6c" />
+      <path
+        d="M-15-14h30v34q0 6-6 6h-18q-6 0-6-6z"
+        fill="#fffaf1"
+        stroke="#cdbf9c"
+        strokeWidth="2.5"
+      />
+      <rect x="-15" y="-2" width="30" height="12" fill="#e9c27a" />
     </>
   ),
   generic: (

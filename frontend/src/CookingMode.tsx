@@ -175,12 +175,10 @@ export default function CookingMode({
     return saved.length > 0 ? (
       <section className="panel">
         <h2>发现未完成计时</h2>
-        <p>运行中的计时包含刷新和后台停留；仅支持单标签页操作。</p>
         {saved.map((d) => (
           <div className="row" key={storageKey(d)}>
             <span>
-              {d.recipe.name} · 版本 {d.recipe_version} ·{' '}
-              {d.state === 'paused' ? '已暂停' : '计时中'}
+              {d.recipe.name} · {d.state === 'paused' ? '已暂停' : '计时中'}
             </span>
             <button
               onClick={() => {
@@ -203,7 +201,7 @@ export default function CookingMode({
       <section className="panel cooking-mode">
         <h2>开始做饭 · {setup.recipe.name}</h2>
         {previous ? (
-          <p>发现这道菜的未完成计时（版本 {previous.recipe_version}）。</p>
+          <p>这道菜上次还没做完。</p>
         ) : (
           <>
             <label>
@@ -266,10 +264,11 @@ export default function CookingMode({
   return (
     <section className="panel cooking-mode" aria-label="做饭模式">
       <h2>{d.recipe.name} · 做饭模式</h2>
-      <p>
-        {d.servings} 人份 · 菜谱版本 {d.recipe_version} · {d.include_optional ? '包含' : '不含'}
-        可选食材
-      </p>
+      {(d.servings !== 1 || d.include_optional) && (
+        <p>
+          {d.servings} 人份{d.include_optional && ' · 含可选食材'}
+        </p>
+      )}
       <ul>
         {d.recipe.ingredients
           .filter((i) => !i.optional || d.include_optional)
@@ -362,7 +361,7 @@ export default function CookingMode({
           }}
         >
           <h3>结束确认</h3>
-          <p>只有确认成功才扣库存并新增用餐记录。用时可修改或不记录。</p>
+          <p>确认后扣掉用到的食材，记下这一餐。</p>
           {defaultMinutes(d.accumulated_ms) > 480 && (
             <p role="alert">计时超过 480 分钟，请手填合法值或不记录。</p>
           )}
@@ -469,9 +468,6 @@ export default function CookingMode({
           </button>
         </div>
       )}
-      <p className="footnote">
-        单标签页计时。系统时钟变化可能影响计时，可在确认时手动修正。退出保留当前运行或暂停状态。
-      </p>
     </section>
   );
 }

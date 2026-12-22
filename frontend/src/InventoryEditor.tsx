@@ -71,9 +71,6 @@ export default function InventoryEditor({
   return (
     <details className="panel">
       <summary>盘点、编辑与归档批次</summary>
-      <p>
-        盘点填写实际剩余数量。归档保留数量与历史，并停止用于推荐和做饭；恢复后重新参与数量及日期检查。
-      </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();

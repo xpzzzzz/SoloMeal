@@ -352,7 +352,7 @@ export async function addKindAndBatch(page, { name, unit = 'piece', quantity, lo
   await page.locator('input[name="quantity"]').fill(quantity);
   await page.locator('select[name="location"]').selectOption(location);
   await page.getByRole('button', { name: '确认入库' }).click();
-  await page.locator('table tbody tr', { hasText: name }).first().waitFor();
+  await page.locator('.stock-tile', { hasText: name }).first().waitFor();
 }
 
 export async function waitText(page, pattern, timeout = 30_000) {
@@ -432,11 +432,9 @@ export function makeApi(url) {
 
 // A row list that already has one entry is not a signal that the second one arrived.
 export async function waitForRows(page, count, timeout = 20_000) {
-  await page.waitForFunction(
-    (n) => document.querySelectorAll('table tbody tr').length >= n,
-    count,
-    { timeout },
-  );
+  await page.waitForFunction((n) => document.querySelectorAll('.stock-tile').length >= n, count, {
+    timeout,
+  });
 }
 
 export async function shot(page, name) {
