@@ -610,7 +610,7 @@ td small {
 }
 .recipe h2 {
   font-size: 21px;
-  margin: 12px 0 6px;
+  margin: 16px 0 4px;
 }
 .recipe > p:not(.eyebrow) {
   font-size: 12px;
@@ -625,6 +625,17 @@ td small {
 .recipe .methods {
   gap: 5px;
   margin-top: 10px;
+}
+.recipe > p.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  color: #5d6c58;
+  margin: 4px 0;
+}
+.page-toolbar > .row:only-child {
+  margin-left: auto;
 }
 .recipe-art {
   height: 142px;
@@ -1655,4 +1666,98 @@ td small {
 }
 .recommendation-card > .nutrition-addons {
   margin: 0 16px 16px;
+}
+
+/* Inventory: one tile per batch, a drawing of the food, its amount, and a date only when due. */
+.stock-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+.stock-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e8ebdf;
+  border-radius: 14px;
+  background: #fffef9;
+  min-width: 0;
+}
+.stock-tile.expiring_soon {
+  border-color: #ecd9b4;
+  background: #fffaf0;
+}
+.stock-tile.expired {
+  opacity: 0.6;
+}
+.stock-tile > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.stock-tile b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stock-tile > div > span {
+  font-size: 14px;
+  color: #3e5440;
+}
+.stock-tile small {
+  font-size: 11px;
+  color: #8a9483;
+}
+.stock-tile > .tag {
+  flex: none;
+  align-self: flex-start;
+}
+.food-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+.food-badge svg {
+  width: 42px;
+  height: 42px;
+}
+
+.history-row > .recipe-art.compact {
+  flex: none;
+  width: 92px;
+  height: 60px;
+  border-radius: 12px;
+}
+.history-row > .recipe-art.compact + div {
+  flex: 1;
+  min-width: 0;
+}
+.nutrition-addons .food-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+.nutrition-addons .food-badge svg {
+  width: 32px;
+  height: 32px;
+}
+.purchase-more > summary,
+.nutrition-focus > summary,
+.nutrition-week > summary,
+.ingredient-nutrition > summary {
+  cursor: pointer;
+}
+.purchase-more > summary {
+  font-size: 13px;
+  color: #5d6c58;
+  margin: 4px 0 8px;
 }

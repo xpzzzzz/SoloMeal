@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { dishKinds, TONES, type Kind } from './dishArt';
+import { badgeKind, dishKinds, TONES, type Kind } from './dishArt';
 
 const paths: Record<string, string> = {
   today: 'M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7',
@@ -70,6 +70,23 @@ export function RecipeArt({ names = '', compact = false }: { names?: string; com
         />
       </svg>
     </div>
+  );
+}
+
+// One food on its own, for a stock tile: the same drawings as the plates, on the same tones.
+export function FoodBadge({ name }: { name: string }) {
+  const kind = badgeKind(name);
+  return (
+    <span
+      className="food-badge"
+      style={{ background: TONES[kind] }}
+      aria-hidden="true"
+      data-kind={kind}
+    >
+      <svg viewBox="-34 -34 68 68" fill="none">
+        {FOODS[kind]}
+      </svg>
+    </span>
   );
 }
 
@@ -226,6 +243,43 @@ const FOODS: Record<Kind, ReactNode> = {
     <>
       <path d="M-14-22h28l-4 44h-20z" fill="#fff" stroke="#cfd9e4" strokeWidth="2.5" />
       <path d="M-12-8h24l-3 28h-18z" fill="#f4f7fb" />
+    </>
+  ),
+  fruit: (
+    <>
+      <path d="M-4-18c14 2 26 14 26 30-6-10-16-16-28-18z" fill="#f2c94c" />
+      <path d="M-4-18l-3-4" stroke="#8a6d2b" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="-8" cy="8" r="15" fill="#d9584a" />
+      <path d="M-8-7q1-5 5-7" stroke="#6b4a2b" strokeWidth="2" strokeLinecap="round" />
+      <path d="M-6-9q8-6 12 0-8 4-12 0z" fill="#5f8f5a" />
+      <ellipse cx="-14" cy="4" rx="3" ry="5" fill="#ec8577" />
+    </>
+  ),
+  seasoning: (
+    <>
+      <rect x="-11" y="-24" width="22" height="9" rx="3" fill="#7a8f6c" />
+      <path
+        d="M-15-14h30v34q0 6-6 6h-18q-6 0-6-6z"
+        fill="#fffaf1"
+        stroke="#cdbf9c"
+        strokeWidth="2.5"
+      />
+      <rect x="-15" y="-2" width="30" height="12" fill="#e9c27a" />
+    </>
+  ),
+  banana: (
+    <>
+      <path d="M-22-14c4 22 20 34 44 30-4 6-14 10-24 8C-16 20-26 4-22-14z" fill="#e9b93a" />
+      <path d="M-16-20c2 22 18 34 40 30-2 5-12 9-22 7C-12 14-20 0-16-20z" fill="#f4d05a" />
+      <path d="M-18-24l2 6m-6-4 2 6" stroke="#7a5a24" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  oil: (
+    <>
+      <rect x="-5" y="-28" width="10" height="7" rx="2" fill="#b98b2e" />
+      <path d="M-5-21h10v8q9 4 9 14v21q0 6-6 6h-16q-6 0-6-6V1q0-10 9-14z" fill="#f0c95a" />
+      <path d="M-9 3h18v16h-18z" fill="#fffaf1" />
+      <ellipse cx="-6" cy="-4" rx="2" ry="5" fill="#f8de92" />
     </>
   ),
   generic: (

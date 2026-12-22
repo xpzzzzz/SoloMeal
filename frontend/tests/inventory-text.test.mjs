@@ -33,3 +33,38 @@ test('the place used last time for the same ingredient wins over the guess', () 
   assert.equal(locationFor(oil, batches), '常温', '自定义位置不在选项里时按猜测');
   assert.equal(locationFor({ id: 'new', name: '牛奶' }, batches), '冷藏');
 });
+
+test('a stock tile shows a date only when it needs attention', async () => {
+  const { stockTag, daysUntil } = await import('../.test-build/inventoryText.js');
+  const today = new Date(2026, 11, 22, 23, 30);
+  assert.equal(daysUntil('2026-12-23', today), 1);
+  assert.equal(daysUntil('2026-12-20', today), -2);
+  assert.equal(daysUntil('2027-01-01', today), 10, '跨年按日历天数算');
+  assert.equal(daysUntil(null, today), null);
+  assert.equal(
+    stockTag({ expires_on: '2026-12-23', expiry_status: 'expiring_soon' }, today),
+    '明天到期',
+  );
+  assert.equal(
+    stockTag({ expires_on: '2026-12-22', expiry_status: 'expiring_soon' }, today),
+    '今天到期',
+  );
+  assert.equal(
+    stockTag({ expires_on: '2026-12-25', expiry_status: 'expiring_soon' }, today),
+    '3 天后到期',
+  );
+  assert.equal(stockTag({ expires_on: '2026-12-20', expiry_status: 'expired' }, today), '已到期');
+  assert.equal(
+    stockTag({ expires_on: '2027-02-01', expiry_status: 'fresh' }, today),
+    null,
+    '日期充足不打标签',
+  );
+  assert.equal(stockTag({ expires_on: null, expiry_status: 'unknown' }, today), null);
+});
+
+test('a stored English default place reads as the form names it', async () => {
+  const { placeText } = await import('../.test-build/inventoryText.js');
+  assert.equal(placeText('fridge'), '冷藏');
+  assert.equal(placeText('Freezer'), '冷冻');
+  assert.equal(placeText('冰箱上层'), '冰箱上层', '自己写的位置原样显示');
+});

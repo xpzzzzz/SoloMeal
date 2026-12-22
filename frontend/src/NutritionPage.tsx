@@ -6,12 +6,10 @@ import NutritionAddons from './NutritionAddons';
 import NutritionTargets from './NutritionTargets';
 import {
   amountText,
-  coverageText,
   enoughData,
   reasonText,
   shanghaiToday,
   SLOTS,
-  SOURCES,
   type TargetRow,
 } from './nutritionText';
 
@@ -77,12 +75,11 @@ export default function NutritionPage({
           <p className="muted">正在读取…</p>
         ) : (
           <>
-            <p className={enoughData(report.totals.coverage) ? 'muted' : ''}>
-              {report.meals.length === 0
-                ? '这一天还没有记录。'
-                : coverageText(report.totals.coverage) +
-                  (enoughData(report.totals.coverage) ? '' : '，数据不足，先不判断够不够')}
-            </p>
+            {report.meals.length === 0 ? (
+              <p className="muted">这一天还没有记录。</p>
+            ) : (
+              !enoughData(report.totals.coverage) && <p>有些吃的没有营养数据，先不判断够不够。</p>
+            )}
             {bySlot
               .filter((group) => group.meals.length)
               .map((group) => (
@@ -94,14 +91,12 @@ export default function NutritionPage({
                         <span>
                           {meal.title}
                           {meal.portion ? ` · ${Number(meal.portion)} 份` : ''}
-                          <small className="muted">
-                            {' '}
-                            {SOURCES[meal.source_type]}
-                            {!hideEnergy &&
-                              ' · ' + amountText('energy_kcal', meal.nutrients.energy_kcal.amount)}
-                            {' · 蛋白质 ' +
-                              amountText('protein_g', meal.nutrients.protein_g.amount)}
-                          </small>
+                          {!hideEnergy && (
+                            <small className="muted">
+                              {' '}
+                              {amountText('energy_kcal', meal.nutrients.energy_kcal.amount)}
+                            </small>
+                          )}
                         </span>
                         <button
                           className="secondary"
@@ -129,14 +124,11 @@ export default function NutritionPage({
                 </div>
               ))}
             {focused.length > 0 && (
-              <>
-                <h3>关注项</h3>
-                <NutritionTargets
-                  rows={focused}
-                  hideEnergy={hideEnergy}
-                  empty={report.meals.length === 0}
-                />
-              </>
+              <NutritionTargets
+                rows={focused}
+                hideEnergy={hideEnergy}
+                empty={report.meals.length === 0}
+              />
             )}
             {others.length > 0 && (
               <details>
@@ -168,10 +160,7 @@ export default function NutritionPage({
                 </ul>
               </div>
             )}
-            <p className="footnote">
-              数值按参考数据估算，只作日常参考，不是医疗或营养建议。目标来源：
-              {report.profile.source}。
-            </p>
+            <p className="footnote">估算值，只作日常参考，不是医疗建议。</p>
           </>
         )}
       </section>
@@ -203,20 +192,17 @@ export default function NutritionPage({
         }}
       />
       {week && (
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>近 7 天</h2>
-            <span className="muted">{week.counted_days} 天记录了两餐以上，参与平均</span>
-          </div>
+        <details className="panel nutrition-week">
+          <summary>近 7 天</summary>
           {week.counted_days === 0 ? (
-            <p className="muted">记录满两餐的日子还不够，先不计算平均。</p>
+            <p className="muted">记满两餐的日子还不够，先不算平均。</p>
           ) : (
             <NutritionTargets
               rows={week.targets.filter((row: TargetRow) => focus.includes(row.key))}
               hideEnergy={hideEnergy}
             />
           )}
-        </section>
+        </details>
       )}
       <IngredientNutritionPanel
         api={api}

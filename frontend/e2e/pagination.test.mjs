@@ -47,7 +47,7 @@ test('跨页库存完整显示，429 有等待提示且可手动恢复', async (
   await signIn(page, 'pagination_user', password);
   await useTab(page, '食材库存');
   await waitForRows(page, 205);
-  assert.equal(await page.locator('table tbody tr').count(), 205);
+  assert.equal(await page.locator('.stock-tile').count(), 205);
   assert.ok(pages.some((url) => url.includes('offset=200')));
   await page.route('**/api/v1/inventory?*', (route) =>
     route.fulfill({

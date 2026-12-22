@@ -14,6 +14,10 @@ export type Kind =
   | 'root'
   | 'greens'
   | 'dairy'
+  | 'fruit'
+  | 'seasoning'
+  | 'oil'
+  | 'banana'
   | 'generic';
 
 // Seasonings and water are in most recipes and say nothing about how the dish looks.
@@ -25,6 +29,7 @@ const RULES: [Kind, RegExp][] = [
   ['tomato', /番茄|西红柿/],
   ['egg', /蛋/],
   ['dairy', /奶|芝士|奶酪/],
+  ['fruit', /苹果|香蕉|梨|橙|橘|桔|柚|葡萄|草莓|蓝莓|芒果|猕猴桃|西瓜|樱桃|菠萝|柠檬/],
   ['bread', /面包|吐司|馒头|饼|包子/],
   ['noodle', /面|粉丝|米粉|河粉|乌冬|通心粉/],
   ['root', /土豆|马铃薯|萝卜|红薯|紫薯|山药|南瓜|玉米|芋/],
@@ -50,6 +55,7 @@ const ORDER: Kind[] = [
   'root',
   'greens',
   'dairy',
+  'fruit',
 ];
 
 export function kindOf(name: string): Kind | null {
@@ -57,6 +63,15 @@ export function kindOf(name: string): Kind | null {
   if (!text || SEASONING.test(text)) return null;
   for (const [kind, pattern] of RULES) if (pattern.test(text)) return kind;
   return null;
+}
+
+// A stock tile shows one food on its own; cooking oil gets a bottle and other seasonings a jar,
+// so they tell apart from each other and from the plain bowl.
+export function badgeKind(name: string): Kind {
+  const text = name.trim();
+  if (/油$/.test(text) && !/酱油|蚝油/.test(text)) return 'oil';
+  if (/香蕉|芭蕉/.test(text)) return 'banana';
+  return kindOf(text) || (SEASONING.test(text) ? 'seasoning' : 'generic');
 }
 
 // At most three foods, so the picture stays readable at card size. A dish of only unknown
@@ -85,5 +100,9 @@ export const TONES: Record<Kind, string> = {
   root: '#f6e7d4',
   greens: '#e6efdc',
   dairy: '#e6edf2',
+  fruit: '#f6ecd2',
+  seasoning: '#ece8de',
+  oil: '#f3edd6',
+  banana: '#f6ecd2',
   generic: '#edf0df',
 };

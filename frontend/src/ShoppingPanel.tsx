@@ -1,9 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { SessionChangedError } from './session';
+import { placeText } from './inventoryText';
 
 type Api = (path: string, method?: string, body?: unknown, key?: string) => Promise<any>;
 type Ingredient = { id: string; name: string; unit: string };
 const units: Record<string, string> = { g: '克', kg: '千克', ml: '毫升', l: '升', piece: '个' };
+// Lines arrive with the server's default place ("fridge"); show and save the form's own name.
+// The server sends three decimals ("100.000"); a person reads "100", as on the inventory page.
+const plain = (quantity: unknown) =>
+  typeof quantity === 'string' && /^\d+\.\d+$/.test(quantity)
+    ? quantity.replace(/0+$/, '').replace(/\.$/, '')
+    : quantity;
+const readable = (items: any[]) =>
+  items.map((item) => ({
+    ...item,
+    quantity: plain(item.quantity),
+    location: placeText(item.location || ''),
+  }));
 
 export default function ShoppingPanel({
   api,
@@ -75,14 +88,7 @@ export default function ShoppingPanel({
       </button>
       <section className="panel">
         <h2>采购草稿与记录</h2>
-        <p className="muted">
-          核对要买的食材，买好后再确认入库。也可以从菜谱的「更多操作」合并多道菜的采购需求。
-        </p>
-        {!lists.length && (
-          <p className="muted">
-            还没有采购清单。在推荐卡片的「更多操作」里保存这餐方案，再到我的菜谱点「准备采购」，缺的食材就会列到这里。
-          </p>
-        )}
+        {!lists.length && <p className="muted">还没有要买的东西。</p>}
         {lists.map((list) => (
           <PurchaseEditor
             key={list.id}
@@ -132,7 +138,6 @@ export default function ShoppingPanel({
       <section className="panel quotes-panel">
         <details id="quote-settings">
           <summary>包装报价与预算参考</summary>
-          <p>保存人民币估价供推荐使用，超过30天标为过期。数量按食材单位填写；报价不会增加库存。</p>
           <label>
             食材
             <select value={selected} onChange={(e) => setSelected(e.target.value)}>
@@ -231,12 +236,12 @@ function PurchaseEditor({
   onCheck: (ids: string[]) => Promise<any>;
   onAction: (action: string) => Promise<void>;
 }) {
-  const [lines, setLines] = useState<any[]>(list.items);
+  const [lines, setLines] = useState<any[]>(readable(list.items));
   const [dirty, setDirty] = useState(false),
     [confirming, setConfirming] = useState(false);
   const combined = list.origin.kind === 'recipe_combination';
   useEffect(() => {
-    if (!dirty) setLines(list.items);
+    if (!dirty) setLines(readable(list.items));
     setConfirming(false);
   }, [list.version]);
   const allChecked = lines.every((l) =>
@@ -248,20 +253,25 @@ function PurchaseEditor({
     setLines(lines.map((line, n) => (n === index ? { ...line, [field]: value } : line)));
   }
   return (
-    <section id={'shopping-' + list.id} className="panel purchase-editor">
-      <h3>
-        {list.origin.recipe_name} · 采购版本 {list.version}
-      </h3>
-      <p>
-        {list.status === 'draft'
-          ? '草稿 · 未入库'
-          : list.status === 'completed'
+    <section
+      id={'shopping-' + list.id}
+      className="panel purchase-editor"
+      data-version={list.version}
+    >
+      <h3>{list.origin.recipe_name}</h3>
+      {(list.status !== 'draft' || list.origin.budget !== null) && (
+        <p>
+          {list.status === 'completed'
             ? '已购买入库'
             : list.status === 'closed'
               ? '已通过其他方式入库，清单已关闭'
-              : '已取消'}{' '}
-        · {list.origin.budget === null ? '未设置补购预算' : '补购预算 ¥' + list.origin.budget}
-      </p>
+              : list.status === 'cancelled'
+                ? '已取消'
+                : ''}
+          {list.status !== 'draft' && list.origin.budget !== null && ' · '}
+          {list.origin.budget !== null && '补购预算 ¥' + list.origin.budget}
+        </p>
+      )}
       <details>
         <summary>原方案缺料与估价</summary>
         {list.origin.shopping.map((i: any) => (
@@ -284,7 +294,7 @@ function PurchaseEditor({
             })),
           ).then((saved) => {
             if (saved) {
-              setLines(saved.items);
+              setLines(readable(saved.items));
               setDirty(false);
               setConfirming(false);
             }
@@ -337,52 +347,55 @@ function PurchaseEditor({
                   />
                 </label>
               </div>
-              <div className="row">
-                <label>
-                  存放位置
-                  <input
-                    required
-                    maxLength={40}
-                    value={line.location}
-                    onChange={(e) => edit(n, 'location', e.target.value)}
-                  />
-                </label>
-                <label>
-                  到期日期
-                  <input
-                    type="date"
-                    value={line.expires_on || ''}
-                    onChange={(e) => {
-                      setDirty(true);
-                      setConfirming(false);
-                      setLines(
-                        lines.map((v, i) =>
-                          i === n
-                            ? {
-                                ...v,
-                                expires_on: e.target.value || null,
-                                expiry_source: e.target.value ? 'user' : 'unknown',
-                              }
-                            : v,
-                        ),
-                      );
-                    }}
-                  />
-                </label>
-                <label>
-                  日期来源
-                  <select
-                    disabled={!line.expires_on}
-                    value={line.expiry_source}
-                    onChange={(e) => edit(n, 'expiry_source', e.target.value)}
-                  >
-                    <option value="unknown">未知</option>
-                    <option value="user">用户填写</option>
-                    <option value="package">包装标注</option>
-                    <option value="estimate">估计</option>
-                  </select>
-                </label>
-              </div>
+              <details className="purchase-more">
+                <summary>存放和到期</summary>
+                <div className="row">
+                  <label>
+                    存放位置
+                    <input
+                      required
+                      maxLength={40}
+                      value={line.location}
+                      onChange={(e) => edit(n, 'location', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    到期日期
+                    <input
+                      type="date"
+                      value={line.expires_on || ''}
+                      onChange={(e) => {
+                        setDirty(true);
+                        setConfirming(false);
+                        setLines(
+                          lines.map((v, i) =>
+                            i === n
+                              ? {
+                                  ...v,
+                                  expires_on: e.target.value || null,
+                                  expiry_source: e.target.value ? 'user' : 'unknown',
+                                }
+                              : v,
+                          ),
+                        );
+                      }}
+                    />
+                  </label>
+                  <label>
+                    日期来源
+                    <select
+                      disabled={!line.expires_on}
+                      value={line.expiry_source}
+                      onChange={(e) => edit(n, 'expiry_source', e.target.value)}
+                    >
+                      <option value="unknown">未知</option>
+                      <option value="user">用户填写</option>
+                      <option value="package">包装标注</option>
+                      <option value="estimate">估计</option>
+                    </select>
+                  </label>
+                </div>
+              </details>
               {list.status === 'draft' && (
                 <button
                   type="button"
@@ -435,14 +448,12 @@ function PurchaseEditor({
         )}
       </form>
       {combined && list.status === 'draft' && (
-        <p>
-          勾选已买不会增加库存。全部勾选后才可整单确认入库；不购买的项目请移除并保存，移除不代表原菜谱需求已满足。若已通过小票入库，请关闭清单，避免重复入库。
-        </p>
+        <p>全部勾选后才能入库。已经用小票入库的，关闭清单就行。</p>
       )}
       {dirty && <p>有未保存的修改，请先保存。</p>}
       {confirming && (
         <div role="group" aria-label="采购确认">
-          <p>确认以上食材、实际数量和金额均已核对？整单将新增 {lines.length} 个库存批次。</p>
+          <p>入库 {lines.length} 样食材？</p>
           <button disabled={busy} onClick={() => void onAction('confirm')}>
             确认已购买并整单入库
           </button>

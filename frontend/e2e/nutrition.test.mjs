@@ -175,7 +175,7 @@ test('补营养推荐、再加一样和助手记一餐', async () => {
     await clickAction(chicken, '再加一样');
     const addons = panel.locator('.nutrition-addons');
     const milk = addons.locator('li', { hasText: '牛奶 250 毫升' });
-    await milk.locator('.tag', { hasText: /^补奶类 \d+%$/ }).waitFor();
+    await milk.locator('.tag', { hasText: /^补奶类$/ }).waitFor();
     // Chicken is not eaten raw, and the snack has no data: neither is offered.
     assert.equal(await addons.locator('li').count(), 1);
     await milk.getByRole('button', { name: '吃了' }).click();

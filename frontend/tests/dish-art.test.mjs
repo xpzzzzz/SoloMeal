@@ -32,3 +32,19 @@ test('at most three foods are drawn, and an unknown dish still gets a plate', ()
   assert.deepEqual(dishKinds([]), ['generic']);
   for (const kind of [...dishKinds(many), 'generic']) assert.match(TONES[kind], /^#[0-9a-f]{6}$/);
 });
+
+test('a stock tile draws fruit as fruit and a seasoning as a jar', async () => {
+  const { badgeKind, dishKinds, TONES } = await import('../.test-build/dishArt.js');
+  assert.equal(badgeKind('香蕉'), 'banana', '香蕉单独画成香蕉');
+  assert.equal(badgeKind('苹果'), 'fruit');
+  assert.equal(badgeKind('西瓜'), 'fruit', '西瓜是水果，不是瓜类蔬菜');
+  assert.equal(badgeKind('菠萝'), 'fruit', '菠萝不是菠菜');
+  assert.equal(badgeKind('盐'), 'seasoning');
+  assert.equal(badgeKind('食用油'), 'oil', '油用油瓶，和盐罐分得开');
+  assert.equal(badgeKind('酱油'), 'seasoning');
+  assert.equal(badgeKind('神秘零食'), 'generic');
+  assert.equal(badgeKind('菠菜'), 'greens');
+  assert.deepEqual(dishKinds(['盐', '食用油']), ['generic'], '菜盘里仍不画调料');
+  for (const kind of ['fruit', 'seasoning', 'oil', 'banana'])
+    assert.match(TONES[kind], /^#[0-9a-f]{6}$/);
+});

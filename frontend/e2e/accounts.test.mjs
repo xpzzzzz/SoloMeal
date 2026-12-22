@@ -52,24 +52,20 @@ test('第二个账号看不到第一个账号的厨房，换账号后页面缓�
   await useTab(pageA, '食材库存');
   // The scripted model stocks the account's first ingredient, which for 甲 is the 牛奶 just added.
   await waitForRows(pageA, 2);
-  assert.equal(
-    await pageA.locator('table tbody tr').count(),
-    2,
-    '甲账号应有手工牛奶与脚本入库两批',
-  );
+  assert.equal(await pageA.locator('.stock-tile').count(), 2, '甲账号应有手工牛奶与脚本入库两批');
 
   const contextB = await desktopContext(browser);
   const pageB = await openPage(contextB, server.url);
   await signUp(pageB, B, PASSWORD);
   await useTab(pageB, '食材库存');
-  await waitText(pageB, /暂无未归档的库存批次/);
+  await waitText(pageB, /冰箱里还没有食材/);
   assert.doesNotMatch(
     await pageB.evaluate(() => document.body.innerText),
     /牛奶/,
     '乙账号不应看到甲账号的食材',
   );
   await useTab(pageB, '报价与采购');
-  assert.match(await pageB.evaluate(() => document.body.innerText), /还没有采购清单/);
+  assert.match(await pageB.evaluate(() => document.body.innerText), /还没有要买的东西/);
   // The list comes before the quotes in the page itself, not only on screen, so keyboard and
   // screen-reader order match what is shown.
   assert.deepEqual(

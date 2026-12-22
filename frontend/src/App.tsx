@@ -707,7 +707,6 @@ export default function App() {
           <InventoryPage
             items={items}
             batches={batches}
-            meals={history}
             query={inventoryQuery}
             onQuery={setInventoryQuery}
             busy={busy}
@@ -734,7 +733,6 @@ export default function App() {
         {tab === 'recipes' && (
           <>
             <div className="page-toolbar">
-              <p className="muted">留下喜欢的菜，也发现一点新灵感。</p>
               <div className="row">
                 <button
                   onClick={() => {
@@ -753,10 +751,10 @@ export default function App() {
             </div>
             <div className="recipe-filter">
               <label className="search-field">
-                搜索菜谱
+                <span className="sr-only">搜索菜谱</span>
                 <input
                   type="search"
-                  placeholder="今天想做什么？"
+                  placeholder="搜索菜谱"
                   value={recipeQuery}
                   onChange={(e) => setRecipeQuery(e.target.value)}
                 />
@@ -770,7 +768,7 @@ export default function App() {
                 />
               </label>
               <label>
-                评价筛选
+                <span className="sr-only">评价筛选</span>
                 <select value={recipeRating} onChange={(e) => setRecipeRating(e.target.value)}>
                   <option value="all">全部评价</option>
                   <option value="like">喜欢</option>
@@ -825,11 +823,14 @@ export default function App() {
                 shownRecipes.map((r) => (
                   <section className="panel recipe" key={r.id}>
                     <RecipeArt names={r.ingredients.map((i) => i.name).join('、')} />
-                    <p className="eyebrow">
-                      {r.minutes} 分钟 · {r.servings} 人份
-                    </p>
                     <h2>{r.name}</h2>
-                    <p>{r.equipment.join(' / ')}</p>
+                    <p className="card-meta">
+                      <span>
+                        <Icon name="clock" />
+                        {r.minutes} 分钟
+                      </span>
+                      {r.servings !== 1 && <span>{r.servings} 人份</span>}
+                    </p>
                     {r.cooking_methods.length > 0 && (
                       <p className="methods">
                         {r.cooking_methods.map((m, n) => (
@@ -989,9 +990,8 @@ export default function App() {
                   {plans.filter((p) => p.status === 'pending').length} 餐待确认
                 </span>
               </summary>
-              <p className="muted">这里保存你选好的一餐；做完后确认，库存才会更新。</p>
               {plans.length === 0 ? (
-                <p className="muted">选好但暂时不做的一餐，可以保存到这里；做完再确认记录。</p>
+                <p className="muted">还没有存下的方案。</p>
               ) : (
                 plans.map((p) => (
                   <div className="history-row" key={p.id}>

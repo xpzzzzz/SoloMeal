@@ -1,14 +1,6 @@
 import { useState } from 'react';
 import type { Api } from './kitchen';
-import {
-  amountText,
-  coverageText,
-  enoughData,
-  FOOD_GROUPS,
-  label,
-  reasonText,
-  roundAmount,
-} from './nutritionText';
+import { amountText, enoughData, label, reasonText } from './nutritionText';
 
 const SHOWN = ['energy_kcal', 'protein_g', 'fat_g', 'carbohydrate_g', 'fiber_g', 'sodium_mg'];
 
@@ -45,10 +37,9 @@ export default function RecipeNutrition({
       {!data && !error && <p className="muted">正在计算…</p>}
       {data && (
         <>
-          <p className="muted">
-            {coverageText(data.coverage)}
-            {!enoughData(data.coverage) && '，数据不足，以下数值偏少'}
-          </p>
+          {!enoughData(data.coverage) && (
+            <p className="muted">有些食材没有营养数据，实际会更多。</p>
+          )}
           <ul>
             {SHOWN.filter((key) => !hideEnergy || key !== 'energy_kcal').map((key) => (
               <li key={key}>
@@ -57,24 +48,13 @@ export default function RecipeNutrition({
               </li>
             ))}
           </ul>
-          {Object.keys(data.food_groups).length > 0 && (
-            <p className="footnote">
-              {Object.entries(data.food_groups)
-                .map(
-                  ([group, grams]) =>
-                    `${FOOD_GROUPS[group] || group} ${roundAmount('g', grams)} 克`,
-                )
-                .join('，')}
-            </p>
-          )}
           {missing.length > 0 && (
             <p className="footnote">
               缺数据：
               {missing.map((item: any) => `${item.name}（${reasonText(item.reason)}）`).join('、')}
-              。可在「营养」页的食材营养数据里补上。
+              。
             </p>
           )}
-          <p className="footnote">油、盐和调料按用量全部计入，不计烹调损失。</p>
         </>
       )}
     </details>

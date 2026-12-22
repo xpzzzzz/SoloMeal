@@ -57,9 +57,9 @@ for (const mobile of [false, true])
         '保留原数量精度',
       );
       await page.getByLabel('搜索食材').fill('不存在的食材');
-      assert.equal(await page.locator('table tbody tr').count(), 0);
+      assert.equal(await page.locator('.stock-tile').count(), 0);
       await page.getByLabel('搜索食材').fill('大米');
-      assert.equal(await page.locator('table tbody tr').count(), 1);
+      assert.equal(await page.locator('.stock-tile').count(), 1);
       await page.evaluate(() => window.scrollTo(0, 0));
       await shot(page, `comfort-${mobile ? 'mobile' : 'desktop'}-inventory.png`);
       await page

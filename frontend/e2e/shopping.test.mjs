@@ -88,7 +88,7 @@ test('保存回复丢失时页面可重试，同一次采购只入库一批', as
   const page = await openPage(context, server.url);
   await signIn(page, user, PASSWORD);
   await useTab(page, '报价与采购');
-  await waitText(page, new RegExp(`采购版本 ${list.version}`));
+  await page.locator(`.purchase-editor[data-version="${list.version}"]`).waitFor();
 
   // The browser never learns the outcome, but the server has already committed the whole order.
   const confirmPath = `${server.url}/api/v1/shopping/${list.id}/confirm`;
@@ -96,7 +96,7 @@ test('保存回复丢失时页面可重试，同一次采购只入库一批', as
     await route.fetch();
     await route.abort('failed');
   });
-  const editor = page.locator('section.panel').filter({ hasText: '采购版本' });
+  const editor = page.locator('.purchase-editor').first();
   await editor.getByRole('button', { name: '核对并入库' }).click();
   await editor.getByRole('button', { name: '确认已购买并整单入库' }).click();
   await waitText(page, /无法连接服务器|浏览器已离线/);
@@ -134,11 +134,11 @@ test('离线时报价与采购按钮给出可读原因，恢复后同样的修�
   const page = await openPage(context, server.url);
   await signIn(page, user, PASSWORD);
   await useTab(page, '报价与采购');
-  await waitText(page, new RegExp(`采购版本 ${list.version}`));
+  await page.locator(`.purchase-editor[data-version="${list.version}"]`).waitFor();
 
   await context.setOffline(true);
   await waitText(page, /浏览器已离线/);
-  const editor = page.locator('section.panel').filter({ hasText: '采购版本' });
+  const editor = page.locator('.purchase-editor').first();
   await editor.locator('input[type="number"]').first().fill('8');
   await page.getByRole('button', { name: '保存采购修改' }).click();
   await waitText(page, /浏览器已离线，恢复网络后可重试/);
@@ -149,7 +149,7 @@ test('离线时报价与采购按钮给出可读原因，恢复后同样的修�
   );
 
   await context.setOffline(false);
-  await waitText(page, /采购版本/);
+  await page.locator('.purchase-editor').first().waitFor();
   await page.getByRole('button', { name: '保存采购修改' }).click();
   await waitText(page, /草稿已保存/);
   const saved = (await api.call(token, '/shopping')).data[0];

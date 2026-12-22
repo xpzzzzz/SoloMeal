@@ -1,13 +1,12 @@
 import InventoryEditor from './InventoryEditor';
-import { units, type Api, type Batch, type Cook, type Ingredient, type Perform } from './kitchen';
-import { Icon, openSection } from './ui';
-import { locationFor } from './inventoryText';
+import { units, type Api, type Batch, type Ingredient, type Perform } from './kitchen';
+import { FoodBadge, Icon, openSection } from './ui';
+import { locationFor, placeText, stockTag } from './inventoryText';
 
 // 食材库存: batch overview, search, manual stock-in and the batch editor.
 export default function InventoryPage({
   items,
   batches,
-  meals,
   query,
   onQuery,
   busy,
@@ -19,7 +18,6 @@ export default function InventoryPage({
 }: {
   items: Ingredient[];
   batches: Batch[];
-  meals: Cook[];
   query: string;
   onQuery: (query: string) => void;
   busy: boolean;
@@ -29,17 +27,10 @@ export default function InventoryPage({
   refresh: () => Promise<void>;
   onReceipts: () => void;
 }) {
-  const count = batches.filter(
-    (b) => Number(b.quantity) > 0 && b.expiry_status !== 'expired',
-  ).length;
-  const expiring = batches.filter(
-    (b) => Number(b.quantity) > 0 && b.expiry_status === 'expiring_soon',
-  ).length;
   const shownBatches = batches.filter((b) => b.name.includes(query.trim()));
   return (
     <>
       <div className="page-toolbar">
-        <p className="muted">先用已有的，再买需要的。</p>
         <div className="row">
           <button onClick={() => openSection('inventory-entry')}>
             <Icon name="plus" />
@@ -51,34 +42,11 @@ export default function InventoryPage({
           </button>
         </div>
       </div>
-      <div className="stats">
-        <section>
-          <span>可用库存批次</span>
-          <strong>
-            {count}
-            <small>批</small>
-          </strong>
-        </section>
-        <section>
-          <span>三天内到期</span>
-          <strong>
-            {expiring}
-            <small>批</small>
-          </strong>
-        </section>
-        <section>
-          <span>已记录的餐食</span>
-          <strong>
-            {meals.filter((h) => h.status === 'completed').length}
-            <small>餐</small>
-          </strong>
-        </section>
-      </div>
       <label className="search-field">
-        搜索食材
+        <span className="sr-only">搜索食材</span>
         <input
           type="search"
-          placeholder="找找冰箱里有什么…"
+          placeholder="搜索食材"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
@@ -86,60 +54,34 @@ export default function InventoryPage({
       <section className="panel">
         <div className="panel-heading">
           <h2>冰箱与储物架</h2>
-          <span className="muted">按批次管理</span>
         </div>
         {shownBatches.length === 0 ? (
           <div className="empty">
-            <h3>暂无未归档的库存批次</h3>
-            <p>可以录入新批次，或在上方查看并恢复已归档批次。</p>
+            <h3>{query.trim() ? '没有找到这样的食材' : '冰箱里还没有食材'}</h3>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>食材</th>
-                  <th>剩余</th>
-                  <th>日期</th>
-                  <th>状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shownBatches.map((b) => (
-                  <tr key={b.id}>
-                    <td>
-                      <b>{b.name}</b>
-                      <small>{b.location}</small>
-                    </td>
-                    <td>
+          <ul className="stock-grid">
+            {shownBatches.map((b) => {
+              const tag = stockTag(b);
+              return (
+                <li className={'stock-tile ' + b.expiry_status} key={b.id}>
+                  <FoodBadge name={b.name} />
+                  <div>
+                    <b>{b.name}</b>
+                    <span>
                       {Number(b.quantity)} {units[b.unit]}
-                    </td>
-                    <td>{b.expires_on || '未填写'}</td>
-                    <td>
-                      <span className={'tag ' + b.expiry_status}>
-                        {
-                          (
-                            {
-                              expired: '已到期',
-                              expiring_soon: '临期',
-                              fresh: '日期充足',
-                              unknown: '日期未知',
-                            } as Record<string, string>
-                          )[b.expiry_status]
-                        }
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </span>
+                    <small>{placeText(b.location)}</small>
+                  </div>
+                  {tag && <span className={'tag ' + b.expiry_status}>{tag}</span>}
+                </li>
+              );
+            })}
+          </ul>
         )}
-        <p className="footnote">日期用于提醒；已到期批次保留记录，不参与做饭扣减。</p>
       </section>
       <details className="panel entry-panel" id="inventory-entry">
         <summary>手动添加库存</summary>
-        <p className="muted">选择食材，记下数量和存放位置。新食材可以先添加种类。</p>
         <div className="entry-grid">
           <section className="panel">
             <h2>添加食材种类</h2>
