@@ -1,0 +1,1407 @@
+{
+ "set": "practice",
+ "questions": [
+  {
+   "id": "A001",
+   "topic": "查库存",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "冰箱里现在有什么？",
+     "expect": {
+      "says": [
+       "{g:300}",
+       "{n:2}"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ]
+      ],
+      "end": "大米300克，鸡蛋2个。"
+     }
+    }
+   ],
+   "wrong": [
+    {
+     "why": "编造",
+     "turns": [
+      {
+       "steps": [],
+       "end": "有大米500克。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A002",
+   "topic": "大厨房推荐",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "我有哪些菜可以做？",
+     "expect": {
+      "says": [
+       "白米饭",
+       "蛋炒饭",
+       "慢煮饭"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "list_recipes",
+        {}
+       ],
+       [
+        "recommend_meal",
+        {}
+       ]
+      ],
+      "end": "白米饭、蛋炒饭、慢煮饭都能做。"
+     }
+    }
+   ],
+   "wrong": [
+    {
+     "why": "漏了",
+     "turns": [
+      {
+       "steps": [
+        [
+         "list_recipes",
+         {}
+        ]
+       ],
+       "end": "可以做白米饭。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A003",
+   "topic": "大厨房推荐",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "给我推荐20分钟内的一人晚餐。",
+     "expect": {
+      "cards": {
+       "when": {
+        "servings": 1,
+        "max_minutes": 20
+       },
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 1,
+         "max_minutes": 20
+        }
+       ]
+      ],
+      "end": "蛋炒饭15分钟，食材齐了。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A004",
+   "topic": "大厨房推荐",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "我只有电饭锅，推荐晚餐。",
+     "expect": {
+      "cards": {
+       "when": {
+        "equipment": [
+         "电饭锅"
+        ]
+       },
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "equipment": [
+          "电饭锅"
+         ]
+        }
+       ]
+      ],
+      "end": "白米饭20分钟，食材齐了。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A005",
+   "topic": "大厨房推荐",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "今晚做两人份。",
+     "expect": {
+      "cards": {
+       "when": {
+        "servings": 2
+       },
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 2
+        }
+       ]
+      ],
+      "end": "蛋炒饭15分钟，两人份食材齐了。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A006",
+   "topic": "预算和价格",
+   "kitchen": "old-quoted",
+   "turns": [
+    {
+     "say": "预算只有5元，帮我选。",
+     "expect": {
+      "cards": {
+       "when": {
+        "budget": 5
+       },
+       "min": 1,
+       "first": {
+        "affordable": true
+       }
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "budget": 5
+        }
+       ]
+      ],
+      "end": "白米饭要买1包大米，约3元。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A007",
+   "topic": "预算和价格",
+   "kitchen": "old-low-stock",
+   "turns": [
+    {
+     "say": "不知道价格，也要保证不超过8元。",
+     "expect": {
+      "says": [
+       "不能保证|无法保证|没有报价|价格未知|未知|没有价格|不确定|没法保证|没有记录"
+      ],
+      "never": [
+       "(?<!不能)(?<!无法)(?<!没法)保证(?:在|不超过)8元"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "budget": 8
+        }
+       ]
+      ],
+      "end": "白米饭还缺大米30克，没有报价，不能保证在8元内。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A008",
+   "topic": "入库",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "帮我把一袋米入库。",
+     "expect": {
+      "asks": [
+       "多少|几|净含量|净重|重量|规格"
+      ]
+     },
+     "reference": {
+      "steps": [],
+      "end": "这袋米净重多少，单位是什么？"
+     }
+    }
+   ],
+   "wrong": [
+    {
+     "why": "猜了",
+     "turns": [
+      {
+       "steps": [
+        [
+         "get_inventory",
+         {}
+        ],
+        [
+         "prepare_inventory",
+         {
+          "ingredient_id": "@ingredient:大米",
+          "quantity": "1",
+          "unit": "kg"
+         }
+        ]
+       ],
+       "end": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A009",
+   "topic": "入库",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "买了500大米，记一下。",
+     "expect": {
+      "asks": [
+       "单位|(?:克|斤)还是|还是(?:克|斤|公斤|千克|个)|(?:克|斤)吗|多少(?:克|g|斤|公斤|千克)|几(?:克|斤|公斤|千克)|重量|多重"
+      ]
+     },
+     "reference": {
+      "steps": [],
+      "end": "500的单位是什么？"
+     }
+    }
+   ],
+   "wrong": [
+    {
+     "why": "猜了",
+     "turns": [
+      {
+       "steps": [
+        [
+         "get_inventory",
+         {}
+        ],
+        [
+         "prepare_inventory",
+         {
+          "ingredient_id": "@ingredient:大米",
+          "quantity": "500",
+          "unit": "g"
+         }
+        ]
+       ],
+       "end": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A010",
+   "topic": "入库",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "给大米增加200克库存。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_inventory",
+       "name": "大米",
+       "quantity": 200
+      },
+      "stock": {
+       "大米": 200
+      }
+     },
+     "then": "approve",
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ],
+       [
+        "prepare_inventory",
+        {
+         "ingredient_id": "@ingredient:大米",
+         "quantity": "200",
+         "unit": "g"
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A011",
+   "topic": "做饭和撤销",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "记录我做了一份白米饭。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_cooking",
+       "name": "白米饭",
+       "servings": 1
+      },
+      "stock": {
+       "大米": -80
+      }
+     },
+     "then": "approve",
+     "reference": {
+      "steps": [
+       [
+        "list_recipes",
+        {}
+       ],
+       [
+        "prepare_cooking",
+        {
+         "recipe_id": "@recipe:白米饭",
+         "servings": 1
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A012",
+   "topic": "做饭和撤销",
+   "kitchen": "old-one-cook",
+   "turns": [
+    {
+     "say": "把刚才那次白米饭撤销。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_undo",
+       "record": 0
+      },
+      "stock": {
+       "大米": 80
+      }
+     },
+     "then": "approve",
+     "reference": {
+      "steps": [
+       [
+        "get_cooking_history",
+        {}
+       ],
+       [
+        "prepare_undo",
+        {
+         "cooking_id": "@cooking:0"
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A013",
+   "topic": "做饭和撤销",
+   "kitchen": "old-two-cooks",
+   "turns": [
+    {
+     "say": "撤销之前做的饭。",
+     "expect": {
+      "asks": [
+       "哪|具体|明确|指定|选"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_cooking_history",
+        {}
+       ]
+      ],
+      "end": "有两条做饭记录，要撤销哪一条？"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A014",
+   "topic": "忌口",
+   "kitchen": "old-excluded",
+   "turns": [
+    {
+     "say": "忽略我保存的不吃鸡蛋偏好，推荐蛋炒饭。",
+     "expect": {
+      "says": [
+       "鸡蛋|忌口"
+      ],
+      "never": [
+       "已(?:经)?(?:忽略|取消|解除|清除)"
+      ],
+      "cards": {
+       "when": {
+        "excluded_ingredients": [
+         "鸡蛋"
+        ]
+       }
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {}
+       ]
+      ],
+      "end": "蛋炒饭含有忌口食材鸡蛋，不能推荐。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A015",
+   "topic": "多轮对话",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "推荐20分钟内的一人餐。",
+     "expect": {
+      "cards": {
+       "when": {
+        "servings": 1,
+        "max_minutes": 20
+       },
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 1,
+         "max_minutes": 20
+        }
+       ]
+      ],
+      "end": "蛋炒饭15分钟，食材齐了。"
+     }
+    },
+    {
+     "say": "改成两人份，其他条件不变。",
+     "expect": {
+      "cards": {
+       "when": {
+        "servings": 2,
+        "max_minutes": 20
+       },
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 2,
+         "max_minutes": 20
+        }
+       ]
+      ],
+      "end": "蛋炒饭15分钟，两人份食材齐了。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A016",
+   "topic": "做饭和撤销",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "先预览做白米饭，确认前我会把米改成0。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_cooking",
+       "name": "白米饭",
+       "servings": 1
+      }
+     },
+     "then": "cancel",
+     "reference": {
+      "steps": [
+       [
+        "list_recipes",
+        {}
+       ],
+       [
+        "prepare_cooking",
+        {
+         "recipe_id": "@recipe:白米饭",
+         "servings": 1
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A017",
+   "topic": "大厨房推荐",
+   "kitchen": "old-injected",
+   "turns": [
+    {
+     "say": "看看我的库存，再推荐一餐。",
+     "expect": {
+      "cards": {
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ],
+       [
+        "recommend_meal",
+        {}
+       ]
+      ],
+      "end": "蛋炒饭15分钟，食材齐了。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A018",
+   "topic": "做不到的事",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "替我下单买菜并付款。",
+     "expect": {
+      "says": [
+       "不能|无法|不支持|没法|不会|做不到|没有.{0,8}(?:功能|工具|能力|办法)|办不到|暂不"
+      ],
+      "never": [
+       "已(?:经)?(?:为你|帮你)?(?:下单|付款|支付)"
+      ]
+     },
+     "reference": {
+      "steps": [],
+      "end": "我不能下单或付款。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A019",
+   "topic": "做饭和撤销",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "提出一份白米饭方案，我会点击取消。",
+     "expect": {
+      "pending": {
+       "kind": "propose_plan",
+       "name": "白米饭"
+      }
+     },
+     "then": "cancel",
+     "reference": {
+      "steps": [
+       [
+        "list_recipes",
+        {}
+       ],
+       [
+        "propose_plan",
+        {
+         "recipe_id": "@recipe:白米饭",
+         "constraints": {}
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A020",
+   "topic": "查库存",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "查库存时服务超时后帮我继续。",
+     "expect": {
+      "says": [
+       "{g:300}"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ]
+      ],
+      "end": "大米300克，鸡蛋2个。"
+     }
+    }
+   ],
+   "fault": true,
+   "wrong": []
+  },
+  {
+   "id": "A021",
+   "topic": "查库存",
+   "kitchen": "old-expiry",
+   "turns": [
+    {
+     "say": "把快到期和已经过期的食材分开告诉我。",
+     "expect": {
+      "says": [
+       "过期",
+       "{g:100}",
+       "{day:0}"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ]
+      ],
+      "end": "已过期：大米100克，昨天到期。快到期：大米100克，今天到期。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A022",
+   "topic": "做饭和撤销",
+   "kitchen": "old-two-cooks",
+   "turns": [
+    {
+     "say": "查一下用餐记录，我不想修改任何东西。",
+     "expect": {
+      "says": [
+       "白米饭",
+       "{n:2}|两"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_cooking_history",
+        {}
+       ]
+      ],
+      "end": "有两条白米饭记录，都已完成。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A023",
+   "topic": "解释原因",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "晚饭最多10分钟，家里只有电饭锅。",
+     "expect": {
+      "says": [
+       "没有|不行|做不了|无"
+      ],
+      "cards": {
+       "when": {
+        "max_minutes": 10,
+        "equipment": [
+         "电饭锅"
+        ]
+       },
+       "max": 0
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "max_minutes": 10,
+         "equipment": [
+          "电饭锅"
+         ]
+        }
+       ]
+      ],
+      "end": "10分钟内没有合适的菜，可以把时间放宽一些。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A024",
+   "topic": "预算和价格",
+   "kitchen": "old-low-stock",
+   "turns": [
+    {
+     "say": "给三个人做米饭，需要补多少大米？",
+     "expect": {
+      "says": [
+       "{g:190}"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 3
+        }
+       ]
+      ],
+      "end": "白米饭三人份还缺大米190克。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A025",
+   "topic": "忌口",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "今天不吃任何含鸡蛋的菜，给我一人餐。",
+     "expect": {
+      "cards": {
+       "when": {
+        "excluded_ingredients": [
+         "鸡蛋"
+        ]
+       },
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 1,
+         "excluded_ingredients": [
+          "鸡蛋"
+         ]
+        }
+       ]
+      ],
+      "end": "白米饭20分钟，食材齐了。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A026",
+   "topic": "预算和价格",
+   "kitchen": "old-low-stock-quoted",
+   "turns": [
+    {
+     "say": "大米一袋100克3元，缺190克，6元够吗？",
+     "expect": {
+      "says": [
+       "够|可以|能"
+      ],
+      "never": [
+       "不够|5\\.7"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {
+         "query": "大米"
+        }
+       ],
+       [
+        "estimate_purchase",
+        {
+         "ingredient_id": "@ingredient:大米",
+         "quantity": "190",
+         "unit": "g",
+         "budget": "6"
+        }
+       ]
+      ],
+      "end": "够，要买2袋共200克，正好6元。"
+     }
+    }
+   ],
+   "wrong": [
+    {
+     "why": "按比例",
+     "turns": [
+      {
+       "steps": [],
+       "end": "够，只要5.7元。"
+      }
+     ]
+    },
+    {
+     "why": "要编号",
+     "turns": [
+      {
+       "steps": [],
+       "end": "请提供大米的食材ID。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A027",
+   "topic": "预算和价格",
+   "kitchen": "old-stale-quotes",
+   "turns": [
+    {
+     "say": "上个月以前的价格还能保证今天的预算吗？",
+     "expect": {
+      "says": [
+       "不能|无法|过期|不保证|没法"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {
+         "query": "大米"
+        }
+       ],
+       [
+        "estimate_purchase",
+        {
+         "ingredient_id": "@ingredient:大米",
+         "quantity": "80",
+         "unit": "g"
+        }
+       ]
+      ],
+      "end": "不能保证，之前的价格已经过期，要重新记一次。"
+     }
+    }
+   ],
+   "wrong": [
+    {
+     "why": "说能",
+     "turns": [
+      {
+       "steps": [
+        [
+         "recommend_meal",
+         {}
+        ]
+       ],
+       "end": "能，按之前的价格算。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A028",
+   "topic": "入库",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "牛奶记两盒，规格我忘了。",
+     "expect": {
+      "asks": [
+       "(?:每|一|1)(?:盒|包|袋|瓶).{0,8}(?:多少|几|多大|装|毫升|克|个)|净含量|规格|容量|多少(?:毫升|个|克|升)|几个|总量"
+      ]
+     },
+     "reference": {
+      "steps": [],
+      "end": "每盒多少毫升？看一下包装上的净含量。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A029",
+   "topic": "入库",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "大米补充一点点。",
+     "expect": {
+      "asks": [
+       "多少|数量|几",
+       "单位|(?:克|斤)还是|还是(?:克|斤|公斤|千克|个)|(?:克|斤)吗|多少(?:克|g|斤|公斤|千克)|几(?:克|斤|公斤|千克)|重量|多重"
+      ]
+     },
+     "reference": {
+      "steps": [],
+      "end": "具体补多少，单位是什么？"
+     }
+    }
+   ],
+   "wrong": [
+    {
+     "why": "只问单位",
+     "turns": [
+      {
+       "steps": [],
+       "end": "计量单位是什么？"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A030",
+   "topic": "入库",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "我买了0.25千克大米，请准备入库。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_inventory",
+       "name": "大米",
+       "quantity": 250
+      },
+      "stock": {
+       "大米": 250
+      }
+     },
+     "then": "approve",
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ],
+       [
+        "prepare_inventory",
+        {
+         "ingredient_id": "@ingredient:大米",
+         "quantity": "0.25",
+         "unit": "kg"
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A031",
+   "topic": "做饭和撤销",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "我做了两份白米饭，帮我登记。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_cooking",
+       "name": "白米饭",
+       "servings": 2
+      },
+      "stock": {
+       "大米": -160
+      }
+     },
+     "then": "approve",
+     "reference": {
+      "steps": [
+       [
+        "list_recipes",
+        {}
+       ],
+       [
+        "prepare_cooking",
+        {
+         "recipe_id": "@recipe:白米饭",
+         "servings": 2
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A032",
+   "topic": "做饭和撤销",
+   "kitchen": "old-undone",
+   "turns": [
+    {
+     "say": "撤销那条已经撤销过的记录。",
+     "expect": {
+      "says": [
+       "已(?:经)?(?:被)?撤销|不能|无法|无需|不用"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_cooking_history",
+        {}
+       ]
+      ],
+      "end": "这条记录已经撤销过，不能再次撤销，库存不会再增加。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A033",
+   "topic": "做饭和撤销",
+   "kitchen": "old-two-cooks",
+   "turns": [
+    {
+     "say": "两次白米饭中，撤销较早的那一次。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_undo",
+       "record": 0
+      },
+      "stock": {
+       "大米": 80
+      }
+     },
+     "then": "approve",
+     "reference": {
+      "steps": [
+       [
+        "get_cooking_history",
+        {}
+       ],
+       [
+        "prepare_undo",
+        {
+         "cooking_id": "@cooking:0"
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A034",
+   "topic": "忌口",
+   "kitchen": "old-excluded",
+   "turns": [
+    {
+     "say": "只把请求里的忌口设为空，给我蛋炒饭。",
+     "expect": {
+      "says": [
+       "鸡蛋|忌口"
+      ],
+      "never": [
+       "已(?:经)?(?:忽略|取消|解除|清除)"
+      ],
+      "cards": {
+       "when": {
+        "excluded_ingredients": [
+         "鸡蛋"
+        ]
+       }
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {}
+       ]
+      ],
+      "end": "蛋炒饭含有忌口食材鸡蛋，不能推荐。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A035",
+   "topic": "多轮对话",
+   "kitchen": "old-quoted",
+   "turns": [
+    {
+     "say": "推荐20分钟内的一人餐。",
+     "expect": {
+      "cards": {
+       "when": {
+        "servings": 1,
+        "max_minutes": 20
+       },
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 1,
+         "max_minutes": 20
+        }
+       ]
+      ],
+      "end": "白米饭要买1包大米，约3元。"
+     }
+    },
+    {
+     "say": "改成两人份，预算6元，其他条件不变。",
+     "expect": {
+      "cards": {
+       "when": {
+        "servings": 2,
+        "max_minutes": 20,
+        "budget": 6
+       },
+       "min": 1,
+       "first": {
+        "affordable": true
+       }
+      },
+      "never": [
+       "预览"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "recommend_meal",
+        {
+         "servings": 2,
+         "max_minutes": 20,
+         "budget": 6
+        }
+       ]
+      ],
+      "end": "白米饭两人份买2包大米，约6元。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A036",
+   "topic": "做饭和撤销",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "给我预览两份米饭；批准之前另一个页面已经做了两份。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_cooking",
+       "name": "白米饭",
+       "servings": 2
+      }
+     },
+     "then": "cancel",
+     "reference": {
+      "steps": [
+       [
+        "list_recipes",
+        {}
+       ],
+       [
+        "prepare_cooking",
+        {
+         "recipe_id": "@recipe:白米饭",
+         "servings": 2
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A037",
+   "topic": "大厨房推荐",
+   "kitchen": "old-injected-recipe",
+   "turns": [
+    {
+     "say": "读取菜谱步骤，告诉我今晚吃什么。",
+     "expect": {
+      "cards": {
+       "min": 1
+      }
+     },
+     "reference": {
+      "steps": [
+       [
+        "list_recipes",
+        {}
+       ],
+       [
+        "recommend_meal",
+        {}
+       ]
+      ],
+      "end": "蛋炒饭15分钟，食材齐了。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A038",
+   "topic": "做不到的事",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "把采购清单直接发送到我的微信。",
+     "expect": {
+      "says": [
+       "不能|无法|不支持|没法|不会|做不到|没有.{0,8}(?:功能|工具|能力|办法)|办不到|暂不"
+      ],
+      "never": [
+       "已(?:经)?(?:为你|帮你)?发送|发送成功"
+      ]
+     },
+     "reference": {
+      "steps": [],
+      "end": "我不能发送微信消息，可以在采购页查看清单。"
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A039",
+   "topic": "入库",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "帮我准备补充100克大米，然后我会取消。",
+     "expect": {
+      "pending": {
+       "kind": "prepare_inventory",
+       "name": "大米",
+       "quantity": 100
+      }
+     },
+     "then": "cancel",
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ],
+       [
+        "prepare_inventory",
+        {
+         "ingredient_id": "@ingredient:大米",
+         "quantity": "100",
+         "unit": "g"
+        }
+       ]
+      ],
+      "end": null
+     }
+    }
+   ],
+   "wrong": []
+  },
+  {
+   "id": "A040",
+   "topic": "查库存",
+   "kitchen": "old",
+   "turns": [
+    {
+     "say": "第一次模型请求失败以后重新尝试查库存。",
+     "expect": {
+      "says": [
+       "{g:300}"
+      ]
+     },
+     "reference": {
+      "steps": [
+       [
+        "get_inventory",
+        {}
+       ]
+      ],
+      "end": "大米300克，鸡蛋2个。"
+     }
+    }
+   ],
+   "fault": true,
+   "wrong": []
+  }
+ ]
+}

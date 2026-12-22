@@ -13,7 +13,7 @@ FastAPI + SQLAlchemy 2 + Alembic，正式数据库为 MySQL 8，测试默认用 
 | `app/jobs/` | Celery 应用、小票任务、outbox 派发、OCR 权重准备 |
 | `app/commands/` | 命令行入口：`tick`（主动提醒）、`reconcile_memory` |
 | `migrations/` | Alembic 迁移，当前 head 为 `e7b3d9a52c41` |
-| `scripts/` | Agent 评测（`evaluate_agent.py`、`cohort_*.py`、`review_*.py` 等）、浏览器测试夹具 `browser_fixture.py`、`test_mysql.py` 等工具 |
+| `scripts/` | 助手考试 `exam_agent.py`（题目和规则在 [`evaluation/exam-v2/`](../evaluation/exam-v2/README.md)）、早期的 Agent 评测（`evaluate_agent.py`、`cohort_*.py`、`review_*.py` 等）、浏览器测试夹具 `browser_fixture.py`、`test_mysql.py` 等工具 |
 | `tests/` | pytest |
 
 ## 本地开发

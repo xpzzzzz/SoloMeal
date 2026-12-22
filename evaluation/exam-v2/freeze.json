@@ -1,0 +1,14 @@
+{
+  "version": "exam-v2",
+  "frozen_at": "2026-12-22",
+  "files": {
+    "evaluation/exam-v2/README.md": "b002f0bdb7b3a00e334fa2278109801ec16947f6f7cf2f77d06314719c721438",
+    "evaluation/exam-v2/kitchens.json": "c552f19e0e39b4650c2e02fdbe67e38b43952bec3e0da141ff63d282768bbced",
+    "evaluation/exam-v2/practice.json": "81faa3d085c0ff5b5daf8be0982943fb2452e7b0455065acb98cc3c3ae8171c1",
+    "evaluation/exam-v2/selection.json": "e42a06f16b5b07c21504e4fcf6080d932be99f27a6e8635b9cd133e6db55d8a1",
+    "evaluation/exam-v2/sealed.json": "6f5de4d52e6b259fbffafa67bfed66c2606a40716f2d1acc990fe9b424f53dce",
+    "backend/scripts/exam_checks.py": "df04b660f831b069bf40f4c12f5bf725f7244a7637e76e3bc61f53bfd2b95fb7",
+    "backend/scripts/exam_kitchen.py": "13311a60f3c011de042aee114e8b94a0272befa568fa69418a849fbce987f2c0"
+  },
+  "amendments": []
+}

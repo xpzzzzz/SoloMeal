@@ -58,3 +58,9 @@
 # The nutrition reference subset and its generated library are checked by sha256 and by an
 # exact rebuild, so their bytes must not change on checkout.
 /backend/app/data/nutrition/** -text
+
+# The exam's questions, kitchens and grading rules are frozen by sha256 in
+# evaluation/exam-v2/freeze.json; a run that costs money refuses other bytes.
+/evaluation/exam-v2/** -text
+/backend/scripts/exam_checks.py -text
+/backend/scripts/exam_kitchen.py -text
