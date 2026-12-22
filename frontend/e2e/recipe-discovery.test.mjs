@@ -116,11 +116,8 @@ test('脚本生成三道候选：逐项定位错误、编辑保存后才入库�
     const page = await openPage(context, server.url);
     await signIn(page, user, PASSWORD);
     await openDiscovery(page);
-    await waitText(page, /根据现有食材和厨房偏好发现新菜/);
-    assert.match(
-      await page.evaluate(() => document.body.innerText),
-      /根据现有食材和厨房偏好发现新菜/,
-    );
+    await page.locator('section.panel[data-model="on"]').waitFor();
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /智能生成没打开/);
 
     await page.getByLabel('人数（留空用厨房偏好）').fill('2');
     await page.getByLabel('最多用时（分钟，留空用厨房偏好）').fill('20');
@@ -144,9 +141,10 @@ test('脚本生成三道候选：逐项定位错误、编辑保存后才入库�
       3,
       '一次生成应给出三道可编辑候选',
     );
-    assert.match(
-      await page.evaluate(() => document.body.innerText),
-      /本次条件：2 人、最多 20 分钟/,
+    assert.equal(
+      await page.locator('section.draft-editor[data-constraints="2 人、最多 20 分钟"]').count(),
+      3,
+      '候选记着这一批的条件',
     );
 
     // The unusable line must be reported on its own row, and must block confirmation.
@@ -170,7 +168,7 @@ test('脚本生成三道候选：逐项定位错误、编辑保存后才入库�
     await egg.getByLabel('食材', { exact: true }).fill('脚本土鸡蛋');
     assert.match(
       await page.evaluate(() => document.body.innerText),
-      /确认后将新建食材：脚本葱花（克）、脚本土鸡蛋（个）/,
+      /加入后会新建食材：脚本葱花（克）、脚本土鸡蛋（个）/,
     );
     assert.equal(
       await acceptOf(page, '脚本番茄鸡蛋面').isDisabled(),
@@ -355,8 +353,7 @@ test('确认第六批之前的草稿后，重新推荐仍带该批次保存的�
     assert.equal(await page.locator('details p').count(), 5, '历史列表只显示最近五条');
 
     const target = page
-      .locator('section.draft-editor')
-      .filter({ hasText: '本次条件：1 人、最多 15 分钟' })
+      .locator('section.draft-editor[data-constraints="1 人、最多 15 分钟"]')
       .filter({ hasText: '脚本番茄鸡蛋面' })
       .first();
     assert.equal(await target.count(), 1, '最早那一批的草稿仍在待核对列表里');
@@ -367,7 +364,7 @@ test('确认第六批之前的草稿后，重新推荐仍带该批次保存的�
     await waitText(page, /「脚本番茄鸡蛋面」已加入菜谱库/);
     assert.match(
       await page.evaluate(() => document.body.innerText),
-      /本次发现的条件（1 人、最多 15 分钟）/,
+      /按这次的条件（1 人、最多 15 分钟）推荐/,
     );
 
     const sent = page.waitForRequest(
@@ -403,7 +400,7 @@ test('未配置生成模型时生成入口关闭，仍可手工新建、校验�
     );
     await useTab(page, '发现菜谱');
     await loaded;
-    assert.match(await page.evaluate(() => document.body.innerText), /智能生成暂未开启/);
+    assert.match(await page.evaluate(() => document.body.innerText), /智能生成没打开/);
     assert.equal(
       await page.getByRole('button', { name: '生成候选', exact: true }).isDisabled(),
       true,

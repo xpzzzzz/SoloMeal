@@ -44,7 +44,7 @@ test('脚本识别需先同意发送，匹配后仍须人工核对且图片文�
     await page.getByRole('button', { name: '自动识别小票', exact: true }).click();
     assert.equal((await api.call(token, '/receipts')).data[0].parse_status, 'manual');
     await page.getByRole('button', { name: '发送图片并识别', exact: true }).click();
-    await waitText(page, /识别结果待人工核对/);
+    await waitText(page, /识别好了，请对照原图核对/);
     assert.equal(await page.getByLabel('对应食材').first().inputValue(), ingredient.id);
     assert.equal(await page.getByLabel('仍需核对').first().isChecked(), true);
     assert.equal(

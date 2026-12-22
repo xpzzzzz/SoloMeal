@@ -1,4 +1,6 @@
 import { receiptUnitProblem } from './receiptValidation';
+import { cookedAtText } from './homeText';
+import { placeText } from './inventoryText';
 import React, { useEffect, useRef, useState } from 'react';
 
 type Api = (path: string, method?: string, body?: unknown, key?: string) => Promise<any>;
@@ -142,15 +144,9 @@ export default function ReceiptPanel({
           <span>2 识别与核对</span>
           <span>3 确认入库</span>
         </div>
-        <p className="muted">
-          支持 PNG / JPEG，最大 5 MiB。识别后可以修改、补录或排除不入库的项目。
-        </p>
-        <p>
-          {capability.vision_enabled || capability.ocr_enabled
-            ? '可以自动识别，也可以照着原图填写。'
-            : '智能识别暂未开启，可以照着原图填写。'}
-          数量、单位或金额不明确时请留空，不按包装名称猜测。
-        </p>
+        {!capability.vision_enabled && !capability.ocr_enabled && (
+          <p className="muted">自动识别没打开，上传后照着原图填写就行。</p>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -295,7 +291,9 @@ function Editor({
   }, [row.version, dirty]);
   useEffect(() => {
     if (feedback) {
-      feedbackNode.current?.scrollIntoView({ block: 'nearest' });
+      // Centered, so a message at the end of a now shorter form never sits on the viewport's
+      // edge with a fraction of a pixel cut off.
+      feedbackNode.current?.scrollIntoView({ block: 'center' });
       feedbackNode.current?.focus({ preventScroll: true });
     }
   }, [feedback]);
@@ -306,36 +304,25 @@ function Editor({
     setLines(lines.map((line, i) => (i === n ? { ...line, ...patch } : line)));
   }
   return (
-    <section className="panel receipt-editor">
-      <h3>小票 · 版本 {row.version}</h3>
-      <small>
-        {row.created_at} ·{' '}
-        {row.status === 'draft'
-          ? '草稿，未入库'
-          : row.status === 'completed'
-            ? '已整单入库'
-            : '已取消'}
-      </small>
+    <section className="panel receipt-editor" data-version={row.version}>
+      <h3>小票 · {cookedAtText(row.created_at) || '刚刚上传'}</h3>
+      {row.status !== 'draft' && <small>{row.status === 'completed' ? '已入库' : '已取消'}</small>}
       <button className="secondary" disabled={busy} onClick={() => void onPreview()}>
         查看原图
       </button>
-      <p>
-        {row.status !== 'draft'
-          ? '已保存的核对记录'
-          : row.parse_status === 'parsed'
-            ? '识别结果待人工核对'
+      {row.status === 'draft' && (
+        <p>
+          {row.parse_status === 'parsed'
+            ? '识别好了，请对照原图核对'
             : row.parse_status === 'failed'
-              ? '识别失败或已中断，请手工补录'
-              : row.parse_status === 'queued'
-                ? '识别任务排队中；可以刷新查看，也可手工填写。'
-                : row.parse_status === 'retrying'
-                  ? '识别遇到临时故障，正在等待有限重试；也可手工填写。'
-                  : row.parse_status === 'parsing'
-                    ? '正在识别；可刷新查看结果，也可手工编辑，迟到结果不会覆盖修改。'
-                    : row.parse_status === 'discarded'
-                      ? '识别结果已丢弃，请继续手工核对'
-                      : '等待手工补录'}
-      </p>
+              ? '没认出来，请照着原图填写'
+              : row.parse_status === 'queued' || row.parse_status === 'retrying'
+                ? '正在排队识别，也可以先手工填写'
+                : row.parse_status === 'parsing'
+                  ? '正在识别，也可以先手工填写'
+                  : '照着原图填写下面的项目'}
+        </p>
+      )}
       {(visionEnabled || ocrEnabled) &&
         row.status === 'draft' &&
         row.version === 1 &&
@@ -387,21 +374,12 @@ function Editor({
         )}
       {row.recognition && (
         <>
-          <p>
-            {modeLabels[row.recognition.mode as Mode] || '识别'} ·{' '}
-            {row.recognition.path
-              .map((p: string) => (p === 'ocr' ? '本地文字' : p === 'vlm' ? '模型辅助' : p))
-              .join(' → ')}
-          </p>
           {row.recognition.conflicts?.length > 0 && (
             <p role="alert">
-              识别结果存在 {row.recognition.conflicts.length}{' '}
-              处冲突，请对照原图核对；不确定数量仍留空。
+              有 {row.recognition.conflicts.length} 处可能认错了，请对照原图看一下。
             </p>
           )}
-          {row.recognition.issues?.length > 0 && (
-            <p>存在低置信度、缺失或不明确字段，请逐项核对。</p>
-          )}
+          {row.recognition.issues?.length > 0 && <p>有些项目没认清，请逐项看一下。</p>}
           <details>
             <summary>文字识别与核对信息</summary>
             <ol>
@@ -505,43 +483,46 @@ function Editor({
                   />
                 </label>
               </div>
-              <div className="row">
-                <label>
-                  存放位置
-                  <input
-                    required
-                    maxLength={40}
-                    value={line.location ?? 'fridge'}
-                    onChange={(e) => edit(n, { location: e.target.value })}
-                  />
-                </label>
-                <label>
-                  到期日期
-                  <input
-                    type="date"
-                    value={line.expires_on || ''}
-                    onChange={(e) =>
-                      edit(n, {
-                        expires_on: e.target.value || null,
-                        expiry_source: e.target.value ? 'user' : 'unknown',
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  日期来源
-                  <select
-                    disabled={!line.expires_on}
-                    value={line.expiry_source ?? 'unknown'}
-                    onChange={(e) => edit(n, { expiry_source: e.target.value })}
-                  >
-                    <option value="unknown">未知</option>
-                    <option value="user">用户填写</option>
-                    <option value="package">包装标注</option>
-                    <option value="estimate">估计</option>
-                  </select>
-                </label>
-              </div>
+              <details className="purchase-more">
+                <summary>存放和到期</summary>
+                <div className="row">
+                  <label>
+                    存放位置
+                    <input
+                      required
+                      maxLength={40}
+                      value={placeText(line.location ?? 'fridge')}
+                      onChange={(e) => edit(n, { location: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    到期日期
+                    <input
+                      type="date"
+                      value={line.expires_on || ''}
+                      onChange={(e) =>
+                        edit(n, {
+                          expires_on: e.target.value || null,
+                          expiry_source: e.target.value ? 'user' : 'unknown',
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    日期来源
+                    <select
+                      disabled={!line.expires_on}
+                      value={line.expiry_source ?? 'unknown'}
+                      onChange={(e) => edit(n, { expiry_source: e.target.value })}
+                    >
+                      <option value="unknown">未知</option>
+                      <option value="user">用户填写</option>
+                      <option value="package">包装标注</option>
+                      <option value="estimate">估计</option>
+                    </select>
+                  </label>
+                </div>
+              </details>
               {row.status === 'draft' && problems[n] && (
                 <p role="alert">
                   第 {n + 1} 项：{problems[n]}
@@ -615,9 +596,9 @@ function Editor({
       {confirming && !dirty && row.status === 'draft' && (
         <div role="group" aria-label="小票确认">
           <p>
-            将按以上已保存内容新增 {lines.filter((l) => !l.excluded).length} 个库存批次，排除{' '}
-            {lines.filter((l) => l.excluded).length}{' '}
-            项。请确认食材、数量、单位、日期来源和位置；个数须为整数，购买日期不推断到期日期。
+            入库 {lines.filter((l) => !l.excluded).length} 样食材
+            {lines.some((l) => l.excluded) && `，跳过 ${lines.filter((l) => l.excluded).length} 样`}
+            ？
           </p>
           <button
             disabled={busy || problems.some(Boolean)}
@@ -636,18 +617,10 @@ function Editor({
         </p>
       )}
       {row.status === 'draft' && problems.some(Boolean) && (
-        <p role="status">暂不能整单入库，请先修正上方标出的单位或数量问题，再保存草稿。</p>
+        <p role="status">先改好上面标出的单位或数量，再保存。</p>
       )}
       {row.result && <p>已新增 {row.result.batches.length} 个库存批次，可到库存页查看。</p>}
-      {dirty && <p>有未保存的修改；刷新或离开页面会丢失这些修改。</p>}
-      {row.parsed.items && (
-        <details>
-          <summary>原始结构化识别结果</summary>
-          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-            {JSON.stringify(row.parsed, null, 2)}
-          </pre>
-        </details>
-      )}
+      {dirty && <p>有改动还没保存。</p>}
     </section>
   );
 }

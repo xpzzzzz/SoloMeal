@@ -58,14 +58,14 @@ test(
       const accepted = await response.json();
       await page.getByRole('button', { name: '添加小票行', exact: true }).click();
       await page.getByLabel('小票名称').first().fill('人工未保存');
-      await waitText(page, /识别结果待人工核对/);
+      await waitText(page, /识别好了，请对照原图核对/);
       assert.equal(await page.getByLabel('小票名称').first().inputValue(), '人工未保存');
       assert.deepEqual((await api.call(token, '/inventory')).data, []);
       await page.getByRole('button', { name: '刷新小票记录', exact: true }).click();
       assert.equal(await page.getByLabel('小票名称').first().inputValue(), '人工未保存');
       await reloadSignedIn(page);
       await useTab(page, '小票录入');
-      await waitText(page, /识别结果待人工核对/);
+      await waitText(page, /识别好了，请对照原图核对/);
       assert.equal(await page.getByLabel('对应食材').first().inputValue(), ingredient.id);
       assert.equal(await page.getByLabel('数量（未知留空）').first().inputValue(), '6');
       assert.equal(await page.getByLabel('数量（未知留空）').nth(1).inputValue(), '');
