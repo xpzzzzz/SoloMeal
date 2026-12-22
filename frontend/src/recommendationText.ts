@@ -122,3 +122,48 @@ export function cardTags(candidate: any, nutritionTags: string[], scenario: stri
   const ordered = scenario === 'nutrition' ? [...nutrition, ...expiry] : [...expiry, ...nutrition];
   return ordered.slice(0, 2);
 }
+
+const UNIT_NAMES: Record<string, string> = { g: '克', ml: '毫升', piece: '个' };
+const amount = (value: unknown, unit: string) => `${Number(value)} ${UNIT_NAMES[unit] || unit}`;
+
+// What this meal uses, for the servings that were asked for.
+export function amountsLine(candidate: any): string {
+  return (candidate?.required_ingredients || [])
+    .map((i: any) => `${i.name} ${amount(i.quantity, i.unit)}`)
+    .join('、');
+}
+
+// One line per food to buy: how much is short, what whole packs come to, and whose price it is.
+export function purchaseLines(candidate: any): string[] {
+  return (candidate?.shopping || []).map((i: any) => {
+    const short = `${i.name}缺 ${amount(i.missing_quantity, i.unit)}`;
+    if (i.price_status === 'estimate')
+      return (
+        `${short}，买 ${i.packages} 包共 ${amount(i.purchase_quantity, i.unit)}，` +
+        `约 ¥${Number(i.estimated_cost)}（${i.source}，${i.observed_on}）`
+      );
+    return `${short}，${i.price_status === 'stale' ? '报价过期了' : '还没有报价'}`;
+  });
+}
+
+// The dishes a finished assistant run shows. The server names them by id; their facts are read
+// from the query result stored with the run. Runs from before the cards have none.
+export function recommendedDishes(run: any): { cards: any[]; rest: any[]; result: any } {
+  const chosen: unknown = run?.result?.cards;
+  const result = (run?.events || []).find((e: any) => e.step === run?.result?.source_step)?.result;
+  const all: any[] = result?.candidates || [];
+  if (!Array.isArray(chosen) || !all.length) return { cards: [], rest: [], result };
+  return {
+    cards: chosen.map((id) => all.find((c) => c.recipe.id === id)).filter(Boolean),
+    rest: all.filter((c) => !chosen.includes(c.recipe.id)),
+    result,
+  };
+}
+
+// A conversation can be opened again days later; its cards then show the stock of that day.
+export function oldResultText(asOf: unknown, now: Date): string {
+  const day = Date.parse(String(asOf || ''));
+  if (!Number.isFinite(day) || now.getTime() - day < 2 * 86400000) return '';
+  const [, month, date] = String(asOf).split('-').map(Number);
+  return `这是 ${month} 月 ${date} 日的推荐，库存可能已经变了，再问一次更准。`;
+}

@@ -700,6 +700,17 @@ export default function App() {
             api={api}
             token={token}
             onChanged={refresh}
+            onCook={(c) =>
+              setCookingStart({
+                recipe: c.recipe,
+                servings: c.servings,
+                includeOptional: c.include_optional,
+              })
+            }
+            onAdd={(c) => {
+              addToBasket(c.recipe, c.servings, c.include_optional);
+              setTab('shopping');
+            }}
             hideEnergy={nutrition.enabled && nutrition.hide_energy}
           />
         )}

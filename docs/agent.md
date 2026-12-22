@@ -118,3 +118,24 @@ A026的冻结oracle（expected_action=recommend_meal、servings=3）与它保留
 ## 推荐回答与可执行状态（2026-09-16）
 
 成功recommend_meal为本轮最后工具时，服务端recommendation-response-v1生成最终message及逐菜next_actions，原模型回答保留为model_message；source_step绑定工具证据。仅库存足够、无缺料且预算通过才建议请求预览；实际预览/确认仍重新校验。其他工具回答与后续失败不套用这一模板。页面展示message，后续历史也继承实际展示内容；模型原文须另行评审，不能把模板正确率当模型语义提升。范围和测试见[验证报告](validation/recommendation-response-0916.md)。
+
+## 模型看到的查询结果、推荐卡片和用量记录（2026-12-22）
+
+**存的和给模型看的分开。** 工具结果仍完整存进 `tool_executions.result`，页面卡片和评测都读它；发给模型的是 `services/model_view.py` 整理出的短版本，取代之前「整份结果直接放进消息」的做法。之前一道候选菜约 4300 字符，菜谱一多就撞上 6 万字符上限，开新对话也没用。
+
+- `recommend_meal`：排在前面的 5 道给出用量、缺料、价格、用时和快到期的食材，用户点名的菜即使排在后面也给详情；其余候选只列菜名、用时和缺的食材；被排除的菜带上菜名和原因。
+- `get_inventory`：不含已用完的批次，按到期日从早到晚排；食材目录带 `in_stock`（未过期的合计）。
+- `list_recipes`：不超过 5 道时给用量和步骤，更多时只给目录。
+- `get_inventory` 和 `list_recipes` 多了可选参数 `query`，按名称或别名只查一样；没有匹配时返回全部，并注明没有匹配。
+- 单个结果最多 2 万字符，超出时从列表末尾截断并写明还有多少条没列出。一次对话超过 6 万字符时，先省略最早的查询结果，仍放不下才返回 `CONTEXT_LIMIT`。
+
+**推荐回答 `recommendation-response-v2`。** 取代 2026-09-16 的整段模板。模型在推荐后只写一到两句，`services/recommendation_reason.py` 逐项核对：菜名、食材、数字、日期、缺不缺料、花多少钱都要能在这次查询里找到，也不能说已经入库、下单这类没有发生的事。通过就显示模型的话（`reason_source` 为 `model`），任何一项对不上就换成由同一份结果写出的一句话（`rules`）。模型原文始终留在 `model_message`。
+
+- `result.cards` 是要展示的菜谱 id，最多 3 道：模型点名了哪几道就显示哪几道，没点名就取前 3。卡片内容全部来自查询结果。
+- `result.message` 是这句话加上编号的菜名列表，用来给后续对话当历史，这样「第二道」能对上号。
+- 卡片上的按钮只打开已有的做饭或采购页面，不新增写入路径；做饭、入库仍要用户确认。
+- 旧的运行记录没有 `cards`，照原样显示。
+
+**每次运行记录用量。** `agent_runs` 新增 `model_name`、`prompt_version`、`prompt_tokens`、`completion_tokens`（迁移 `c5e1f7a92d38`），逐轮累加；失败、超时返回和用户中途取消的那一轮也计入，因为服务商同样收费。值来自服务商返回的 usage，没有返回时记 0；接口在 `usage` 字段返回，页面不显示。
+
+提示词版本为 `solomeal-agent-v22`，只改了和以上三点直接相关的句子。它还没有用真实模型评测过，验证范围见[报告](validation/agent-large-kitchen-1222.md)。

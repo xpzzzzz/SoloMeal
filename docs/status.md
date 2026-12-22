@@ -13,7 +13,7 @@
 | 后端工程增强 M0～M5 | 完成 | 推荐与首页 SQL 批量化、PaddleOCR + 视觉模型三种识别模式、Celery/RabbitMQ 异步小票任务、联合备份恢复；见 [交付说明](history/backend-engineering-delivery-1015.md) |
 | 主动提醒 M1 | 完成 | 临期、采购滞留和营养缺口（需单独打开）信号、首页提醒与恢复、定时 tick；见 [主动提醒](proactivity.md) |
 | Mem0 长期偏好 | 完成，默认关闭 | 见 [Mem0 集成说明](mem0-personalization.md) |
-| 单 Agent 助手 | 完成，默认关闭 | 效果评测未达门槛，见下方缺口 2 |
+| 单 Agent 助手 | 完成，默认关闭 | 菜谱多（试到 80 道）或库存记录多时不再失败，推荐改成卡片加一句核对过的理由（[记录](validation/agent-large-kitchen-1222.md)）；效果评测未达门槛，见下方缺口 2 |
 | 用户视角走查 | 2026-12-10 一轮完成 | 新用户从注册走到做饭、营养、采购和手机端，修了 14 处，随后补完剩下的 4 处；见 [走查报告](validation/ux-walkthrough-1210.md)、[补做记录](validation/ux-walkthrough-followup-1210.md) |
 | 界面简化 | 三轮完成（2026-12-22） | 首页只留推荐、营养、要处理，推荐卡片改成插画加菜名，营养入口常驻导航（[第一轮](validation/ui-simplification-1222.md)）；库存改成带小图的食材卡片，菜谱库、采购、营养、做饭、设置、用餐记录去掉说明文字，次要字段收起（[第二轮](validation/ui-simplification-round2-1222.md)）；小票录入和发现菜谱去掉说明和版本号（[第三轮](validation/ui-simplification-round3-1222.md)） |
 | 个人营养助手 | P0～P2 完成，默认关闭 | 参考库、食材营养设置、菜谱每份营养、每日目标、饮食记录、单日/近 7 天对照、营养页和首页块；推荐的「补营养」场景和营养标签、「加一样」、助手的营养工具（P2）；营养缺口的下午提醒（需单独打开）；每周食物类别提醒和按缺口补采购未做。见 [营养助手](nutrition.md)，验证见 [P0/P1 报告](validation/nutrition-assistant-1210.md)、[P2 报告](validation/nutrition-p2-1210.md)、[提醒报告](validation/nutrition-gap-reminder-1210.md) |

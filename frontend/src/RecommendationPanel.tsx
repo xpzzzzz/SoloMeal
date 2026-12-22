@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { SessionChangedError } from './session';
 import { timeLabel } from './personalTime';
-import { Icon, MoreActions, RecipeArt } from './ui';
+import { MoreActions } from './ui';
+import RecommendationCard from './RecommendationCard';
 import { methodName } from './cookingMethods';
 import { NO_HISTORY, type Api } from './kitchen';
 import NutritionAddons from './NutritionAddons';
@@ -10,8 +11,6 @@ import {
   cardTags,
   emptyView,
   equipmentButton,
-  minutesLine,
-  needsLine,
   priceLine,
   reasonLine,
   stockLine,
@@ -367,41 +366,12 @@ export default function RecommendationPanel({
                   nutritionOk ? fitTags(c.nutrition, hideEnergy) : [],
                   scenario,
                 );
-                const minutesText = minutesLine(c.time_estimate),
-                  needs = needsLine(c);
                 return (
-                  <article className="recommendation-card" key={c.recipe.id}>
-                    <RecipeArt
-                      names={(c.recipe.ingredients || []).map((i: any) => i.name).join('、')}
-                    />
-                    <div className="card-body">
-                      <h3>
-                        {c.recipe.name}
-                        {Number(c.servings) !== 1 && ` · ${c.servings} 人份`}
-                      </h3>
-                      <p className="card-meta">
-                        {minutesText && (
-                          <span>
-                            <Icon name="clock" />
-                            {minutesText}
-                          </span>
-                        )}
-                        {needs && (
-                          <span className={c.can_cook_now ? 'ready' : 'missing'}>
-                            <Icon name={c.can_cook_now ? 'check' : 'cart'} />
-                            {needs}
-                          </span>
-                        )}
-                      </p>
-                      {tags.length > 0 && (
-                        <p className="card-tags">
-                          {tags.map((tag) => (
-                            <span className="tag" key={tag}>
-                              {tag}
-                            </span>
-                          ))}
-                        </p>
-                      )}
+                  <RecommendationCard
+                    key={c.recipe.id}
+                    candidate={c}
+                    tags={tags}
+                    fold={
                       <details className="card-why">
                         <summary>为什么推荐</summary>
                         <p className="time-estimate">{timeLabel(c.time_estimate)}</p>
@@ -441,7 +411,8 @@ export default function RecommendationPanel({
                           <li>{reasonLine(c, scenario)}</li>
                         </ul>
                       </details>
-                    </div>
+                    }
+                  >
                     <div className="recommendation-actions">
                       <button disabled={busy} onClick={() => onCook(c)}>
                         开始做饭
@@ -509,7 +480,7 @@ export default function RecommendationPanel({
                         }}
                       />
                     )}
-                  </article>
+                  </RecommendationCard>
                 );
               })}
             </div>
