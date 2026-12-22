@@ -103,7 +103,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
 
     await page.getByRole('heading', { name: '今天做点什么', exact: true }).waitFor();
     assert.equal(await page.locator('.home').count(), 1, '登录后应停在今天首页');
-    await waitText(page, /鸡蛋 · 5(\.0+)? 个 · \d{4}-\d{2}-\d{2}[^\n]*\n三天内到期/);
+    await waitText(page, /鸡蛋 · 5 个 · \d{4}-\d{2}-\d{2}[^\n]*\n三天内到期/);
     assert.match(
       await page.evaluate(() => document.body.innerText),
       /共 1 项需要处理：已过期 0 项，三天内到期 1 项。/,

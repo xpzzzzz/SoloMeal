@@ -113,7 +113,7 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
       /共 2 项需要处理：已过期 0 项，三天内到期 2 项。/,
       '优先处理按服务端聚合重读',
     );
-    assert.match(await page.evaluate(() => document.body.innerText), /挂面 · 150(\.0+)? 克/);
+    assert.match(await page.evaluate(() => document.body.innerText), /挂面 · 150 克/);
     assert.deepEqual(
       requests.slice(before).filter((r) => !r.startsWith('GET /home')),
       [],

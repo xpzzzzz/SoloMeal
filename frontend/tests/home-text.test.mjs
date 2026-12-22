@@ -9,6 +9,7 @@ import {
   expiryTag,
   minutesText,
   newestFirst,
+  quantityText,
   recentSummary,
   recentText,
   READ_ONLY_SECTIONS,
@@ -46,6 +47,19 @@ test('attention rows keep the date and the relative day together', () => {
     attentionText({ name: '鸡蛋', quantity: null, unit: 'piece', expires_on: null }),
     '鸡蛋 · — 个 · 未填写 到期日期未知',
   );
+  // The server's three decimals read the way the inventory page shows them.
+  assert.equal(
+    attentionText({
+      name: '熟米饭',
+      quantity: '300.000',
+      unit: 'g',
+      expires_on: '2026-12-11',
+      days_left: 1,
+    }),
+    '熟米饭 · 300 克 · 2026-12-11 明天到期',
+  );
+  assert.equal(quantityText('12.500', 'g'), '12.5 克');
+  assert.equal(quantityText('6', 'piece'), '6 个');
 });
 
 // The four shown rows are a truncation of a larger queue, so the copy has to say so.

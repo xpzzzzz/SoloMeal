@@ -141,11 +141,4 @@ export function MoreActions({
   );
 }
 
-export function openSection(id: string) {
-  requestAnimationFrame(() => {
-    const element = document.getElementById(id);
-    if (element instanceof HTMLDetailsElement) element.open = true;
-    element?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    element?.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
-  });
-}
+export { openSection } from './openSection';
