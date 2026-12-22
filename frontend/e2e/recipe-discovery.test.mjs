@@ -193,11 +193,13 @@ test('脚本生成三道候选：逐项定位错误、编辑保存后才入库�
     await page.getByRole('button', { name: '用当前条件重新推荐', exact: true }).click();
     await waitText(page, /我的菜谱/);
     await waitText(page, /脚本番茄鸡蛋面 · 2 人份/);
+    const card = page.locator('.recommendation-card', { hasText: '脚本番茄鸡蛋面' });
     assert.match(
-      await page.evaluate(() => document.body.innerText),
-      /需采购1种食材：脚本土鸡蛋 2个/,
+      await card.locator('.card-meta').innerText(),
+      /缺脚本土鸡蛋$/,
       '缺料应转为补购提示而不是丢掉候选',
     );
+    assert.match(await card.locator('.card-why').textContent(), /需采购1种食材：脚本土鸡蛋 2个/);
 
     await openDiscovery(page);
     await editor(page, '脚本青菜汤饭')

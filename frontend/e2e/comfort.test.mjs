@@ -36,6 +36,7 @@ for (const mobile of [false, true])
       const primary = page.getByRole('navigation', { name: '主导航' });
       assert.deepEqual(await primary.getByRole('button').allInnerTexts(), [
         '今天',
+        '营养',
         '食材库存',
         '我的菜谱',
         '报价与采购',

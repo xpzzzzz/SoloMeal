@@ -69,7 +69,7 @@ export default function NutritionSettings({
     <section className="panel nutrition-settings">
       <h2>营养目标</h2>
       <p className="muted">
-        按食材的参考数据估算每天吃了多少营养，只作日常参考，不是医疗或营养建议。打开后侧栏会出现「营养」。
+        按食材的参考数据估算每天吃了多少营养，只作日常参考，不是医疗或营养建议。打开后「营养」页会显示每天的记录和进度。
       </p>
       <form
         onSubmit={(e) => {

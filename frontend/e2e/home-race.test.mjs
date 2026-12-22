@@ -4,7 +4,9 @@ import {
   desktopContext,
   launchBrowser,
   makeApi,
+  clickAction,
   openPage,
+  reveal,
   signIn,
   signUp,
   startFixture,
@@ -12,7 +14,7 @@ import {
   waitText,
 } from './support.mjs';
 
-// 刷新今天 re-reads the three list blocks only, so a scenario the user switched to keeps its
+// 刷新今天 re-reads the list blocks only, so a scenario the user switched to keeps its
 // own conditions and results instead of falling back to the aggregate's default scene.
 test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服务端', async () => {
   const server = process.env.F8_PREVIEW_URL
@@ -75,7 +77,7 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
     await useTab(page, '我的菜谱');
     await useTab(page, '今天');
     await page.getByRole('heading', { name: '今天做点什么', exact: true }).waitFor();
-    await waitText(page, /本次推荐依据/);
+    await page.locator('.recommendation-card').first().waitFor();
     assert.ok((await page.locator('.recommendation-card').count()) > 0, '首页聚合直接带出前三条');
     assert.deepEqual(
       requests.filter((r) => r.startsWith('POST /recommendations') || r.startsWith('POST /agent')),
@@ -84,7 +86,7 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
     );
     assert.equal(await page.getByLabel('推荐场景').inputValue(), 'default');
 
-    await page.getByLabel('推荐场景').selectOption('quick');
+    await (await reveal(page.getByLabel('推荐场景'))).selectOption('quick');
     assert.equal(await page.locator('.recommendation-card').count(), 0, '换场景即清空上次结果');
     await call(
       '/inventory',
@@ -108,12 +110,9 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
       0,
       '刷新不把默认场景的结果塞回来',
     );
-    assert.match(
-      await page.evaluate(() => document.body.innerText),
-      /共 2 项需要处理：已过期 0 项，三天内到期 2 项。/,
-      '优先处理按服务端聚合重读',
-    );
-    assert.match(await page.evaluate(() => document.body.innerText), /挂面 · 150 克/);
+    await page.locator('.home-attention li').nth(1).waitFor();
+    assert.equal(await page.locator('.home-attention li').count(), 2, '要处理按服务端聚合重读');
+    assert.match(await page.locator('.home-todo').innerText(), /挂面 150 克\s+明天到期/);
     assert.deepEqual(
       requests.slice(before).filter((r) => !r.startsWith('GET /home')),
       [],
@@ -123,7 +122,7 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
     const pending = page.waitForResponse(
       (r) => r.url().endsWith('/recommendations') && r.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: '生成本餐推荐', exact: true }).click();
+    await clickAction(page, '生成本餐推荐');
     const sent = (await pending).request().postDataJSON();
     assert.equal(sent.scenario, 'quick');
     assert.equal(sent.max_minutes, 20, '快速做仍按20分钟上限');

@@ -646,17 +646,6 @@ input[type='checkbox'] {
 }
 
 /* Each home block reads on its own, so a wrapped row keeps one block from widening the page. */
-.home-head {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.home-head .row {
-  flex-wrap: wrap;
-}
-.home-head .row > button {
-  flex: 1 1 140px;
-}
 .home-start .row {
   flex-wrap: wrap;
 }
@@ -685,13 +674,11 @@ input[type='checkbox'] {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.home-shopping li,
-.home-recent li {
+.home-shopping li {
   display: block;
   padding: 0;
 }
-.home-shopping button,
-.home-recent button {
+.home-shopping button {
   width: 100%;
   text-align: left;
   white-space: normal;

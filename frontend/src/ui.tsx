@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { dishKinds, TONES, type Kind } from './dishArt';
 
 const paths: Record<string, string> = {
   today: 'M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7',
@@ -15,6 +16,9 @@ const paths: Record<string, string> = {
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3',
   leaf: 'M4 20c0-9 4-14 16-16 0 12-5 16-12 16M4 20 15 9',
   spark: 'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  cart: 'M3 4h2l2.4 11h10.2L20 8H6.4M9 20h.01M17 20h.01',
 };
 
 export function Icon({ name }: { name: string }) {
@@ -34,71 +38,30 @@ export function Icon({ name }: { name: string }) {
   );
 }
 
-// Decorative ingredient illustrations work for saved and newly created recipes alike.
+// A picture of the dish drawn from its ingredients: a plate with up to three foods on it. It
+// works for saved, imported and newly typed recipes alike, with no image files to fetch.
 export function RecipeArt({ names = '', compact = false }: { names?: string; compact?: boolean }) {
-  const tomato = names.includes('番茄') || names.includes('西红柿');
-  const egg = !tomato && (names.includes('蛋') || names.includes('饭'));
+  const kinds = dishKinds(names.split(/[、,，]/));
+  const spots = SPOTS[kinds.length] || SPOTS[1];
   return (
     <div
-      className={
-        'recipe-art ' +
-        (tomato ? 'art-tomato' : egg ? 'art-egg' : 'art-greens') +
-        (compact ? ' compact' : '')
-      }
+      className={'recipe-art art-' + kinds[0] + (compact ? ' compact' : '')}
+      style={{ background: TONES[kinds[0]] }}
       aria-hidden="true"
+      data-kinds={kinds.join(' ')}
     >
       <svg viewBox="0 0 300 155" fill="none">
-        <ellipse cx="150" cy="132" rx="67" ry="8" fill="#233f3020" />
-        <ellipse cx="150" cy="80" rx="79" ry="58" fill="#fffaf1" />
-        <ellipse cx="150" cy="80" rx="63" ry="45" stroke="#d8d9c8" strokeWidth="1.5" />
-        {tomato ? (
-          <>
-            <circle cx="132" cy="77" r="25" fill="#db6b4c" />
-            <circle cx="172" cy="91" r="24" fill="#ea8961" />
-            <path d="m125 53 7 8 8-9-3 10 12 2-13 3-4 9-4-10-10-3 11-2z" fill="#50785c" />
-            <path d="m168 68 4 10 9-5-5 9 8 5-12-1-7 7 2-11-7-6 10 2z" fill="#50785c" />
-            <ellipse cx="119" cy="86" rx="3" ry="7" fill="#f4a086" />
-            <path
-              d="M107 103q17 20 35 2M168 57q17-12 30 6"
-              stroke="#76966b"
-              strokeWidth="7"
-              strokeLinecap="round"
-            />
-          </>
-        ) : egg ? (
-          <>
-            <path
-              d="M112 57c10-15 28-15 36-6 23-8 43 7 40 22 20 20 4 41-18 40-19 14-31-1-46-2-27 0-33-25-15-36-4-7-2-13 3-18"
-              fill="#efe3c4"
-            />
-            <path
-              d="M116 61c8-13 24-12 31-3 21-7 36 4 34 17 17 15 3 34-17 32-17 12-25-2-40-1-22-2-28-22-11-31-2-6-2-10 3-14"
-              fill="#fff"
-            />
-            <circle cx="150" cy="82" r="19" fill="#e9b751" />
-            <ellipse cx="145" cy="76" rx="7" ry="4" fill="#f9d68b" />
-            <path
-              d="m105 95 5 3m77-32 5 3m-15 46 5-3"
-              stroke="#668364"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-          </>
-        ) : (
-          <>
-            <path
-              d="M117 66c-23-8-23 27 2 38 21-15 22-36-2-38M156 54c-21-10-30 20-7 42 23-10 35-36 7-42M180 71c24-6 23 29-3 38-18-18-19-33 3-38"
-              fill="#789a6d"
-            />
-            <path d="m116 77 7 28m32-42-4 36m31-18-12 27" stroke="#c4d5ab" strokeWidth="2" />
-            <path
-              d="m137 102 15 7m12-11 9 8"
-              stroke="#e6b868"
-              strokeWidth="9"
-              strokeLinecap="round"
-            />
-          </>
-        )}
+        <ellipse cx="150" cy="134" rx="72" ry="8" fill="#233f3018" />
+        <ellipse cx="150" cy="80" rx="82" ry="60" fill="#fffaf1" />
+        <ellipse cx="150" cy="80" rx="66" ry="47" stroke="#e2e0cf" strokeWidth="1.5" />
+        {kinds.map((kind, n) => (
+          <g
+            key={kind}
+            transform={`translate(${spots[n][0]} ${spots[n][1]}) scale(${spots[n][2]})`}
+          >
+            {FOODS[kind]}
+          </g>
+        ))}
         <path
           d="M241 48v29m-7-29v16q7 9 14 0V48m-7 28v43M60 47v72m0-72c-12 7-12 26 0 30"
           stroke="#54765d"
@@ -109,6 +72,174 @@ export function RecipeArt({ names = '', compact = false }: { names?: string; com
     </div>
   );
 }
+
+// Where each food sits on the plate, by how many there are: x, y and size.
+const SPOTS: Record<number, [number, number, number][]> = {
+  1: [[150, 80, 1.3]],
+  2: [
+    [126, 82, 0.95],
+    [176, 78, 0.95],
+  ],
+  3: [
+    [124, 70, 0.8],
+    [176, 70, 0.8],
+    [150, 101, 0.8],
+  ],
+};
+
+// Each food is drawn around (0, 0) within a radius of about 30.
+const FOODS: Record<Kind, ReactNode> = {
+  tomato: (
+    <>
+      <circle cx="-6" cy="4" r="20" fill="#db6b4c" />
+      <circle cx="12" cy="-4" r="17" fill="#ea8961" />
+      <path d="m-8-18 5 6 6-6-2 8 9 2-10 2-3 7-3-8-8-2 8-2z" fill="#50785c" />
+      <ellipse cx="-16" cy="2" rx="3" ry="6" fill="#f4a086" />
+    </>
+  ),
+  egg: (
+    <>
+      <path
+        d="M-26-6c6-16 22-20 32-12 16-4 26 8 22 20 8 14-4 26-20 24-14 8-26 0-34-6-10-8-8-20 0-26"
+        fill="#fff"
+        stroke="#efe3c4"
+        strokeWidth="2"
+      />
+      <circle cx="0" cy="2" r="11" fill="#e9b751" />
+      <ellipse cx="-3" cy="-2" rx="4" ry="2.5" fill="#f9d68b" />
+    </>
+  ),
+  greens: (
+    <>
+      <path d="M-24-2c-14-14 6-30 14-8-2 12-8 16-14 8" fill="#789a6d" />
+      <path d="M-4-20c-8-14 16-16 12 2-4 10-10 10-12-2" fill="#8aab79" />
+      <path d="M14 0c8-16 28-4 12 12-10 4-16-2-12-12" fill="#6b8f62" />
+      <path d="M-8 6c4 12 24 16 18 26-12 2-22-10-18-26" fill="#90b27e" />
+      <path d="m-18-6 6 8m6-18 2 8m16 6-6 8" stroke="#c4d5ab" strokeWidth="2" />
+    </>
+  ),
+  noodle: (
+    <>
+      <ellipse cx="0" cy="4" rx="28" ry="20" fill="#f1dca6" />
+      <path
+        d="M-22-2q6-6 12 0t12 0 12 0 10 0M-24 6q6-6 12 0t12 0 12 0 12 0M-20 14q6-6 12 0t12 0 12 0 8 0"
+        stroke="#d9b56a"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  rice: (
+    <>
+      <ellipse cx="0" cy="4" rx="27" ry="19" fill="#fbf8ef" stroke="#ece5cf" strokeWidth="2" />
+      <path
+        d="m-14-2 4 1m4-7 4 1m6 4 4 1m-24 9 4 1m10 2 4 1m8-5 4 1m-8-12 4 1"
+        stroke="#ddd3b4"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  bread: (
+    <>
+      <path d="M-22 18v-22c-8-4-6-20 8-20h28c14 0 16 16 8 20v22z" fill="#d9a35f" />
+      <path d="M-17 14v-20c-6-3-4-14 6-14h22c10 0 12 11 6 14v20z" fill="#f6e3b8" />
+    </>
+  ),
+  meat: (
+    <>
+      <path
+        d="M-24 0c-4-14 12-22 24-18 14-6 28 6 22 20 2 14-14 20-26 16-12 4-24-4-20-18"
+        fill="#c8705a"
+      />
+      <path
+        d="M-14-4q10-6 20 0t14 4M-12 8q10-4 22 2"
+        stroke="#e8a891"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  fish: (
+    <>
+      <path d="M-26 0c10-16 34-18 44 0-10 18-34 16-44 0z" fill="#f0a46a" />
+      <path d="m18 0 12-12v24z" fill="#e48d55" />
+      <circle cx="-14" cy="-3" r="2.5" fill="#5b4636" />
+      <path
+        d="M-4-8q4 8 0 16M4-9q4 9 0 18"
+        stroke="#f6c49b"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  tofu: (
+    <>
+      <rect
+        x="-26"
+        y="-12"
+        width="22"
+        height="22"
+        rx="4"
+        fill="#f7efd6"
+        stroke="#e1d3ad"
+        strokeWidth="2"
+      />
+      <rect
+        x="2"
+        y="-18"
+        width="22"
+        height="22"
+        rx="4"
+        fill="#f7efd6"
+        stroke="#e1d3ad"
+        strokeWidth="2"
+      />
+      <rect
+        x="-8"
+        y="6"
+        width="22"
+        height="22"
+        rx="4"
+        fill="#f3e8c8"
+        stroke="#e1d3ad"
+        strokeWidth="2"
+      />
+    </>
+  ),
+  mushroom: (
+    <>
+      <path d="M-24 0c0-16 12-24 24-24s24 8 24 24z" fill="#a8784f" />
+      <path d="M-8 0h16l-2 20h-12z" fill="#efe2c8" />
+      <circle cx="-8" cy="-12" r="3" fill="#c99c72" />
+      <circle cx="8" cy="-8" r="2.5" fill="#c99c72" />
+    </>
+  ),
+  root: (
+    <>
+      <rect x="-24" y="-14" width="20" height="18" rx="5" fill="#e9a24a" />
+      <rect x="4" y="-16" width="20" height="18" rx="5" fill="#dfb766" />
+      <rect x="-10" y="6" width="20" height="18" rx="5" fill="#eeb15a" />
+    </>
+  ),
+  dairy: (
+    <>
+      <path d="M-14-22h28l-4 44h-20z" fill="#fff" stroke="#cfd9e4" strokeWidth="2.5" />
+      <path d="M-12-8h24l-3 28h-18z" fill="#f4f7fb" />
+    </>
+  ),
+  generic: (
+    <>
+      <path d="M-26 6c0-18 52-18 52 0 0 12-12 18-26 18s-26-6-26-18z" fill="#f1e5c8" />
+      <path
+        d="M-14 2q4-6 8 0m6-4q4-6 8 0m6 4q4-6 8 0"
+        stroke="#d6c398"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+};
 
 export function MoreActions({
   children,

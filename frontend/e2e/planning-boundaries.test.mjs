@@ -8,6 +8,7 @@ import {
   makeApi,
   openPage,
   openPreferences,
+  reveal,
   shot,
   signUp,
   startFixture,
@@ -49,8 +50,9 @@ test('无可行菜谱、未知补购预算和旧方案确认均在页面解释�
     await page.getByRole('button', { name: '保存偏好' }).click();
     assert.equal((await saved).status(), 200);
     await useTab(page, '我的菜谱');
-    await page.getByLabel('本次补购预算（元，可留空）').fill('10');
-    await page.getByRole('button', { name: '生成本餐推荐' }).click();
+    await (await reveal(page.getByLabel('本次补购预算（元，可留空）'))).fill('10');
+    await clickAction(page, '生成本餐推荐');
+    await reveal(page.locator('.recommendation-card .card-why'));
     await waitText(page, /还没有这些食材的报价，估不出要花多少钱/);
     await clickAction(page, '保存这餐方案');
     await waitText(page, /已保存方案/);

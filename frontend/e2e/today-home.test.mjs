@@ -103,27 +103,22 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
 
     await page.getByRole('heading', { name: '今天做点什么', exact: true }).waitFor();
     assert.equal(await page.locator('.home').count(), 1, '登录后应停在今天首页');
-    await waitText(page, /鸡蛋 · 5 个 · \d{4}-\d{2}-\d{2}[^\n]*\n三天内到期/);
-    assert.match(
-      await page.evaluate(() => document.body.innerText),
-      /共 1 项需要处理：已过期 0 项，三天内到期 1 项。/,
-    );
-    await waitText(page, /首页番茄蛋 · 待买 1 项 · 共 1 项/);
-    assert.match(
-      await page.evaluate(() => document.body.innerText),
-      /还没有完成的用餐记录。/,
-      '没有记录时不能凭空出现历史',
-    );
+    // 要处理 puts what is about to expire and what is left to buy in one short list.
+    const todo = page.locator('.home-todo');
+    await waitText(page, /鸡蛋 5 个\s+2 天后到期/);
+    assert.equal(await todo.locator('.home-attention li').count(), 1);
+    await waitText(page, /首页番茄蛋：还要买 1 样/);
+    assert.equal(await page.locator('.home-recent').count(), 0, '首页不再列最近做过');
     assert.deepEqual(
       requests.filter((r) => r.startsWith('POST /recommendations') || r.startsWith('POST /agent')),
       [],
       '首页加载不得自动发起推荐或助手请求',
     );
 
-    await page.getByRole('button', { name: '生成本餐推荐', exact: true }).click();
-    await page.getByRole('heading', { name: '本次推荐依据', exact: true }).waitFor();
+    await clickAction(page, '生成本餐推荐');
     const eggCard = page.locator('.recommendation-card').filter({ hasText: '首页煮蛋' });
-    assert.match(await eggCard.innerText(), /现有库存足够，无需采购/);
+    await eggCard.waitFor();
+    assert.match(await eggCard.locator('.card-meta').innerText(), /食材齐了$/);
     const favorited = page.waitForResponse(
       (r) =>
         r.url().endsWith('/recipes/' + boil.id + '/feedback') && r.request().method() === 'PUT',
@@ -170,15 +165,6 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     assert.equal(Number((await call('/inventory'))[0].quantity), 4, '只有确认做饭才扣库存');
     assert.equal((await call('/shopping'))[0].status, 'draft', '做饭不应改动采购清单');
 
-    await useTab(page, '今天');
-    await waitText(page, /首页煮蛋 · \d{4}-\d{2}-\d{2} · 1 人份 · 12 分钟/);
-    await page.locator('.home-recent button').first().click();
-    await page.getByRole('heading', { name: '用餐记录', exact: true }).waitFor();
-    assert.equal(
-      await page.evaluate(() => document.activeElement?.id),
-      'meal-' + records[0].id,
-      '点击最近做过应聚焦那条记录',
-    );
     const row = page.locator('#meal-' + records[0].id);
     await row.getByRole('button', { name: '修改用时', exact: true }).click();
     await row.getByLabel('实际耗时（分钟，留空清除）').fill('9');
@@ -188,7 +174,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     assert.equal(Number((await call('/inventory'))[0].quantity), 4, '修改用时不碰库存');
 
     await useTab(page, '今天');
-    await waitText(page, /首页煮蛋 · \d{4}-\d{2}-\d{2} · 1 人份 · 9 分钟/, '刷新前保留已读内容');
+    await page.locator('.recommendation-card').first().waitFor();
     const before = requests.length;
     await page.getByRole('button', { name: '刷新今天', exact: true }).click();
     await waitText(page, /今天的数据已更新，推荐条件保持不变。/);
@@ -221,8 +207,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       [],
       '新账号看不到上一个账号的库存',
     );
-    assert.match(await page.evaluate(() => document.body.innerText), /三天内没有需要处理的食材。/);
-    assert.match(await page.evaluate(() => document.body.innerText), /没有待办采购清单。/);
+    await waitText(page, /没有快到期的食材，也没有要买的。/);
     await waitText(page, /先把厨房装起来/);
     const recommendations = page.locator('.home-recommendations');
     // With no recipes at all, the block says so rather than asking to check tools and time.
@@ -252,7 +237,6 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       [],
       '导入示例不生成采购清单',
     );
-    assert.match(await page.evaluate(() => document.body.innerText), /还没有完成的用餐记录。/);
     // The block is asked again after the import. A new kitchen has no tools saved, so it names
     // the ones the examples need and adds them in one press.
     await recommendations.getByText('缺少厨具：3道').waitFor();

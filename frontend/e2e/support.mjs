@@ -289,9 +289,9 @@ export async function useTab(page, name) {
   if ((await detail.count()) && !(await detail.first().evaluate((el) => el.open)))
     await detail.first().locator('summary').first().click();
   if (name === '我的菜谱') {
+    // Inside 调整条件, which folds away once there are cards.
     const options = page.locator('.recommendation-options');
-    if ((await options.count()) && !(await options.evaluate((el) => el.open)))
-      await options.locator('summary').first().click();
+    if (await options.count()) await reveal(options);
     const plans = page.locator('#saved-plans');
     if ((await plans.locator('.history-row').count()) && !(await plans.evaluate((el) => el.open)))
       await plans.locator('summary').first().click();
@@ -307,6 +307,16 @@ export async function clickAction(scope, name) {
   for (const summary of await action.locator('xpath=ancestor::details[not(@open)]/summary').all())
     await summary.click();
   await action.click();
+}
+
+// Opens every folded section around a control, by clicking the summaries a user sees, so a
+// field behind 调整条件 or a line behind 为什么推荐 can be used or read.
+export async function reveal(locator) {
+  await locator.first().waitFor({ state: 'attached' });
+  // Opening the outer fold changes which folds are still closed, so look again each time.
+  const closed = locator.first().locator('xpath=ancestor-or-self::details[not(@open)]/summary');
+  while (await closed.count()) await closed.first().click();
+  return locator;
 }
 
 // The panel re-reads preferences on every mount and the field is controlled, so a

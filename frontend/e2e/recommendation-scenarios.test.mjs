@@ -6,6 +6,7 @@ import {
   launchBrowser,
   makeApi,
   openPage,
+  reveal,
   signUp,
   startFixture,
   useTab,
@@ -84,6 +85,10 @@ test('F6 scenes, swap exhaustion/reset, constraints and read-only behavior', asy
     assert.equal(await page.getByLabel('本次用时上限（分钟）').inputValue(), '32');
     await panel.getByRole('button', { name: '生成本餐推荐', exact: true }).click();
     await panel.locator('.recommendation-card').first().waitFor();
+    // The card says what is missing; how much buying it costs waits behind 为什么推荐.
+    const first = panel.locator('.recommendation-card').first();
+    assert.match(await first.locator('.card-meta').innerText(), /^25 分钟\s*缺鸡蛋$/);
+    await reveal(first.locator('.card-why'));
     assert.match(await panel.innerText(), /还没有这些食材的报价，估不出要花多少钱/);
     assert.match(await panel.innerText(), /\d样食材家里(有\d样够用|都不够)/);
     assert.doesNotMatch(await panel.innerText(), /食材满足度|按食材行比例/);
