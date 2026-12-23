@@ -20,6 +20,7 @@ from ..schemas.agent_tools import (
     UndoChoiceInput,
 )
 from ..schemas.memory import SuggestMemoryInput
+from ..schemas.planning import AgentPlanningInput
 from . import stock_intake
 from .food_names import NameNotFound, covers, find_food, find_recipe
 from .nutrition import library
@@ -43,20 +44,22 @@ TOOLS = {
     "search_foods": (SearchFoodsInput, "查一种食物每 100 克的营养。"),
     "prepare_meal_log": (AteInput, "记录今天吃了什么。只填用户说的，不填营养数字；说不清吃了多少时由系统来问。"),
 }
+# Where the schema's own words are for other readers. A field that is not listed here is accepted
+# from older callers but not offered to the model.
 FIELDS = {
     "recommend_meal": {
-        "servings": "几个人吃", "max_minutes": "最多几分钟；不限时间填 480",
+        "servings": "几个人吃", "max_minutes": "最多几分钟；说不限时间填 480",
         "equipment": "用户说只能用某些厨具时，列出这些厨具",
-        "excluded_ingredients": "这次不吃的食材，如 鸡蛋、海鲜", "budget": "预算，元",
-        "include_optional": "要用可选配料才填 true", "uses": "一定要用到的食材，如 鸡胸肉、肉",
-        "ready_only": "只要食材齐全、现在就能做的菜时填 true"},
+        "excluded_ingredients": "这次不吃的，如 鸡蛋、海鲜；要写全，会替换上次的", "budget": "预算，元",
+        "uses": "一定要用到的食材，如 鸡胸肉、肉；每次都要填",
+        "ready_only": "只要食材齐全、现在就能做的菜时填 true；每次都要填",
+        "prefer": "用户这次最看重的一点", "include_optional": "要用可选配料才填 true",
+        "no_longer": "用户说不再限制的条件，如 budget"},
     "suggest_memory": {
         "category": "ingredient 食材，cooking_method 烹饪方式，time 用时",
         "target": "食材名；烹饪方式用 stir_fry steam boil stew bake pan_fry cold 之一；用时填分钟数",
         "polarity": "1 喜欢，-1 不喜欢", "source_quote": "用户这句话的原文，一字不改"},
 }
-# Accepted from older callers, not offered to the model.
-HIDDEN = {"recommend_meal": ("use_saved_quotes", "score_weights")}
 BY_ID = ("ingredient_id", "recipe_id", "cooking_id", "source")
 WORDED = ("prepare_inventory", "prepare_cooking", "prepare_undo", "propose_plan", "estimate_purchase",
           "prepare_meal_log")
@@ -82,10 +85,9 @@ def _shape(name, model):
     schema = model.model_json_schema()
     shape = _short(schema, schema.get("$defs", {}))
     shape.pop("description", None)
-    for field in HIDDEN.get(name, ()):
-        shape["properties"].pop(field)
-    for field, text in FIELDS.get(name, {}).items():
-        shape["properties"][field]["description"] = text
+    if name in FIELDS:  # In the order of the table, because a model fills the first fields first.
+        shape["properties"] = {field: {**shape["properties"][field], "description": text}
+                               for field, text in FIELDS[name].items()}
     return shape
 
 
@@ -187,11 +189,23 @@ def _similar(said, foods):
     return [name for name in names if set(said) & set(name)][:10]
 
 
+def with_conditions(name, args, stored):
+    """The arguments with what this conversation has already settled. Only what the model names
+    changes; null is its way to leave a field out, and no_longer the way to drop a condition."""
+    if name == "recommend_meal":
+        dropped = args.get("no_longer") if isinstance(args.get("no_longer"), list) else []
+        kept = {key: value for key, value in stored.items() if key not in dropped}
+        return {**kept, **{key: value for key, value in args.items() if value is not None}}
+    if name == "propose_plan" and not in_words(name, args) and isinstance(args.get("constraints", {}), dict):
+        return {**args, "constraints": {**stored, **args.get("constraints", {})}}
+    return args
+
+
 def conditions(name, args, stored):
     """The run's planning conditions after a successful recommend_meal or propose_plan."""
     if name == "recommend_meal":
-        return {key: value for key, value in args.items() if key not in ("uses", "ready_only")}
-    if "constraints" in args or not in_words(name, args):
+        return {key: value for key, value in args.items() if key in AgentPlanningInput.model_fields}
+    if not in_words(name, args):
         return args.get("constraints", {})
     return {**stored, **({"servings": args["servings"]} if args.get("servings") else {})}
 
@@ -218,6 +232,17 @@ def narrow(result, uses, ready_only):
         "uses": uses, "ready_only": ready_only, "uses_met": foods or not uses, "ready_met": ready or not ready_only}}
 
 
+def invalid(fields):
+    """The same for arguments that do not have the shape of the tool. It never repeats a value."""
+    texts = []
+    for field in fields:
+        name = next((part for part in reversed(field["location"]) if isinstance(part, str)), None)
+        texts.append("有不认识的参数" if name == "unknown_field" else
+                     f"{name or '参数'}{SHAPES.get(field['type'], '不符合要求')}")
+    problem = "；".join(dict.fromkeys(texts)) or "不是一个 JSON 对象"
+    return f"参数没通过检查：{problem}。改好以后重试，用户说过的条件一个都不能丢。"
+
+
 def why(error):
     """What the model should know about a refusal, in words it can pass on."""
     return getattr(error, "why", None) or _naming(error) or WHY.get(error.code) or error.message
@@ -235,6 +260,12 @@ def _naming(error):
             f"不是就告诉用户还没有，可以在{page}里加上。")
 
 
+SHAPES = {
+    "missing": "没有填", "int_type": "要写整数，不带引号", "bool_type": "要写 true 或 false，不带引号",
+    "list_type": "要写成数组", "string_type": "要写文字", "literal_error": "只能填列出的几种",
+    "greater_than_equal": "太小了", "less_than_equal": "太大了", "greater_than": "太小了",
+    "too_short": "不能是空的", "string_too_short": "不能是空的", "string_too_long": "太长了",
+}
 WHY = {
     "HISTORY_REQUIRED": "先用 get_cooking_history 查记录，再填列表里的序号。",
     "RECORD_NOT_FOUND": "没有这个序号的记录，对照刚查到的列表。",

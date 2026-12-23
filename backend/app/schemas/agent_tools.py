@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from pydantic import BeforeValidator, Field, model_validator
 
 from .food import Input, Label
-from .planning import AgentPlanningInput
+from .planning import AgentPlanningInput, PlanningInput
 
 NOTHING = ("", "null", "none", "无", "没有", "未知", "不知道", "没说", "未说明")
 
@@ -61,11 +61,23 @@ class StockUpInput(Input):
         min_length=1, max_length=20, description="用户这次提到的每一种食材，一种一项")
 
 
+# What the user cares about most this time, as the planner's own scenarios.
+PREFERENCES = {"先用掉快到期的": "clear_fridge", "快": "quick", "少买东西": "less_shopping",
+               "换换口味": "variety", "补营养": "nutrition"}
+
+
 class RecommendInput(AgentPlanningInput):
-    """The planner's conditions, and two that only narrow this one answer."""
+    """The planner's conditions, and what counts for this one answer only."""
 
     uses: list[Label] = Field(default_factory=list, max_length=10)
     ready_only: bool = Field(default=False, strict=True)
+    prefer: Literal[tuple(PREFERENCES)] | None = None
+    no_longer: list[Literal["servings", "max_minutes", "equipment", "excluded_ingredients", "budget"]] = Field(
+        default_factory=list, max_length=5)
+
+    def as_planning(self):
+        conditions = self.model_dump(include=set(AgentPlanningInput.model_fields))
+        return PlanningInput(**conditions, **({"scenario": PREFERENCES[self.prefer]} if self.prefer else {}))
 
 
 class CookInput(Input):

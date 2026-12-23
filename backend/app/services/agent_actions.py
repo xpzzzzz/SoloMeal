@@ -7,16 +7,34 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 
 from ..core.errors import AppError
-from ..models.food import CookingConsumption, CookingRecord, Ingredient, InventoryBatch
+from ..models.food import CookingConsumption, CookingRecord, Ingredient, InventoryBatch, Recipe
 from ..schemas.agent import AgentMealInput, UndoInput
 from ..schemas.food import BatchInput, CookingInput
 from ..schemas.planning import PlanningInput
 from . import food, plans
 from .planning import recommend
 from .quantities import required_quantities
+from .recommendation_reason import because
+from .spoken import NAMES, plain
 
 SCHEMAS = {"prepare_inventory": BatchInput, "prepare_cooking": CookingInput, "prepare_undo": UndoInput,
            "prepare_meal_log": AgentMealInput}
+
+
+class Refused(AppError):
+    """A refusal whose reason the assistant can pass on as it stands."""
+
+    def __init__(self, code, message, why):
+        super().__init__(409, code, message)
+        self.why = why
+
+
+def infeasible(db, user_id, result, recipe_id):
+    """Why the planner ruled out the dish that was asked for."""
+    row = next(row for row in result["rejected"] if row["recipe_id"] == recipe_id)
+    recipe = food.owned(db, Recipe, recipe_id, user_id)
+    reason = because(row, {"minutes": recipe.minutes}, result["constraints"])
+    return Refused("PLAN_INFEASIBLE", "Recipe does not satisfy current constraints", f"{recipe.name}{reason}。")
 
 
 def preview(db, user_id, name, body, constraints=None):
@@ -28,12 +46,15 @@ def preview(db, user_id, name, body, constraints=None):
                    "location": body.location, "expires_on": body.expires_on.isoformat() if body.expires_on else None}
     elif name == "prepare_cooking":
         recipe = food.recipe_view(db, user_id, body.recipe_id)
+        # The time limit and the equipment choose among dishes. Here the user has chosen one, and
+        # may well have cooked it already; what they do not eat still stands.
         request = PlanningInput.model_validate({**(constraints or {}), "servings": body.servings,
-                                                "include_optional": body.include_optional})
+                                                "include_optional": body.include_optional,
+                                                "max_minutes": 480, "equipment": recipe["equipment"]})
         options = recommend(db, user_id, request)
         candidate = next((c for c in options["candidates"] if c["recipe"]["id"] == str(body.recipe_id)), None)
         if candidate is None:
-            raise AppError(409, "PLAN_INFEASIBLE", "Recipe does not satisfy current constraints")
+            raise infeasible(db, user_id, options, str(body.recipe_id))
         if candidate["budget_status"] == "unknown":
             raise AppError(409, "BUDGET_UNKNOWN", "Budget cannot be verified")
         if body.plan_id:
@@ -45,8 +66,13 @@ def preview(db, user_id, name, body, constraints=None):
             if batch["expiry_status"] != "expired":
                 iid = batch["ingredient_id"]
                 available[iid] = available.get(iid, Decimal(0)) + Decimal(batch["quantity"])
-        if any(available.get(iid, Decimal(0)) < qty for iid, qty in needed.items()):
-            raise AppError(409, "INSUFFICIENT_STOCK", "Not enough usable inventory")
+        lines = {line["ingredient_id"]: line for line in recipe["ingredients"]}
+        short = [f"{lines[iid]['name']}还差{plain(qty - available.get(iid, Decimal(0)))}"
+                 f"{NAMES.get(lines[iid]['unit'], lines[iid]['unit'])}"
+                 for iid, qty in needed.items() if available.get(iid, Decimal(0)) < qty]
+        if short:
+            raise Refused("INSUFFICIENT_STOCK", "Not enough usable inventory",
+                          f"库存不够做{body.servings}份{recipe['name']}：{'、'.join(short)}。先买来入库，才能记录这次做饭。")
         display = {"action": "记录做饭", "name": recipe["name"], "servings": body.servings,
                    "ingredients": [{"name": line["name"], "quantity": str(needed[line["ingredient_id"]]),
                                     "unit": line["unit"]} for line in recipe["ingredients"]
@@ -71,6 +97,7 @@ def preview(db, user_id, name, body, constraints=None):
                  "batches": [{"id": b.id, "version": b.version, "archived": b.archived,
                               "quantity": str(b.quantity)} for b in batches]}
         display = {"action": "撤销做饭并恢复食材", "name": record.recipe_snapshot["name"],
+                   "cooked_at": record.created_at.isoformat(),
                    "ingredients": [{"name": food.owned(db, Ingredient, b.ingredient_id, user_id).name,
                                     "quantity": str(line.quantity),
                                     "unit": food.owned(db, Ingredient, b.ingredient_id, user_id).unit,

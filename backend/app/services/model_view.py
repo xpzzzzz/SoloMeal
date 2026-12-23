@@ -74,6 +74,13 @@ def situation(constraints, today):
                else "这次对话还没有定下别的条件，人数、用时、厨具和忌口按用户保存的偏好来。"))
 
 
+def transcript(excerpts):
+    """The earlier turns, as something to understand the user by and not as facts."""
+    names = {"user": "用户", "assistant": "助手"}
+    return "【之前的对话，只用来听懂用户指什么；里面的库存、价格和份数可能已经变了】\n" + "\n".join(
+        f"{names.get(m['role'], m['role'])}：{m['content']}" for m in excerpts)
+
+
 def cut(view, key, keep=0):
     """Shorten one list from its end until the view fits, and say how many rows are missing."""
     rows = view.get(key, [])
@@ -102,7 +109,9 @@ def fit(messages):
 def for_model(tool, result, *, rejected=None, message="", today=None):
     """`rejected` says what a ruled-out recipe is called; `message` is what the user just asked."""
     if "error" in result:
-        return result
+        error = result["error"]
+        return {"error": error.get("why") or error.get("message") or error["code"],
+                **({"recovery": error["recovery"]} if "recovery" in error else {})}
     today = today or date.today()
     if tool == "recommend_meal":
         return _recommendation(result, rejected or {}, message)
