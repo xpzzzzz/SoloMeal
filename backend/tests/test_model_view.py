@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from app.core.clock import shanghai_today
 from app.models.agent import AgentRun
 from app.models.food import InventoryBatch
 from app.schemas.food import IngredientInput, RecipeInput
@@ -172,7 +173,7 @@ def test_text_alone_over_the_limit_still_stops_the_run(client):
 def test_recommendation_view_says_the_planners_facts_in_words(client):
     h, item, _ = setup(client)
     egg = create_ingredient(client, h, "鸡蛋")
-    soon = date.today() + timedelta(days=1)
+    soon = shanghai_today() + timedelta(days=1)
     stock(client, h, item, qty="100", expires=soon.isoformat())
     with client.app.state.sessions() as db:
         user = db.get(food.Ingredient, item).user_id
@@ -185,7 +186,7 @@ def test_recommendation_view_says_the_planners_facts_in_words(client):
             ingredients=[{"ingredient_id": item, "quantity": "80", "unit": "g"}]))
     quote = client.post("/api/v1/quotes", headers={**h, "Idempotency-Key": "view-quote-01"}, json={
         "ingredient_id": egg, "package_quantity": "10", "package_price": "9.90", "source": "菜场",
-        "observed_on": date.today().isoformat(), "expected_version": 0})
+        "observed_on": shanghai_today().isoformat(), "expected_version": 0})
     assert quote.status_code == 200, quote.text
     model = Recording(call("recommend_meal", {}), {"content": "好的"})
     client.app.state.agent_model = model
@@ -197,7 +198,7 @@ def test_recommendation_view_says_the_planners_facts_in_words(client):
     assert seen["按这些条件算"] == {"人数": 1, "最多": f"{limit}分钟", "厨具": "rice cooker", "不吃": "没有忌口"}
     rows = {row["菜名"]: row for row in seen["符合条件的菜"]}
     assert set(rows) == {c["recipe"]["name"] for c in stored["candidates"]} == {"rice bowl", "蛋炒饭"}
-    due = f"明天（{soon.isoformat()[5:] if soon.year == date.today().year else soon.isoformat()}）"
+    due = f"明天（{soon.isoformat()[5:] if soon.year == shanghai_today().year else soon.isoformat()}）"
     # The amounts are for this meal, and what is about to expire is named with its day.
     assert rows["rice bowl"] == {"菜名": "rice bowl", "用时": "20分钟", "食材": "齐了，现在就能做",
                                  "1人份用量": ["rice80克"], "快到期": [f"rice{due}到期"]}
@@ -210,7 +211,7 @@ def test_recommendation_view_says_the_planners_facts_in_words(client):
 
 def test_no_result_shows_the_model_an_id(client):
     h, item, _ = setup(client)
-    stock(client, h, item, qty="300", expires=(date.today() + timedelta(days=9)).isoformat())
+    stock(client, h, item, qty="300", expires=(shanghai_today() + timedelta(days=9)).isoformat())
     cooked = client.post("/api/v1/cooking", headers={**h, "Idempotency-Key": "view-cook-01"}, json={
         "recipe_id": client.get("/api/v1/recipes", headers=h).json()[0]["id"], "servings": 1})
     assert cooked.status_code == 201, cooked.text
@@ -268,7 +269,7 @@ def test_a_dish_further_down_the_list_still_says_its_price_when_there_is_a_budge
 def test_inventory_view_totals_usable_stock_and_puts_the_soonest_first(client):
     h, item, _ = setup(client)
     egg, milk = create_ingredient(client, h, "鸡蛋"), create_ingredient(client, h, "牛奶")
-    today = date.today()
+    today = shanghai_today()
     stock(client, h, item, qty="100", key="view-batch-1")
     stock(client, h, item, qty="50.5", key="view-batch-2", expires=(today + timedelta(days=2)).isoformat())
     stock(client, h, item, qty="30", key="view-batch-3", expires=(today - timedelta(days=1)).isoformat())

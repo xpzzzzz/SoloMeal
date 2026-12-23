@@ -15,7 +15,7 @@ SOLOMEAL_MODEL_NAME=填写你账户可用且支持工具调用的模型
 SOLOMEAL_MODEL_API_KEY=填写密钥
 ```
 
-默认关闭，未配置返回MODEL_NOT_CONFIGURED。密钥用SecretStr读取，只用于配置服务的Authorization；不写数据库、不发给模型、不回显上游错误。当前没有真实模型调用证据，测试均注入Scripted模型；用户已有Codex额度不能直接充当本应用API凭据。
+默认关闭，未配置返回MODEL_NOT_CONFIGURED；这时页面不显示助手入口（`GET /api/v1/agent/capabilities` 返回 `model_enabled: false`）。密钥用SecretStr读取，只用于配置服务的Authorization；不写数据库、不发给模型、不回显上游错误。当前没有真实模型调用证据，测试均注入Scripted模型；用户已有Codex额度不能直接充当本应用API凭据。
 配置第三方兼容服务时，确认其支持tools、parallel_tool_calls=false、max_completion_tokens；本轮未配置或连接任何第三方模型。模型调用超时30s，单次输出最多1500 token，run至多8次模型尝试，失败也计数；60k字符上下文阈值，超限需新对话。
 
 ## 状态与工具

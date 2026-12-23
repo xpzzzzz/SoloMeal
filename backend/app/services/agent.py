@@ -1,12 +1,12 @@
 import json
 import logging
 import time
-from datetime import date
 from uuid import uuid4
 
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.agent import AgentRun, AgentSession, ToolExecution
 from ..models.food import CookingRecord, Ingredient, IngredientAlias, Recipe
@@ -238,7 +238,7 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
         if in_words:
             schema = agent_tools.TOOLS[name][0]
             args, note = agent_tools.resolve(db, user_id, name, args, conditions=constraints or {}, said=said,
-                                             records=records, today=date.today(), found=found)
+                                             records=records, today=shanghai_today(), found=found)
             schema = SCHEMAS[name]
         body = schema.model_validate(args)
         if name == "suggest_memory":
@@ -620,7 +620,7 @@ def _said(run, messages):
 def _request(run, messages, events):
     """What the model reads after its rules: the day and the settled conditions, the conversation,
     this run's tool results, and what was wrong with an answer that was just held back."""
-    context = {"role": "user", "content": model_view.situation(_conditions(run.constraints), date.today())}
+    context = {"role": "user", "content": model_view.situation(_conditions(run.constraints), shanghai_today())}
     if _earlier(run, messages):
         messages = [{"role": "user", "content": model_view.transcript(run.context_summary["excerpts"])},
                     *messages[1:]]

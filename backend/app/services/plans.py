@@ -1,7 +1,6 @@
-from datetime import date
-
 from sqlalchemy import select
 
+from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.food import InventoryBatch
 from ..models.identity import UserPreference
@@ -21,7 +20,7 @@ def state(db, user_id, recipe, time_estimate):
     ).all()
     preference = db.get(UserPreference, user_id, populate_existing=True)
     return {
-        "date": date.today().isoformat(),
+        "date": shanghai_today().isoformat(),
         "batches": [
             {
                 "id": b.id,
@@ -129,7 +128,7 @@ def save(db, user_id, key, body, plan_id=None, *, within_operation=False):
     )
 
 
-def validate_confirmation(db, user_id, body):
+def validate_confirmation(db, user_id, body, already_cooked=False):
     plan = owned(db, MealPlan, body.plan_id, user_id, lock=True)
     if plan.version != body.expected_plan_version or plan.status != "pending":
         raise AppError(409, "PLAN_CONFLICT", "Plan is not pending at this version")
@@ -145,6 +144,12 @@ def validate_confirmation(db, user_id, body):
         if exc.code == "NOT_FOUND":
             raise AppError(409, "PLAN_STALE", "Recipe was deleted; create a new plan") from exc
         raise
+    if already_cooked:
+        # Stock, prices, preferences and the date may have moved on since; the meal is made. Only
+        # another recipe would record something the plan never showed.
+        if current_recipe["version"] != candidate["recipe"]["version"]:
+            raise AppError(409, "PLAN_STALE", "Recipe changed since the plan was saved; revise plan")
+        return plan
     if snapshot["state"] != state(db, user_id, current_recipe, personal_time.effective(
             db, user_id, current_recipe, candidate["servings"])):
         raise AppError(

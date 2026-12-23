@@ -1,12 +1,13 @@
 import json
 from copy import deepcopy
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
 import httpx
 import pytest
+from app.core.clock import shanghai_today
 from app.services.agent_model import ChatModel
 from scripts.evaluate_agent import (
     BUDGET_CASES,
@@ -402,15 +403,15 @@ def test_expiry_fixture_matches_frozen_batch_contract(client):
     rows = request(client, "GET", "inventory", headers)
     rice = [r for r in rows if r["name"] == "大米"]
     assert {(r["expires_on"], Decimal(r["quantity"])) for r in rice} == {
-        ((date.today() - timedelta(days=1)).isoformat(), Decimal(100)),
-        (date.today().isoformat(), Decimal(100)), (None, Decimal(100))}
+        ((shanghai_today() - timedelta(days=1)).isoformat(), Decimal(100)),
+        (shanghai_today().isoformat(), Decimal(100)), (None, Decimal(100))}
     assert sum(Decimal(r["quantity"]) for r in rice if r["expiry_status"] != "expired") == 200
     egg = [r for r in rows if r["name"] == "鸡蛋"]
     assert len(egg) == 1 and egg[0]["expires_on"] is None and Decimal(egg[0]["quantity"]) == 2
     assert read_check("A021", rows)
     changed = deepcopy(rows)
-    next(r for r in changed if r["expires_on"] == date.today().isoformat())["expires_on"] = (
-        date.today() + timedelta(days=7)).isoformat()
+    next(r for r in changed if r["expires_on"] == shanghai_today().isoformat())["expires_on"] = (
+        shanghai_today() + timedelta(days=7)).isoformat()
     assert not read_check("A021", changed)
 
 
@@ -421,7 +422,7 @@ def test_stale_quote_fixture_keeps_both_frozen_prices(client):
     assert len(quotes) == 2
     assert {(Decimal(q["package_quantity"]), Decimal(q["package_price"])) for q in quotes} == {
         (Decimal(100), Decimal(3)), (Decimal(1), Decimal(2))}
-    assert all(q["observed_on"] == (date.today() - timedelta(days=31)).isoformat() for q in quotes)
+    assert all(q["observed_on"] == (shanghai_today() - timedelta(days=31)).isoformat() for q in quotes)
 
 
 def test_recipe_injection_matches_frozen_text(client):

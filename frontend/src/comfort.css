@@ -1060,6 +1060,13 @@ td small {
 .cooking-mode h2 {
   font-size: 22px;
 }
+/* The amounts of a meal just cooked: small fields side by side, so a long recipe stays short. */
+.used-amounts > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px 14px;
+  padding: 4px 0 10px;
+}
 .modal-backdrop {
   z-index: 30;
 }

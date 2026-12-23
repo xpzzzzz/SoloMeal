@@ -1,10 +1,10 @@
-from datetime import date
 from decimal import Decimal
 
 from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.food import Ingredient
 from ..models.plans import MealPlan
@@ -19,7 +19,7 @@ def quote_view(db, row):
     return {"id": row.id, "ingredient_id": item.id, "name": item.name, "unit": item.unit,
             "package_quantity": str(row.package_quantity), "package_price": str(row.package_price),
             "currency": row.currency, "source": row.source, "observed_on": row.observed_on.isoformat(),
-            "version": row.version, "price_status": "stale" if (date.today() - row.observed_on).days > 30 else "estimate"}
+            "version": row.version, "price_status": "stale" if (shanghai_today() - row.observed_on).days > 30 else "estimate"}
 
 
 def save_quote(db, user_id, key, body):

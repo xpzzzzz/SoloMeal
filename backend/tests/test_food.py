@@ -1,9 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from threading import Barrier
 
 import pytest
+from app.core.clock import shanghai_today
 from app.models.food import InventoryBatch, Operation
 from sqlalchemy import event, func, select
 from sqlalchemy.exc import IntegrityError
@@ -132,10 +133,10 @@ def test_fefo_cook_and_repeated_undo(client):
     h = auth(token)
     item = create_ingredient(client, h)
     late = stock(
-        client, h, item, "100", "stock-late", (date.today() + timedelta(days=5)).isoformat()
+        client, h, item, "100", "stock-late", (shanghai_today() + timedelta(days=5)).isoformat()
     )
     early = stock(
-        client, h, item, "50", "stock-early", (date.today() + timedelta(days=1)).isoformat()
+        client, h, item, "50", "stock-early", (shanghai_today() + timedelta(days=1)).isoformat()
     )
     rid = recipe(client, h, item)
     result = cook(client, h, rid)
@@ -152,7 +153,7 @@ def test_insufficient_and_expired_do_not_mutate(client):
     _, token = account(client, "person")
     h = auth(token)
     item = create_ingredient(client, h)
-    batch = stock(client, h, item, "100", expires=(date.today() - timedelta(days=1)).isoformat())
+    batch = stock(client, h, item, "100", expires=(shanghai_today() - timedelta(days=1)).isoformat())
     rid = recipe(client, h, item)
     assert cook(client, h, rid).status_code == 409
     assert quantities(client, h)[batch["id"]] == 100

@@ -1,8 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
+from app.core.clock import shanghai_today
 from sqlalchemy import select
 from test_food import create_ingredient
 from test_identity import account, auth
@@ -15,7 +16,7 @@ def post(client, h, path, body, key):
 
 def quote(item, **changes):
     return {'ingredient_id': item, 'package_quantity': '50', 'package_price': '3.00',
-            'source': 'test shop', 'observed_on': date.today().isoformat(),
+            'source': 'test shop', 'observed_on': shanghai_today().isoformat(),
             'expected_version': 0, **changes}
 
 
@@ -43,11 +44,11 @@ def test_saved_quotes_priority_snapshot_validation_and_isolation(client):
     assert frozen['use_saved_quotes'] is False and frozen['quotes'][0]['package_price'] == '3.00'
     assert post(client, h, '/quotes', quote(item, expected_version=1, package_price='9'), 'quote-update').status_code == 200
     assert client.get('/api/v1/plans/'+p['id'], headers=h).json()['snapshot']['request'] == frozen
-    stale = quote(item, expected_version=2, observed_on=(date.today()-timedelta(days=31)).isoformat())
+    stale = quote(item, expected_version=2, observed_on=(shanghai_today()-timedelta(days=31)).isoformat())
     assert post(client, h, '/quotes', stale, 'quote-stale').json()['price_status'] == 'stale'
     line = plan(client, h)['candidates'][0]['shopping'][0]
     assert line['price_status'] == 'stale' and line['source'] == 'test shop'
-    assert post(client, h, '/quotes', quote(item, observed_on=(date.today()+timedelta(days=1)).isoformat()), 'quote-future').status_code == 422
+    assert post(client, h, '/quotes', quote(item, observed_on=(shanghai_today()+timedelta(days=1)).isoformat()), 'quote-future').status_code == 422
     _, token = account(client, 'quote_outsider')
     other = auth(token)
     assert client.get('/api/v1/quotes', headers=other).json() == []
@@ -65,7 +66,7 @@ def test_shopping_edit_confirm_replay_budget_and_cooking(client):
     assert client.get('/api/v1/inventory', headers=h).json() == []
     assert post(client, h, path+'/confirm', {'expected_version': 1}, 'unknown-cost').json()['error']['code'] == 'BUDGET_UNKNOWN'
     line = {k:v for k,v in s['items'][0].items() if k != 'name'}
-    line.update(actual_cost='7', quantity='120', expires_on=date.today().isoformat(), expiry_source='package', location='冷藏')
+    line.update(actual_cost='7', quantity='120', expires_on=shanghai_today().isoformat(), expiry_source='package', location='冷藏')
     assert post(client, h, path+'/edit', {'expected_version': 1, 'items': [line]}, 'edit-cost').status_code == 200
     assert post(client, h, path+'/confirm', {'expected_version': 2}, 'over-budget').json()['error']['code'] == 'BUDGET_EXCEEDED'
     line['actual_cost'] = '5.50'
@@ -178,7 +179,7 @@ def test_agent_purchase_estimate_prices_a_stated_shortage(client):
     first = step(client, h, run)['events'][-1]['result']
     assert (first['packages'], first['purchase_quantity'], first['estimated_cost']) == (2, '200.000', '6.00')
     assert first['price_status'] == 'estimate' and first['budget_status'] == 'within_estimate'
-    assert first['source'] == 'test shop' and first['observed_on'] == date.today().isoformat()
+    assert first['source'] == 'test shop' and first['observed_on'] == shanghai_today().isoformat()
     assert first['shortage_quantity'] == '190' and first['advisory_only'] is True
     assert first['ingredient'] == {'id': item, 'name': 'rice', 'unit': 'g'}
     assert first['scope'].startswith('user_stated_shortage')
@@ -196,7 +197,7 @@ def test_agent_purchase_estimate_reports_gaps_and_rejects_foreign_ids(client):
     other = auth(token)
     foreign = create_ingredient(client, other, 'private rice', 'g')
     unquoted = create_ingredient(client, h, 'lentil', 'g')
-    stale = (date.today() - timedelta(days=31)).isoformat()
+    stale = (shanghai_today() - timedelta(days=31)).isoformat()
     assert post(client, h, '/quotes', quote(item, package_quantity='100', package_price='3.00',
                                             observed_on=stale), 'estimate-stale').status_code == 200
     client.app.state.agent_model = Scripted(

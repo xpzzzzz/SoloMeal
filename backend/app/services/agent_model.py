@@ -57,6 +57,11 @@ def failure_category(exc):
     return "invalid_response"
 
 
+def configured(settings):
+    return bool(settings.agent_enabled and settings.model_name
+                and settings.model_api_key and settings.model_api_key.get_secret_value())
+
+
 class ChatModel:
     def __init__(self, settings, *, transport=None):
         self.settings = settings
@@ -84,12 +89,7 @@ class ChatModel:
                                 str(s.model_enable_thinking).lower()), "request_sent": False,
             "http_status": None, "usage": usage_metadata(None), "diagnostic": None,
         }
-        if (
-            not s.agent_enabled
-            or not s.model_name
-            or not s.model_api_key
-            or not s.model_api_key.get_secret_value()
-        ):
+        if not configured(s):
             metadata.update(diagnostic="not_configured", elapsed_seconds=time.perf_counter() - started)
             raise ModelCallError(
                 503, "MODEL_NOT_CONFIGURED", "Configure a model before starting the agent", metadata

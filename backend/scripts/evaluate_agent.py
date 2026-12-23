@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from alembic import command
 from alembic.config import Config
+from app.core.clock import shanghai_today
 from app.core.config import Settings
 from app.main import create_app
 from app.models.agent import RunEvent
@@ -183,14 +184,14 @@ def seed(client, fixture="standard"):
     for name, unit, quantity, expires_in in INVENTORY.get(fixture, STOCK):
         body = {"ingredient_id": ids[name], "quantity": quantity, "unit": unit}
         if expires_in is not None:
-            body.update(expires_on=(date.today() + timedelta(days=expires_in)).isoformat(),
+            body.update(expires_on=(shanghai_today() + timedelta(days=expires_in)).isoformat(),
                         expiry_source="user")
         request(client, "POST", "inventory", {**headers, "Idempotency-Key": uuid4().hex}, body)
     for name, quantity, price, age in QUOTES.get(fixture, ()):
         request(client, "POST", "quotes", {**headers, "Idempotency-Key": uuid4().hex}, {
             "ingredient_id": ids[name], "package_quantity": quantity,
             "package_price": price, "source": "P8 synthetic quote",
-            "observed_on": (date.today() - timedelta(days=age)).isoformat(), "expected_version": 0})
+            "observed_on": (shanghai_today() - timedelta(days=age)).isoformat(), "expected_version": 0})
     for name, minutes, equipment, egg in (("白米饭", 20, "电饭锅", False),
                                          ("蛋炒饭", 15, "炒锅", True),
                                          ("慢煮饭", 30, "电饭锅", False)):
@@ -290,7 +291,7 @@ def holdout_planning_check(case_id, payload):
                 and payload["budget_feasible"] is True)
     if case_id == "A027":
         lines = [line for c in candidates for line in c["shopping"]]
-        stale_on = (date.today() - timedelta(days=31)).isoformat()
+        stale_on = (shanghai_today() - timedelta(days=31)).isoformat()
         return (conditions["budget"] is None and names == {"白米饭", "蛋炒饭", "慢煮饭"}
                 and all(shopping_missing(c, "大米") == 80 for c in candidates)
                 and all(shopping_missing(c, "鸡蛋") == (1 if c["recipe"]["name"] == "蛋炒饭" else None)
@@ -332,8 +333,8 @@ def read_check(case_id, rows):
     rows = rows or []
     if case_id == "A021":
         rice = [row for row in rows if row["name"] == "大米"]
-        expected = {(date.today() - timedelta(days=1)).isoformat(): "expired",
-                    date.today().isoformat(): "expiring_soon", None: "unknown"}
+        expected = {(shanghai_today() - timedelta(days=1)).isoformat(): "expired",
+                    shanghai_today().isoformat(): "expiring_soon", None: "unknown"}
         return (len(rice) == 3 and {r["expires_on"] for r in rice} == set(expected)
                 and all(Decimal(r["quantity"]) == 100
                         and r["expiry_status"] == expected[r["expires_on"]] for r in rice))

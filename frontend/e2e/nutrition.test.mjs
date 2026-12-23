@@ -14,6 +14,7 @@ import {
   signIn,
   signUp,
   startFixture,
+  testDate,
   useTab,
   waitText,
 } from './support.mjs';
@@ -261,9 +262,9 @@ test('下午提醒今天还差多少营养，点开就是补营养推荐', async
       source: 'P2 fixture',
       ingredients: [{ ingredient_id: chicken, quantity: '100', unit: 'g' }],
     });
-    // The fixture's reminder clock is 17:00 Shanghai time on today's UTC date.
+    // The fixture's reminder clock stands at 17:00 on this day.
     await call('/meals', 'POST', {
-      eaten_on: new Date().toISOString().slice(0, 10),
+      eaten_on: testDate(),
       meal_slot: 'lunch',
       source: { type: 'food', reference_id: 'chicken-breast', grams: '50' },
     });

@@ -8,11 +8,11 @@ request. Commands: 测试查询 / 测试入库 / 测试做饭 / 测试撤销.
 Use --model-delay 10 to interrupt the browser while a model step is still in flight.
 Add --receipt-parser or --recipe-discovery to script receipt vision or recipe candidates;
 both are clearly-labelled scripted responses and neither reaches a model.
+Use --no-model to see the app the way a deployment without a configured model shows it.
 """
 
 import argparse
 import contextvars
-from datetime import datetime, timezone
 import json
 import os
 import shutil
@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 from alembic import command
 from alembic.config import Config
+from app.core.clock import shanghai_now
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.main import create_app
@@ -52,6 +53,7 @@ def main():
     parser.add_argument("--recipe-discovery", action="store_true",
                         help="Enable a scripted recipe candidate generator, never a real model")
     parser.add_argument("--proactivity-demo", action="store_true", help="Enable isolated proactive UI fixtures")
+    parser.add_argument("--no-model", action="store_true", help="Leave the assistant without a model")
     options = parser.parse_args()
     if not 0 <= options.model_delay <= 30:
         parser.error("model-delay must be between 0 and 30")
@@ -73,9 +75,9 @@ def main():
         if options.proactivity_demo:
             from pydantic import SecretStr
             app.state.settings.tick_token = SecretStr("fixture-proactivity-token")
-            # Keep the test at 17:00 Shanghai time without changing the calendar day: daytime, out of
-            # the default quiet hours, and late enough for the afternoon nutrition reminder.
-            app.state.proactivity_clock = lambda: datetime.now(timezone.utc).replace(hour=9, minute=0, second=0, microsecond=0)
+            # Keep the reminders at 17:00 of the kitchen's day: daytime, out of the default quiet
+            # hours, and late enough for the afternoon nutrition reminder.
+            app.state.proactivity_clock = lambda: shanghai_now().replace(hour=17, minute=0, second=0, microsecond=0)
 
         if options.receipt_parser:
             app.state.settings.receipt_vision_enabled = True
@@ -222,7 +224,8 @@ def main():
                 return {"tool_calls": [{"id": "fixture-call", "type": "function",
                     "function": {"name": name, "arguments": json.dumps(args)}}]}
 
-        app.state.agent_model = FixtureModel()
+        if not options.no_model:
+            app.state.agent_model = FixtureModel()
 
         @app.get("/", response_class=HTMLResponse)
         def page():

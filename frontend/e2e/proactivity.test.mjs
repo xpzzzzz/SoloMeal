@@ -9,6 +9,7 @@ import {
   signIn,
   signUp,
   startFixture,
+  testDate,
   useTab,
 } from './support.mjs';
 
@@ -49,7 +50,7 @@ for (const failedStep of ['accept', 'plan'])
         steps: ['煮'],
         ingredients: [{ ingredient_id: ingredient.id, quantity: '100', unit: 'g' }],
       });
-      const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      const tomorrow = testDate(1);
       await call(
         '/inventory',
         'POST',
@@ -246,7 +247,7 @@ test('主动提醒显示、忽略失败回滚，并通过方案确认扣减库�
       steps: ['煮'],
       ingredients: [{ ingredient_id: ingredient.id, quantity: '100', unit: 'g' }],
     });
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const tomorrow = testDate(1);
     await call(
       '/inventory',
       'POST',

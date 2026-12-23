@@ -1,7 +1,7 @@
 """The opt-in afternoon reminder of what today's nutrition targets still lack; rules only, no model."""
 from datetime import datetime, time
 
-from app.services.home import SHANGHAI
+from app.core.clock import SHANGHAI
 from app.services.proactivity_store import tick_user
 from test_identity import account, auth
 from test_meals import meal, stock, today, write

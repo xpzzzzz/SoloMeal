@@ -9,6 +9,7 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
+from ..core.clock import shanghai_today
 from .food_names import recipe_labels
 from .recommendation_reason import because, unmet
 from .recommendation_response import NUTRIENTS
@@ -118,7 +119,7 @@ def for_model(tool, result, *, rejected=None, message="", today=None):
         return {"error": error.get("why") or error.get("message") or error["code"]}
     if "question" in result:  # Any tool may end in one, and no view has a place for it.
         return {"已经问用户": result["question"]}
-    today = today or date.today()
+    today = today or shanghai_today()
     if tool == "recommend_meal":
         return _recommendation(result, rejected or {}, message)
     view = VIEWS.get(tool)

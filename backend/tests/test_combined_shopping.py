@@ -1,7 +1,8 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from app.core.clock import shanghai_today
 from test_food import create_ingredient
 from test_identity import account, auth
 from test_shopping import draft, quote
@@ -30,8 +31,7 @@ def setup_combination(client):
     for iid, qty, unit in ((egg, "3", "piece"), (rice, "150", "g")):
         assert post(client, h, "/inventory", {"ingredient_id": iid, "quantity": qty, "unit": unit}, iid).status_code == 201
     assert post(client, h, "/inventory", {"ingredient_id": egg, "quantity": "99", "unit": "piece",
-        # Expired under both the native host calendar and the service's UTC calendar.
-        "expires_on": (min(date.today(), datetime.now(timezone.utc).date())-timedelta(days=1)).isoformat(), "expiry_source": "user"}, "expired").status_code == 201
+        "expires_on": (shanghai_today()-timedelta(days=1)).isoformat(), "expiry_source": "user"}, "expired").status_code == 201
     assert post(client, h, "/quotes", quote(egg, package_quantity="6", package_price="6"), "quote").status_code == 200
     return h, egg, rice, milk, {"recipes": recipes}
 

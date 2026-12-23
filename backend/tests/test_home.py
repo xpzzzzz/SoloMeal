@@ -1,6 +1,7 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+from app.core.clock import shanghai_today
 from app.models.food import CookingRecord, InventoryBatch
 from app.models.shopping import ShoppingList
 from app.services import home
@@ -8,7 +9,7 @@ from test_food import cook, create_ingredient, recipe, stock
 from test_identity import account, auth
 from test_planning import setup as planning_setup
 
-TODAY = home.utc_today(datetime.now(timezone.utc))
+TODAY = shanghai_today()
 
 
 def on(day):
@@ -52,19 +53,11 @@ def draft_list(user_id, ingredient_id, checked=(), created_at=None):
         checked_ingredient_ids=list(checked), created_at=created_at)
 
 
-def test_home_clock_rules_do_not_depend_on_the_host_timezone():
-    # 16:30 UTC is already tomorrow in Asia/Shanghai, while 15:30 UTC is still the same day.
-    assert home.shanghai_day(datetime(2026, 9, 22, 16, 30, tzinfo=timezone.utc)) == date(2026, 9, 23)
-    assert home.shanghai_day(datetime(2026, 9, 22, 15, 30)) == date(2026, 9, 22)
-    assert home.utc_today(datetime(2026, 9, 22, 16, 30, tzinfo=timezone.utc)) == date(2026, 9, 22)
-
-
 def test_home_empty_account_reports_four_usable_blocks(client):
     _, token = account(client, "home_empty")
     got, body = sections(client, auth(token))
     assert body["timezone"] == "Asia/Shanghai"
-    assert body["as_of"] == TODAY.isoformat() and body["as_of"] <= body["display_date"]
-    assert body["display_date"] in (TODAY.isoformat(), on(1))
+    assert body["as_of"] == body["display_date"] == TODAY.isoformat()
     assert list(got) == list(home.SECTIONS)
     assert [got[name]["status"] for name in home.SECTIONS] == ["ok"] * 4
     assert got["attention"]["data"]["items"] == [] and got["attention"]["data"]["total_count"] == 0
@@ -228,9 +221,7 @@ def test_home_sections_query_narrows_the_work_and_reports_favourites(client):
 
 def test_home_is_read_only_and_scoped_to_this_account(client):
     h, item, rid = planning_setup(client)
-    # The home date is UTC; native cooking historically uses the host calendar.
-    # Keep this read-only test's stock usable under both, including Shanghai midnight.
-    stock(client, h, item, "100", key="home-read-only", expires=max(TODAY, date.today()).isoformat())
+    stock(client, h, item, "100", key="home-read-only", expires=on(0))
     assert cook(client, h, rid, "home-ro-cook").status_code == 201
     before = {path: client.get("/api/v1" + path, headers=h).json()
               for path in ("/inventory", "/inventory/events", "/cooking", "/shopping", "/plans", "/recipes")}

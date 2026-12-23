@@ -1,5 +1,6 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
+from app.core.clock import shanghai_today
 from test_food import create_ingredient, recipe, stock
 from test_identity import account, auth
 
@@ -63,7 +64,7 @@ def test_constraints_alias_exclusion_and_tenant(client):
                         "package_quantity": "50",
                         "package_price": "3",
                         "source": "user",
-                        "observed_on": date.today().isoformat(),
+                        "observed_on": shanghai_today().isoformat(),
                     }
                 ]
             },
@@ -82,7 +83,7 @@ def test_package_budget_unknown_and_stale(client):
         "package_quantity": "50",
         "package_price": "3.00",
         "source": "user price",
-        "observed_on": date.today().isoformat(),
+        "observed_on": shanghai_today().isoformat(),
     }
     rejected = plan(client, h, {"budget": "5", "quotes": [quote]})
     assert rejected["candidates"] == []
@@ -91,7 +92,7 @@ def test_package_budget_unknown_and_stale(client):
     assert candidate["shopping"][0]["packages"] == 2
     assert candidate["shopping"][0]["purchase_quantity"] == "100"
     assert candidate["budget_status"] == "within_estimate"
-    quote["observed_on"] = (date.today() - timedelta(days=31)).isoformat()
+    quote["observed_on"] = (shanghai_today() - timedelta(days=31)).isoformat()
     stale = plan(client, h, {"budget": "6", "quotes": [quote]})
     assert stale["candidates"][0]["shopping"][0]["price_status"] == "stale"
     assert not stale["budget_feasible"]
@@ -99,8 +100,8 @@ def test_package_budget_unknown_and_stale(client):
 
 def test_expiry_scaling_determinism_and_no_mutation(client):
     h, item, _ = setup(client)
-    stock(client, h, item, "100", "expired-stock", (date.today() - timedelta(days=1)).isoformat())
-    stock(client, h, item, "100", "usable-stock", date.today().isoformat())
+    stock(client, h, item, "100", "expired-stock", (shanghai_today() - timedelta(days=1)).isoformat())
+    stock(client, h, item, "100", "usable-stock", shanghai_today().isoformat())
     before = client.get("/api/v1/inventory", headers=h).json()
     first = plan(client, h, {"servings": 2})
     assert first == plan(client, h, {"servings": 2})
@@ -143,7 +144,7 @@ def test_quote_validation(client):
         "package_quantity": "50",
         "package_price": "3",
         "source": "user",
-        "observed_on": date.today().isoformat(),
+        "observed_on": shanghai_today().isoformat(),
     }
     assert (
         client.post(
@@ -151,7 +152,7 @@ def test_quote_validation(client):
         ).status_code
         == 422
     )
-    quote["observed_on"] = (date.today() + timedelta(days=1)).isoformat()
+    quote["observed_on"] = (shanghai_today() + timedelta(days=1)).isoformat()
     assert (
         client.post("/api/v1/recommendations", headers=h, json={"quotes": [quote]}).status_code
         == 422

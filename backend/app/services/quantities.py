@@ -21,3 +21,9 @@ def required_quantities(recipe, servings, include_optional=False):
         )
         for line in selected_lines(recipe, include_optional)
     }
+
+
+def cooked_quantities(snapshot, servings):
+    """What a recorded meal took: the recipe's amounts, and the person's own where they gave one."""
+    return {**required_quantities(snapshot, servings, snapshot.get("include_optional", False)),
+            **{iid: Decimal(quantity) for iid, quantity in snapshot.get("used", {}).items()}}

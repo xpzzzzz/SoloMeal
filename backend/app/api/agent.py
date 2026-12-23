@@ -6,12 +6,20 @@ from sqlalchemy import select
 from ..models.agent import AgentRun, AgentSession
 from ..schemas.agent import RunInput
 from ..services import agent, food
-from ..services.agent_model import ChatModel
+from ..services.agent_model import ChatModel, configured
 from .food import Key
 from .pagination import Page
 from .routes import get_db, get_identity
 
 router = APIRouter(prefix="/api/v1/agent")
+
+
+@router.get("/capabilities")
+def capabilities(request: Request, current=Depends(get_identity)):
+    """Whether a message can be answered at all, so the page offers the assistant only then."""
+    state = request.app.state
+    scripted = getattr(state, "agent_model", None) is not None
+    return {"model_enabled": scripted or configured(state.settings)}
 
 
 @router.get("/sessions")

@@ -2,11 +2,12 @@
 import argparse
 import hashlib
 import json
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
+from app.core import clock
 from app.core.config import Settings
 from app.core.database import build_engine, build_session_factory
 from app.models.food import Recipe
@@ -21,19 +22,7 @@ def capture(destination):
     require_sandbox(settings.database_url)
     manifest = json.loads(Path('/perf-output/fixture.json').read_text())
     fixed = datetime.fromisoformat(manifest['as_of'] + 'T12:00:00')
-
-    class FixedDate(date):
-        @classmethod
-        def today(cls):
-            return fixed.date()
-
-    class FixedDatetime(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return fixed.replace(tzinfo=timezone.utc).astimezone(tz) if tz else fixed
-
-    planning.date = food.date = FixedDate
-    home.datetime = FixedDatetime
+    clock.utc_now = lambda: fixed.replace(tzinfo=timezone.utc)
     personalization.utcnow = personal_time.utcnow = lambda: fixed
     factory = build_session_factory(build_engine(settings.database_url))
     results = {}

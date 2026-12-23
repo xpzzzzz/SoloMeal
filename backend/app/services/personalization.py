@@ -1,21 +1,15 @@
 """Deterministic, explainable preference scoring from a user's cooking history."""
 
-from datetime import timedelta, timezone
+from datetime import timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
 
+from ..core.clock import shanghai_day
 from ..models.food import CookingRecord, Ingredient, utcnow
 
 WINDOW_DAYS = 90
 MAX_RECORDS = 200
-# Asia/Shanghai has no DST; a fixed offset keeps the rule portable on Windows
-# where the optional IANA tzdata package is not necessarily installed.
-SHANGHAI = timezone(timedelta(hours=8))
-
-
-def _local_day(value):
-    return value.replace(tzinfo=timezone.utc).astimezone(SHANGHAI).date()
 
 
 def history(db, user_id, *, now=None):
@@ -35,7 +29,7 @@ def history(db, user_id, *, now=None):
     selected = []
     for row in rows:
         snapshot = row.recipe_snapshot or {}
-        key = (str(snapshot.get("id", "")), _local_day(row.created_at))
+        key = (str(snapshot.get("id", "")), shanghai_day(row.created_at))
         if not key[0] or key in seen:
             continue
         seen.add(key)

@@ -84,7 +84,7 @@ docker compose --env-file ../solomeal-private/local.env -p solomeal-local up -d 
 
 | 开关 | 能力 |
 | --- | --- |
-| `SOLOMEAL_AGENT_ENABLED` | 助手对话与工具执行 |
+| `SOLOMEAL_AGENT_ENABLED` | 助手对话与工具执行（配置好以后页面才出现助手入口） |
 | `SOLOMEAL_RECEIPT_VISION_ENABLED` | 小票视觉解析 |
 | `SOLOMEAL_RECEIPT_OCR_ENABLED` | 本地 PaddleOCR（需先下载权重） |
 | `SOLOMEAL_RECIPE_DISCOVERY_ENABLED` | 菜谱候选生成 |

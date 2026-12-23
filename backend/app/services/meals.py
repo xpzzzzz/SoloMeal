@@ -6,17 +6,17 @@ Eating straight from inventory deducts batches first-expiring-first in the same
 transaction, and deleting that log puts the food back.
 """
 from dataclasses import replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
 from sqlalchemy import func, select, update
 
+from ..core.clock import shanghai_now, shanghai_today
 from ..core.errors import AppError
 from ..models.food import CookingRecord, Ingredient, InventoryBatch, InventoryEvent, utcnow
 from ..models.nutrition import MealLog
 from .food import convert, owned, run_operation
-from .home import SHANGHAI
 from .nutrition import (
     Setting,
     _resolve,
@@ -28,15 +28,11 @@ from .nutrition import (
     summarize,
     summary_view,
 )
-from .quantities import required_quantities
+from .quantities import cooked_quantities
 
 BACKFILL_DAYS = 30
 LEFTOVER_DAYS = 3
 STORAGE_LIMIT = Decimal("99999999999.999")
-
-
-def shanghai_now():
-    return datetime.now(timezone.utc).astimezone(SHANGHAI)
 
 
 def default_slot(moment):
@@ -66,7 +62,7 @@ def eaten_portion(db, user_id, cooking_id, exclude=None):
 
 def cooking_items(record, portion):
     snapshot = record.recipe_snapshot
-    cooked = required_quantities(snapshot, record.servings, snapshot.get("include_optional", False))
+    cooked = cooked_quantities(snapshot, record.servings)
     lines = {line["ingredient_id"]: line for line in snapshot["ingredients"]}
     return [
         {
@@ -76,6 +72,7 @@ def cooking_items(record, portion):
             "quantity": _text(quantity * portion / record.servings),
         }
         for ingredient_id, quantity in sorted(cooked.items())
+        if quantity > 0  # Left out this time.
     ]
 
 
@@ -172,7 +169,7 @@ def add_meal(db, user_id, key, body, *, operation=None):
 
 
 def _usable_batches(batches):
-    today = date.today()
+    today = shanghai_today()
     return [b for b in batches if not b.archived and (b.expires_on is None or b.expires_on >= today)]
 
 

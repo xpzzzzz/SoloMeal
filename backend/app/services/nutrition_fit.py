@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from types import SimpleNamespace
 
+from ..core.clock import SHANGHAI, shanghai_today
 from ..core.errors import AppError
 from ..schemas.nutrition import FOOD_GROUP_TARGETS
 from .food_names import excluded_foods
@@ -213,8 +214,6 @@ def _portion_quantity(amount, unit, item_unit, setting):
 
 def addons(db, user_id, recipe_id=None, include_optional=False, now=None):
     """Up to three ready-to-eat things from inventory that help this meal most."""
-    from datetime import date
-
     from sqlalchemy import select
 
     from ..models.food import Ingredient, InventoryBatch
@@ -242,7 +241,7 @@ def addons(db, user_id, recipe_id=None, include_optional=False, now=None):
     result = {**gap_view(gap), "after": after, "addons": [], "suggest_groups": []}
     if not gap.usable():
         return result
-    today = date.today()
+    today = shanghai_today()
     available = {}
     for batch in db.scalars(select(InventoryBatch).where(InventoryBatch.user_id == user_id)):
         if batch.archived or (batch.expires_on is not None and batch.expires_on < today):
@@ -322,7 +321,6 @@ def approx(key, value):
 
 def gap_reminder(db, user_id, now):
     """What today still lacks, for the reminder, or None when there is nothing worth saying."""
-    from .home import SHANGHAI
     from .nutrition_report import _profile_row
 
     row = _profile_row(db, user_id)
