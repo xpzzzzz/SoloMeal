@@ -215,9 +215,14 @@ def _price(line, today):
 
 
 def _line(candidate):
-    missing = "、".join(line["name"] for line in candidate["shopping"])
-    return (f"{candidate['recipe']['name']}（{candidate['time_estimate']['estimated_minutes']}分钟，"
-            + (f"缺{missing}）" if missing else "食材齐了）"))
+    """One dish in one line; what it costs is part of it once the user has set a budget."""
+    text = "食材齐了"
+    if candidate["shopping"]:
+        text = f"缺{'、'.join(line['name'] for line in candidate['shopping'])}"
+        if candidate["budget_status"] != "not_requested":
+            text += (f"，买齐共{plain(candidate['known_purchase_cost'])}元" if candidate["price_complete"]
+                     else "，有的食材没有可用报价")
+    return f"{candidate['recipe']['name']}（{candidate['time_estimate']['estimated_minutes']}分钟，{text}）"
 
 
 # --- the kitchen

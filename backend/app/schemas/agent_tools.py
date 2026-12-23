@@ -61,9 +61,11 @@ class StockUpInput(Input):
         min_length=1, max_length=20, description="用户这次提到的每一种食材，一种一项")
 
 
-# What the user cares about most this time, as the planner's own scenarios.
-PREFERENCES = {"先用掉快到期的": "clear_fridge", "快": "quick", "少买东西": "less_shopping",
-               "换换口味": "variety", "补营养": "nutrition"}
+# What the user cares about most this time, as the planner's own scenarios. Its quick scenario also
+# lowers the time limit, which the user did not ask for, so 快 only puts the quickest dishes first.
+PREFERENCES = {"先用掉快到期的": "clear_fridge", "少买东西": "less_shopping", "换换口味": "variety",
+               "补营养": "nutrition"}
+QUICKEST = "快"
 
 
 class RecommendInput(AgentPlanningInput):
@@ -71,13 +73,14 @@ class RecommendInput(AgentPlanningInput):
 
     uses: list[Label] = Field(default_factory=list, max_length=10)
     ready_only: bool = Field(default=False, strict=True)
-    prefer: Literal[tuple(PREFERENCES)] | None = None
+    prefer: Literal[(QUICKEST, *PREFERENCES)] | None = None
     no_longer: list[Literal["servings", "max_minutes", "equipment", "excluded_ingredients", "budget"]] = Field(
         default_factory=list, max_length=5)
 
     def as_planning(self):
         conditions = self.model_dump(include=set(AgentPlanningInput.model_fields))
-        return PlanningInput(**conditions, **({"scenario": PREFERENCES[self.prefer]} if self.prefer else {}))
+        scenario = PREFERENCES.get(self.prefer)
+        return PlanningInput(**conditions, **({"scenario": scenario} if scenario else {}))
 
 
 class CookInput(Input):

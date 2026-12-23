@@ -148,7 +148,7 @@ def test_short_history_is_scoped_and_current_tool_results_survive(client):
     wire = wire_messages(sent, [])
     results = [m for m in wire if m["role"] == "user" and '"kind": "tool_result"' in m["content"]]
     assert len(results) == 1
-    assert json.loads(json.loads(results[0]["content"])["result"]) == seen
+    assert json.loads(results[0]["content"])["result"] == seen
     third = create(client, h, key="scoped-history-03", session_id=first["session_id"],
                    expected_session_version=2, message="时间改成15分钟").json()
     assert len(third["context_summary"]["excerpts"]) == 4

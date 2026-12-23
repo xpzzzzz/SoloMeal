@@ -282,7 +282,7 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
         if name == "recommend_meal":
             result = recommend(db, user_id, body.as_planning(), memories=memories,
                                _feasibility_probe=feasibility_probe)
-            return result and agent_tools.narrow(result, body.uses, body.ready_only), None
+            return result and agent_tools.narrow(result, body.uses, body.ready_only, body.prefer), None
         if name == "estimate_purchase":
             return estimate_purchase(db, user_id, body), None
         constraints = freeze_quotes(db, user_id, body.constraints.as_planning())

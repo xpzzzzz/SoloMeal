@@ -201,7 +201,8 @@ def test_recommendation_view_says_the_planners_facts_in_words(client):
     # The amounts are for this meal, and what is about to expire is named with its day.
     assert rows["rice bowl"] == {"菜名": "rice bowl", "用时": "20分钟", "食材": "齐了，现在就能做",
                                  "1人份用量": ["rice80克"], "快到期": [f"rice{due}到期"]}
-    assert rows["蛋炒饭"]["食材"] == "不齐，要先买" and rows["蛋炒饭"]["1人份用量"] == ["rice80克", "鸡蛋12克"]
+    # A recipe's foods come in the order of their ids, which is a different one in every run.
+    assert rows["蛋炒饭"]["食材"] == "不齐，要先买" and set(rows["蛋炒饭"]["1人份用量"]) == {"rice80克", "鸡蛋12克"}
     assert rows["蛋炒饭"]["要买"] == ["鸡蛋缺12克，买2包共20克，19.8元"] and rows["蛋炒饭"]["买齐共"] == "19.8元"
     # A dish that was ruled out is named with its reasons, so explaining it needs no second query.
     assert seen["不符合条件的菜"] == [f"烤饼：要90分钟，超过{limit}分钟的上限；缺厨具烤箱"]
@@ -249,6 +250,19 @@ def test_a_dish_the_user_names_is_detailed_even_when_it_ranks_low(client):
     assert "家常菜027" in detailed
     assert len(detailed) + len(seen["其他符合条件的菜"]) == 30
     assert not any(name in line for name in detailed for line in seen["其他符合条件的菜"])
+
+
+@pytest.mark.parametrize("shopping,budget,complete,line", [
+    ([], "within_estimate", True, "白灼虾（15分钟，食材齐了）"),
+    (["虾仁"], "not_requested", True, "白灼虾（15分钟，缺虾仁）"),
+    (["虾仁", "姜"], "within_estimate", True, "白灼虾（15分钟，缺虾仁、姜，买齐共18.5元）"),
+    (["虾仁"], "unknown", False, "白灼虾（15分钟，缺虾仁，有的食材没有可用报价）"),
+])
+def test_a_dish_further_down_the_list_still_says_its_price_when_there_is_a_budget(shopping, budget, complete, line):
+    assert model_view._line({
+        "recipe": {"name": "白灼虾"}, "time_estimate": {"estimated_minutes": 15}, "budget_status": budget,
+        "price_complete": complete, "known_purchase_cost": "18.50",
+        "shopping": [{"name": name} for name in shopping]}) == line
 
 
 def test_inventory_view_totals_usable_stock_and_puts_the_soonest_first(client):

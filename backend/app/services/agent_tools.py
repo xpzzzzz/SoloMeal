@@ -11,6 +11,7 @@ from ..core.errors import AppError
 from ..models.identity import UserPreference
 from ..schemas.agent import EmptyInput, LookupInput, SearchFoodsInput
 from ..schemas.agent_tools import (
+    QUICKEST,
     AteInput,
     CookInput,
     EstimateInput,
@@ -51,8 +52,8 @@ FIELDS = {
         "servings": "几个人吃", "max_minutes": "最多几分钟；说不限时间填 480",
         "equipment": "用户说只能用某些厨具时，列出这些厨具",
         "excluded_ingredients": "这次不吃的，如 鸡蛋、海鲜；要写全，会替换上次的", "budget": "预算，元",
-        "uses": "一定要用到的食材，如 鸡胸肉、肉；每次都要填",
-        "ready_only": "只要食材齐全、现在就能做的菜时填 true；每次都要填",
+        "uses": "用户想吃或想用掉的食材，如 鸡胸肉、肉；不会沿用到下一次",
+        "ready_only": "用户只要食材齐全、现在就能做的菜时填 true；不会沿用到下一次",
         "prefer": "用户这次最看重的一点", "include_optional": "要用可选配料才填 true",
         "no_longer": "用户说不再限制的条件，如 budget"},
     "suggest_memory": {
@@ -210,10 +211,13 @@ def conditions(name, args, stored):
     return {**stored, **({"servings": args["servings"]} if args.get("servings") else {})}
 
 
-def narrow(result, uses, ready_only):
+def narrow(result, uses, ready_only, prefer=None):
     """Only the dishes with the foods the user named, and only what can be cooked now if they said so.
 
     When nothing fits, the closest list stays and `asked` says how far it goes."""
+    if prefer == QUICKEST:
+        result = {**result, "candidates": sorted(
+            result["candidates"], key=lambda c: c["time_estimate"]["estimated_minutes"])}
     if not uses and not ready_only:
         return result
 

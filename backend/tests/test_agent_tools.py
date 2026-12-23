@@ -182,6 +182,17 @@ def test_what_matters_most_this_time_reaches_the_planner(word, scenario):
     assert body.scenario == scenario and body.servings == 2
 
 
+def test_quickest_orders_the_dishes_and_leaves_the_time_limit_alone():
+    # The planner's own quick scenario would turn 半小时内越快越好 into a limit of 20 minutes.
+    body = RecommendInput.model_validate({"max_minutes": 30, "prefer": "快"}).as_planning()
+    assert body.scenario == "custom" and body.max_minutes == 30
+    slow, quick, same = (option(name, ["番茄"]) for name in ("番茄牛腩", "番茄炒蛋", "番茄汤"))
+    slow["time_estimate"], quick["time_estimate"] = {"estimated_minutes": 28}, {"estimated_minutes": 10}
+    same["time_estimate"] = {"estimated_minutes": 10}
+    listed = agent_tools.narrow({"candidates": [slow, quick, same]}, [], False, "快")["candidates"]
+    assert [c["recipe"]["name"] for c in listed] == ["番茄炒蛋", "番茄汤", "番茄牛腩"]
+
+
 def option(name, foods, ready=True):
     return {"recipe": {"id": name, "name": name}, "can_cook_now": ready,
             "required_ingredients": [{"name": one} for one in foods]}
