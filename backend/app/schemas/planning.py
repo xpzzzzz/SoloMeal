@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import Field, model_serializer, model_validator
 
 from ..core.clock import shanghai_today
-from .food import DurationInput, Input, Label, Quantity
+from .food import CookedMeal, DurationInput, Input, Label, Quantity
 
 
 class PriceQuote(Input):
@@ -91,3 +91,7 @@ class RevisePlanInput(PlanInput):
 
 class ConfirmPlanInput(DurationInput):
     expected_version: int = Field(ge=1, strict=True)
+
+
+class CookedPlanInput(CookedMeal, ConfirmPlanInput):
+    pass

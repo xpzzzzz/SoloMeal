@@ -11,6 +11,7 @@ import RecommendationPanel from './RecommendationPanel';
 import HomePanel from './HomePanel';
 import type { Action as ProactiveAction } from './features/proactivity/api';
 import CookingMode, { CookingStart } from './CookingMode';
+import CookedDialog, { type CookedBody, type CookedMeal } from './CookedDialog';
 import { clearTimers } from './cookingTimer';
 import {
   sessionJson,
@@ -135,12 +136,7 @@ export default function App() {
   const [planHistory, setPlanHistory] = useState<Record<string, any[]>>({});
   const [recommendations, setRecommendations] = useState<any>(null);
   const [discoverySeed, setDiscoverySeed] = useState<Record<string, unknown> | null>(null);
-  const [pending, setPending] = useState<{
-    recipe: Recipe;
-    key: string;
-    planId?: string;
-    version?: number;
-  } | null>(null);
+  const [pending, setPending] = useState<CookedMeal | null>(null);
   const [savedFeedback, setSavedFeedback] = useState<{ id: string; text: string } | null>(null);
   const [shoppingRefresh, setShoppingRefresh] = useState(0);
   const [shoppingFocus, setShoppingFocus] = useState('');
@@ -187,7 +183,11 @@ export default function App() {
     }
   }
   const [basket, setBasket] = useState<any[]>([]);
-  function addToBasket(recipe: Recipe, servings = recipe.servings, include_optional = false) {
+  function addToBasket(
+    recipe: Pick<Recipe, 'id' | 'version' | 'name' | 'servings'>,
+    servings = recipe.servings,
+    include_optional = false,
+  ) {
     if (combinationPending.current) {
       setNotice('上次采购保存结果待确认，请先返回采购组合重试保存');
       return;
@@ -327,6 +327,31 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+  async function recordCooked(meal: CookedMeal, body: CookedBody) {
+    if (meal.planId)
+      await api(
+        '/plans/' + meal.planId + '/confirm',
+        'POST',
+        { expected_version: meal.version, ...body },
+        meal.key,
+      );
+    else
+      await api(
+        '/cooking',
+        'POST',
+        {
+          recipe_id: meal.recipe.id,
+          expected_recipe_version: meal.recipe.version,
+          servings: meal.servings,
+          include_optional: meal.includeOptional,
+          ...body,
+        },
+        meal.key,
+      );
+    setPending(null);
+    await refresh();
+    setNotice('已记录，库存同步更新');
   }
   // Discovery keeps its own stored conditions; re-recommending replays them without relaxing anything.
   async function recommendWith(constraints: Record<string, any> | null) {
@@ -637,7 +662,13 @@ export default function App() {
             userId={userId}
             start={cookingStart}
             onStartHandled={() => setCookingStart(null)}
+            items={items}
+            batches={batches}
             api={api}
+            onShop={(recipe, servings, includeOptional) => {
+              addToBasket(recipe, servings, includeOptional);
+              setTab('shopping');
+            }}
             onDone={(record) => {
               setTab('history');
               // With nutrition on, offer to log the serving just cooked, so today's gap and the
@@ -949,7 +980,14 @@ export default function App() {
                         </button>
                         <button
                           disabled={busy}
-                          onClick={() => setPending({ recipe: r, key: crypto.randomUUID() })}
+                          onClick={() =>
+                            setPending({
+                              recipe: r,
+                              servings: r.servings,
+                              includeOptional: false,
+                              key: crypto.randomUUID(),
+                            })
+                          }
                         >
                           记录做完这道菜
                         </button>
@@ -1113,10 +1151,9 @@ export default function App() {
                           disabled={busy}
                           onClick={() =>
                             setPending({
-                              recipe: {
-                                ...p.snapshot.candidate.recipe,
-                                servings: p.snapshot.candidate.servings,
-                              },
+                              recipe: p.snapshot.candidate.recipe,
+                              servings: p.snapshot.candidate.servings,
+                              includeOptional: !!p.snapshot.candidate.include_optional,
                               key: crypto.randomUUID(),
                               planId: p.id,
                               version: p.version,
@@ -1240,59 +1277,17 @@ export default function App() {
           </>
         )}
         {pending && (
-          <div className="modal-backdrop">
-            <section
-              className="modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="confirm-title"
-            >
-              <p className="eyebrow">确认记录</p>
-              <h2 id="confirm-title">已经做完「{pending.recipe.name}」？</h2>
-              <p>
-                将记录 {pending.recipe.servings}{' '}
-                人份，并按方案选择扣减库存。直接记录菜谱时默认不使用可选配料。库存不足时整笔操作取消。
-              </p>
-              <div className="row">
-                <button className="secondary" disabled={busy} onClick={() => setPending(null)}>
-                  暂不记录
-                </button>
-                <button
-                  autoFocus
-                  disabled={busy}
-                  onClick={() =>
-                    void perform(async () => {
-                      if (pending.planId) {
-                        await api(
-                          '/plans/' + pending.planId + '/confirm',
-                          'POST',
-                          { expected_version: pending.version },
-                          pending.key,
-                        );
-                      } else {
-                        await api(
-                          '/cooking',
-                          'POST',
-                          { recipe_id: pending.recipe.id, servings: pending.recipe.servings },
-                          pending.key,
-                        );
-                      }
-                      setPending(null);
-                      await refresh();
-                      setNotice('已记录，库存同步更新');
-                    })
-                  }
-                >
-                  确认做完
-                </button>
-              </div>
-              {notice && (
-                <p role="alert" className="error">
-                  {notice}
-                </p>
-              )}
-            </section>
-          </div>
+          <CookedDialog
+            key={pending.key}
+            meal={pending}
+            items={items}
+            batches={batches}
+            busy={busy}
+            notice={notice}
+            perform={perform}
+            onClose={() => setPending(null)}
+            onConfirm={(body) => recordCooked(pending, body)}
+          />
         )}
       </main>
     </div>

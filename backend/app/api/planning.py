@@ -4,8 +4,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from ..models.plans import MealPlan
-from ..schemas.food import CookingInput
-from ..schemas.planning import ConfirmPlanInput, PlanInput, PlanningInput, RevisePlanInput
+from ..schemas.food import CookedInput
+from ..schemas.planning import (
+    ConfirmPlanInput,
+    CookedPlanInput,
+    PlanInput,
+    PlanningInput,
+    RevisePlanInput,
+)
 from ..services import food, plans
 from ..services.planning import recommend_with_memory
 from .food import Key
@@ -54,7 +60,7 @@ def revise_plan(
 @router.post("/plans/{plan_id}/confirm")
 def confirm_plan(
     plan_id: UUID,
-    body: ConfirmPlanInput,
+    body: CookedPlanInput,
     key: Key,
     current=Depends(get_identity),
     db=Depends(get_db),
@@ -62,7 +68,7 @@ def confirm_plan(
     plan = food.owned(db, MealPlan, plan_id, current[0].id)
     # The transaction validator repeats all checks under the owner lock.
     candidate = plans.revision(db, plan).snapshot["candidate"]
-    request = CookingInput(
+    request = CookedInput(
         recipe_id=candidate["recipe"]["id"],
         servings=candidate["servings"],
         plan_id=plan_id,
@@ -70,6 +76,8 @@ def confirm_plan(
         actual_minutes=body.actual_minutes,
         duration_source=body.duration_source,
         include_optional=candidate.get("include_optional", False),
+        used=body.used,
+        already_cooked=body.already_cooked,
     )
     return food.cook(db, current[0].id, key, request)
 

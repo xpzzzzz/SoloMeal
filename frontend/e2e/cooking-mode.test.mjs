@@ -173,7 +173,7 @@ if (!process.env.F3_PREVIEW_IMPORT)
     }
   });
 if (!process.env.F3_PREVIEW_IMPORT)
-  test('F3 running refresh and stock/version recovery preserve the draft', async () => {
+  test('F3 running refresh and recipe-version recovery preserve the draft', async () => {
     const server = await startFixture(0);
     let browser;
     try {
@@ -209,10 +209,7 @@ if (!process.env.F3_PREVIEW_IMPORT)
       assert.match(await page.getByLabel('总计时').innerText(), /^2 分/);
       await page.getByRole('button', { name: '结束并确认做饭', exact: true }).click();
       await page.getByRole('button', { name: '不记录用时', exact: true }).click();
-      await page.getByRole('button', { name: '确认做饭并扣库存', exact: true }).click();
-      await waitText(page, /可用食材不足/);
-      assert.equal((await api.call(token, '/cooking')).data.length, 0);
-      assert.equal(await page.getByLabel('当前步骤已完成').isChecked(), true);
+      await waitText(page, /库存里没有测试面，不扣。/);
       await api.call(token, '/inventory', 'POST', {
         ingredient_id: item,
         quantity: '300',
@@ -225,6 +222,8 @@ if (!process.env.F3_PREVIEW_IMPORT)
       });
       await page.getByRole('button', { name: '确认做饭并扣库存', exact: true }).click();
       await waitText(page, /记录已变化/);
+      assert.equal((await api.call(token, '/cooking')).data.length, 0);
+      assert.equal(await page.getByLabel('当前步骤已完成').isChecked(), true);
       await page.getByRole('button', { name: '读取最新版菜谱供核对' }).click();
       await page
         .getByRole('button', { name: '已核对，使用新版继续（保留计时，重置步骤）' })

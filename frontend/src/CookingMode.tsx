@@ -8,6 +8,9 @@ import {
   Timer,
   scaledQuantity,
 } from './cookingTimer';
+import UsedAmounts from './UsedAmounts';
+import { mealLines, missingText, usedAmounts, type Typed } from './cookingStock';
+import type { Batch, Ingredient } from './kitchen';
 import { SessionChangedError } from './session';
 type Recipe = {
   id: string;
@@ -15,7 +18,13 @@ type Recipe = {
   name: string;
   servings: number;
   steps: string[];
-  ingredients: { name: string; quantity: string; unit: string; optional?: boolean }[];
+  ingredients: {
+    ingredient_id: string;
+    name: string;
+    quantity: string;
+    unit: string;
+    optional?: boolean;
+  }[];
 };
 export type CookingStart = { recipe: Recipe; servings?: number; includeOptional?: boolean };
 type Draft = Timer & {
@@ -31,6 +40,7 @@ type Draft = Timer & {
   minutes?: string;
   manual?: boolean;
   ending?: boolean;
+  used?: Typed;
 };
 const units: Record<string, string> = { g: '克', ml: '毫升', piece: '个', kg: '千克', l: '升' };
 const storageKey = (d: Draft) => timerPrefix(d.user_id) + d.recipe.id + ':' + d.recipe_version;
@@ -60,13 +70,19 @@ export default function CookingMode({
   userId,
   start,
   onStartHandled,
+  items,
+  batches,
   api,
+  onShop,
   onDone,
 }: {
   userId: string;
   start: CookingStart | null;
   onStartHandled: () => void;
+  items: Ingredient[];
+  batches: Batch[];
   api: (path: string, method?: string, body?: unknown, key?: string) => Promise<any>;
+  onShop: (recipe: Recipe, servings: number, includeOptional: boolean) => void;
   onDone: (record?: { id: string; servings: number; recipe: { name: string } }) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null),
@@ -116,6 +132,12 @@ export default function CookingMode({
     localStorage.removeItem(storageKey(d));
     setSaved(drafts(userId));
   }
+  // A recipe's ingredients are always known kinds, so an empty list means it is still loading.
+  const stockKnown = items.length > 0;
+  const lines = draft
+    ? mealLines(draft.recipe, draft.servings, draft.include_optional, batches, items)
+    : [];
+  const { used, error: unclear } = usedAmounts(lines, draft?.used ?? {});
   function begin() {
     if (!setup) return;
     const r = setup.recipe;
@@ -148,6 +170,8 @@ export default function CookingMode({
       include_optional: draft.include_optional,
       actual_minutes: n,
       duration_source: n === null ? null : draft.manual ? 'manual' : 'timer',
+      used,
+      already_cooked: true,
     };
     save({ ...draft, submission: body });
     inFlight.current = true;
@@ -197,6 +221,13 @@ export default function CookingMode({
     ) : null;
   if (setup && !draft) {
     const previous = saved.find((d) => d.recipe.id === setup.recipe.id);
+    const servings = setup.servings ?? setup.recipe.servings,
+      optional = setup.includeOptional ?? false;
+    const valid = Number.isInteger(servings) && servings >= 1 && servings <= 10;
+    const missing =
+      !previous && valid && stockKnown
+        ? missingText(mealLines(setup.recipe, servings, optional, batches, items))
+        : '';
     return (
       <section className="panel cooking-mode">
         <h2>开始做饭 · {setup.recipe.name}</h2>
@@ -210,18 +241,19 @@ export default function CookingMode({
                 type="number"
                 min="1"
                 max="10"
-                value={setup.servings ?? setup.recipe.servings}
+                value={servings}
                 onChange={(e) => setSetup({ ...setup, servings: Number(e.target.value) })}
               />
             </label>
             <label className="check-label">
               <input
                 type="checkbox"
-                checked={setup.includeOptional ?? false}
+                checked={optional}
                 onChange={(e) => setSetup({ ...setup, includeOptional: e.target.checked })}
               />
               使用可选食材
             </label>
+            {missing && <p role="status">{missing}</p>}
           </>
         )}
         <div className="row">
@@ -240,15 +272,19 @@ export default function CookingMode({
               </button>
             </>
           ) : (
-            <button
-              disabled={
-                !Number.isInteger(setup.servings ?? setup.recipe.servings) ||
-                (setup.servings ?? setup.recipe.servings) < 1 ||
-                (setup.servings ?? setup.recipe.servings) > 10
-              }
-              onClick={begin}
-            >
+            <button disabled={!valid} onClick={begin}>
               开始步骤与计时
+            </button>
+          )}
+          {missing && (
+            <button
+              className="secondary"
+              onClick={() => {
+                onShop(setup.recipe, servings, optional);
+                setSetup(null);
+              }}
+            >
+              加入采购组合
             </button>
           )}
           <button className="secondary" onClick={() => setSetup(null)}>
@@ -377,6 +413,13 @@ export default function CookingMode({
               onChange={(e) => save({ ...d, minutes: e.target.value, manual: true })}
             />
           </label>
+          <UsedAmounts
+            lines={lines}
+            typed={d.used ?? {}}
+            onTyped={(used) => save({ ...d, used })}
+            stockKnown={stockKnown && !d.submission}
+            disabled={busy || !!d.submission}
+          />
           <div className="row">
             <button
               type="button"
@@ -386,7 +429,7 @@ export default function CookingMode({
             >
               不记录用时
             </button>
-            <button type="submit" disabled={busy}>
+            <button type="submit" disabled={busy || (!d.submission && !!unclear)}>
               {busy ? '正在确认…' : d.submission ? '重试同一次确认' : '确认做饭并扣库存'}
             </button>
             <button

@@ -3,7 +3,14 @@ from decimal import Decimal
 from typing import Annotated, Literal, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_serializer,
+    model_validator,
+)
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Quantity = Annotated[Decimal, Field(gt=0, max_digits=11, decimal_places=3)]
@@ -160,3 +167,37 @@ class CookingInput(DurationInput):
         if (self.plan_id is None) != (self.expected_plan_version is None):
             raise ValueError("Plan id and version must be supplied together")
         return self
+
+
+class UsedIngredient(Input):
+    ingredient_id: UUID
+    # In the ingredient's own unit; zero means it was left out this time.
+    quantity: Annotated[Decimal, Field(ge=0, max_digits=11, decimal_places=3)]
+
+
+class CookedMeal(Input):
+    """What only the person who cooked can say. The page sends these; the assistant's tools do not
+    have them, so a meal it proposes is always checked against the stock first."""
+
+    # The amounts that differ from the recipe's.
+    used: list[UsedIngredient] = Field(default_factory=list, max_length=40)
+    # The meal exists: take what the stock has and keep the record, instead of refusing it because
+    # the numbers here say otherwise.
+    already_cooked: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def one_amount_each(self):
+        if len({line.ingredient_id for line in self.used}) != len(self.used):
+            raise ValueError("Give one amount for an ingredient")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _unused_fields(self, handler):
+        # A request without them keeps its old fingerprint, so a retry from before still replays.
+        data = handler(self)
+        return {name: value for name, value in data.items()
+                if value or name not in ("used", "already_cooked")}
+
+
+class CookedInput(CookedMeal, CookingInput):
+    pass

@@ -28,7 +28,7 @@ from .nutrition import (
     summarize,
     summary_view,
 )
-from .quantities import required_quantities
+from .quantities import cooked_quantities
 
 BACKFILL_DAYS = 30
 LEFTOVER_DAYS = 3
@@ -62,7 +62,7 @@ def eaten_portion(db, user_id, cooking_id, exclude=None):
 
 def cooking_items(record, portion):
     snapshot = record.recipe_snapshot
-    cooked = required_quantities(snapshot, record.servings, snapshot.get("include_optional", False))
+    cooked = cooked_quantities(snapshot, record.servings)
     lines = {line["ingredient_id"]: line for line in snapshot["ingredients"]}
     return [
         {
@@ -72,6 +72,7 @@ def cooking_items(record, portion):
             "quantity": _text(quantity * portion / record.servings),
         }
         for ingredient_id, quantity in sorted(cooked.items())
+        if quantity > 0  # Left out this time.
     ]
 
 

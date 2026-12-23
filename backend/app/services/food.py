@@ -23,7 +23,7 @@ from ..models.food import (
     utcnow,
 )
 from ..models.identity import User
-from .quantities import required_quantities
+from .quantities import cooked_quantities
 
 
 def owned(db, model, object_id, user_id, lock=False):
@@ -509,16 +509,39 @@ def set_feedback(db, user_id, key, recipe_id, body):
     )
 
 
+def _amounts_used(recipe, lines):
+    """The person's own amounts by ingredient, each one checked against the recipe's lines."""
+    units = {line["ingredient_id"]: line["unit"] for line in recipe["ingredients"]}
+    amounts = {}
+    for line in lines:
+        iid = str(line.ingredient_id)
+        if iid not in units:
+            raise AppError(422, "NOT_IN_RECIPE", "Only ingredients of this recipe can be adjusted")
+        amounts[iid] = str(convert(line.quantity, units[iid], units[iid]))
+    return amounts
+
+
 def cook(db, user_id, key, body, *, operation=None):
+    """Record a meal and take its ingredients out of stock, first expiring first.
+
+    By default a shortage refuses the whole record. Once the person says the meal is already made,
+    it is kept whatever the stock says: each batch gives what it has and none goes below zero.
+    """
+    already_cooked = getattr(body, "already_cooked", False)
+
     def action(op):
         from .plans import validate_confirmation
 
-        plan = validate_confirmation(db, user_id, body) if body.plan_id else None
+        plan = validate_confirmation(db, user_id, body, already_cooked) if body.plan_id else None
         snapshot = recipe_view(db, user_id, body.recipe_id)
         if body.expected_recipe_version is not None and snapshot["version"] != body.expected_recipe_version:
             raise AppError(409, "VERSION_CONFLICT", "Recipe changed since cooking started")
-        needed = required_quantities(snapshot, body.servings, body.include_optional)
         snapshot["include_optional"] = body.include_optional
+        used = _amounts_used(snapshot, getattr(body, "used", ()))
+        if used:
+            snapshot["used"] = used
+        needed = cooked_quantities(snapshot, body.servings)
+        today = shanghai_today()
         # Stable locking order across every write path; FEFO allocation follows after locks.
         batches = db.scalars(
             select(InventoryBatch)
@@ -529,9 +552,16 @@ def cook(db, user_id, key, body, *, operation=None):
             .with_for_update()
         ).all()
         usable = sorted(
-            [b for b in batches if not b.archived and (b.expires_on is None or b.expires_on >= shanghai_today())],
+            [b for b in batches if not b.archived and (b.expires_on is None or b.expires_on >= today)],
             key=lambda b: (b.expires_on or date.max, b.created_at, b.id),
         )
+        if already_cooked:
+            # Food past its date is never planned with, but it may well be what was used. It only
+            # covers what the rest cannot, starting with what went out of date last.
+            usable += sorted(
+                [b for b in batches if not b.archived and b.expires_on and b.expires_on < today],
+                key=lambda b: (b.expires_on, b.created_at, b.id), reverse=True,
+            )
         consumption = []
         for ingredient_id, required in needed.items():
             remaining = required
@@ -542,7 +572,7 @@ def cook(db, user_id, key, body, *, operation=None):
                 if taken > 0:
                     consumption.append((batch, taken))
                     remaining -= taken
-            if remaining > 0:
+            if remaining > 0 and not already_cooked:
                 raise AppError(
                     409, "INSUFFICIENT_STOCK", "Not enough usable inventory; refresh the plan"
                 )

@@ -10,7 +10,7 @@ from ..schemas.food import (
     AliasInput,
     ArchiveInput,
     BatchInput,
-    CookingInput,
+    CookedInput,
     IngredientInput,
     RecipeFeedbackInput,
     RecipeInput,
@@ -160,7 +160,7 @@ def set_recipe_feedback(recipe_id: UUID, body: RecipeFeedbackInput, key: Key,
 
 
 @router.post("/cooking", status_code=201)
-def cook(body: CookingInput, key: Key, current=Depends(get_identity), db=Depends(get_db)):
+def cook(body: CookedInput, key: Key, current=Depends(get_identity), db=Depends(get_db)):
     return food.cook(db, current[0].id, key, body)
 
 

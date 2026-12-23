@@ -27,7 +27,10 @@ export default function InventoryPage({
   refresh: () => Promise<void>;
   onReceipts: () => void;
 }) {
-  const shownBatches = batches.filter((b) => b.name.includes(query.trim()));
+  // A used-up batch leaves the shelf. It stays in the editor below, to put right a wrong amount.
+  const shownBatches = batches.filter(
+    (b) => Number(b.quantity) > 0 && b.name.includes(query.trim()),
+  );
   return (
     <>
       <div className="page-toolbar">

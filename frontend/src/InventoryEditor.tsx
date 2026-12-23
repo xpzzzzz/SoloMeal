@@ -68,6 +68,13 @@ export default function InventoryEditor({
     setSource(batch?.expiry_source || 'unknown');
     setLocation(batch?.location || '');
   }
+  const option = (b: Batch) => (
+    <option key={b.id} value={b.id}>
+      {b.name} · {Number(b.quantity)} {units[b.unit]} · {b.expires_on || '日期未知'} ·{' '}
+      {b.id.slice(0, 6)}
+    </option>
+  );
+  const usedUp = batches.filter((b) => Number(b.quantity) === 0);
   return (
     <details className="panel">
       <summary>盘点、编辑与归档批次</summary>
@@ -97,12 +104,8 @@ export default function InventoryEditor({
             onChange={(e) => select(batches.find((b) => b.id === e.target.value) || null)}
           >
             <option value="">请选择批次</option>
-            {batches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name} · {Number(b.quantity)} {units[b.unit]} · {b.expires_on || '日期未知'} ·{' '}
-                {b.id.slice(0, 6)}
-              </option>
-            ))}
+            {batches.filter((b) => Number(b.quantity) > 0).map(option)}
+            {usedUp.length > 0 && <optgroup label="已用完">{usedUp.map(option)}</optgroup>}
           </select>
         </label>
         <label>
@@ -220,7 +223,7 @@ export default function InventoryEditor({
         </div>
       )}
       <h3>常备食材</h3>
-      <p>常备标记仅用于整理，做饭仍需实际库存。</p>
+      <p>勾选后，开始做饭前不再提示缺它。</p>
       {items.map((item) => (
         <label key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <input
