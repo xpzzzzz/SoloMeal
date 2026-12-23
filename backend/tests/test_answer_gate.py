@@ -7,8 +7,8 @@ from test_food import stock
 from test_planning import setup
 
 
-def code(text, looked_up=False, said=(), confirmed=False):
-    found = answer_gate.problem(text, looked_up=looked_up, said=said, confirmed=confirmed)
+def code(text, looked_up=False, said=(), confirmed=False, told=False):
+    found = answer_gate.problem(text, looked_up=looked_up, told=told, said=said, confirmed=confirmed)
     return found and found.code
 
 
@@ -127,3 +127,9 @@ def test_conditions_from_the_page_may_be_repeated_without_a_lookup(client):
     created = client.post("/api/v1/agent/runs", headers={**h, "Idempotency-Key": "gate-create-02"}, json={
         "message": "按我设的条件来", "constraints": {"max_minutes": 25, "budget": "15"}}).json()
     assert step(client, h, created["id"])["status"] == "completed"
+
+
+def test_what_a_refusal_said_may_be_repeated_but_nothing_was_done():
+    assert code("库存不够，牛肉还差150克。") == "NOT_LOOKED_UP"
+    assert code("库存不够，牛肉还差150克。", told=True) is None
+    assert code("已经帮你记录好了。", told=True) == "NOTHING_DONE"

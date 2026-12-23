@@ -71,7 +71,7 @@ def preview(db, user_id, name, body):
             raise Refused("INSUFFICIENT_STOCK", "Not enough usable inventory",
                           f"库存不够做{body.servings}份{recipe['name']}：{'、'.join(short)}。"
                           # The page can take what is there and the real amounts; a proposal here cannot.
-                          "已经做完的话，在「菜谱」页这道菜的「更多」里点「记录做完这道菜」，会按库存里有的扣；"
+                          "已经做完的话，在「菜谱」页这道菜的「更多操作」里点「记录做完这道菜」，会按库存里有的扣；"
                           "还没做就先买来入库。")
         display = {"action": "记录做饭", "name": recipe["name"], "servings": body.servings,
                    "ingredients": [{"name": line["name"], "quantity": str(needed[line["ingredient_id"]]),

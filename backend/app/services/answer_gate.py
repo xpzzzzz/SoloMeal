@@ -65,10 +65,11 @@ def wrong_total(text, stock):
     return None
 
 
-def problem(text, *, looked_up, said=(), confirmed=False, stock=None):
+def problem(text, *, looked_up, told=False, said=(), confirmed=False, stock=None):
     """The mistake to fix before this text may be shown, or None.
 
-    `looked_up` says whether any tool returned something in this run, `said` is what the user wrote
+    `looked_up` says whether any tool returned something in this run, `told` whether one refused with
+    what the kitchen lacks: its facts may be repeated, but nothing was done. `said` is what the user wrote
     in the conversation, `confirmed` whether the user has already confirmed an operation in it, and
     `stock` the last inventory this run has read."""
     if INTERNAL.search(text) and not any(INTERNAL.search(one) for one in said):
@@ -80,6 +81,8 @@ def problem(text, *, looked_up, said=(), confirmed=False, stock=None):
     claims = [sentence for sentence in SENTENCES.findall(text) if not NOT_A_CLAIM.search(sentence)]
     if not confirmed and any(DONE.search(sentence) for sentence in claims):
         return NOTHING_DONE
+    if told:
+        return None
     known = {number(raw) for one in said for raw in re.findall(r"\d+(?:\.\d+)?|[一二两三四五六七八九十百半]+", one)}
     for sentence in claims:
         amounts = [number(raw) for raw in AMOUNT.findall(sentence)]

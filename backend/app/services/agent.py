@@ -671,7 +671,9 @@ def _finish(db, run, messages, events, said, text):
     done = [event for event in events if event.tool != ANSWER and "error" not in event.result]
     known = [*said, model_view.settled(_conditions(run.constraints))]  # Conditions may come from the page.
     stock = next((event.result for event in reversed(done) if event.tool == "get_inventory"), {})
-    problem = answer_gate.problem(text, looked_up=bool(done), said=known, stock=stock, confirmed=any(
+    told = any((event.result.get("error") or {}).get("code") in ("INSUFFICIENT_STOCK", "PLAN_INFEASIBLE")
+               for event in events if event.tool != ANSWER)
+    problem = answer_gate.problem(text, looked_up=bool(done), told=told, said=known, stock=stock, confirmed=any(
         str(m.get("content") or "").startswith(CONFIRMED)
         for m in [*(run.context_summary or {}).get("excerpts", []), *messages]))
     if problem and _may_correct(run, events, problem.code):

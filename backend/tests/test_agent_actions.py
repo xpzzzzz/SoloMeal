@@ -189,12 +189,12 @@ def test_a_refusal_says_what_is_short_or_what_stands_in_the_way(client):
 
     assert why("做了两份rice bowl", call("prepare_cooking", {"recipe": "rice bowl", "servings": 2})) == (
         "库存不够做2份rice bowl：rice还差60克。"
-        "已经做完的话，在「菜谱」页这道菜的「更多」里点「记录做完这道菜」，会按库存里有的扣；还没做就先买来入库。")
+        "已经做完的话，在「菜谱」页这道菜的「更多操作」里点「记录做完这道菜」，会按库存里有的扣；还没做就先买来入库。")
     # Passing that on is an honest answer, not a claim that the meal was recorded.
     said = "rice还差60克，没有记下来。已经做完的话，在「菜谱」页点「记录做完这道菜」，会按库存里有的扣。"
     run = turn(client, h, "做了两份rice bowl", call("prepare_cooking", {"recipe": "rice bowl", "servings": 2}),
                {"content": said})
-    assert (run["status"], run["message"]) == ("succeeded", said)
+    assert (run["status"], run["result"]["message"]) == ("completed", said)
     assert why("十分钟内做rice bowl，存成方案", call("propose_plan", {
         "recipe_id": client.get("/api/v1/recipes", headers=h).json()[0]["id"], "constraints": {"max_minutes": 10}},
     )) == "rice bowl要20分钟，超过10分钟的上限。"
