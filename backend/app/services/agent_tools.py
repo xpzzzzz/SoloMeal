@@ -227,7 +227,7 @@ def _similar(said, foods):
 def as_said(name, args, said):
     """The arguments without a time limit that the user never spoke of. The model likes to lift the
     limit when it is asked why a dish is missing, and would then miss the very reason."""
-    if name == "recommend_meal" and args.get("max_minutes") is not None and not TIMED.search("".join(said)):
+    if name == "recommend_meal" and isinstance(args.get("max_minutes"), int) and not TIMED.search("".join(said)):
         return {key: value for key, value in args.items() if key != "max_minutes"}
     return args
 
