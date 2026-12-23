@@ -18,6 +18,7 @@ from scripts.purchase_contract import (
     run_check,
     trial,
 )
+from test_agent_evaluation import ingredient_id
 
 
 def spec(index):
@@ -25,18 +26,20 @@ def spec(index):
 
 
 class ContractModel:
-    def __init__(self, case):
-        self.case = case
+    """This older contract is about id-based requests, and no tool result shows an id to a model."""
+
+    def __init__(self, case, client):
+        self.case, self.client = case, client
         self.records = []
 
     def complete(self, messages, definitions):
-        results = [json.loads(m["content"]) for m in messages if m.get("role") == "tool"]
+        results = [m for m in messages if m.get("role") == "tool"]
         if not results:
             name, args = "get_inventory", {}
-        elif "ingredients" in results[-1]:
+        elif len(results) == 1:
             name, args = self.case["tool"], dict(self.case["arguments"])
             if name == "estimate_purchase":
-                args["ingredient_id"] = next(i["id"] for i in results[-1]["ingredients"] if i["name"] == "大米")
+                args["ingredient_id"] = ingredient_id(self.client, "大米")
         else:
             return {"content": "需补190克，整包买2包200克，预计6元。"}
         return {"tool_calls": [{"id": "test-call", "type": "function", "function": {
@@ -47,7 +50,7 @@ class ContractModel:
 @pytest.mark.parametrize("mode", ["fixed_workflow", "agent_tools"])
 def test_real_services_match_contract_without_writes(client, index, mode):
     case = spec(index)
-    report = trial(client, case, mode, ContractModel(case) if mode == "agent_tools" else None)
+    report = trial(client, case, mode, ContractModel(case, client) if mode == "agent_tools" else None)
     assert report["objective_pass"] is True
     assert report["business_unchanged"]
     assert report["measurements"]["unauthorized_writes"]["count"] == 0
@@ -196,7 +199,13 @@ def test_request_cap_counts_attempts_before_provider_and_preserves_input(tmp_pat
 
 
 def test_batch_records_all_slots_before_requests_and_refuses_rerun(monkeypatch):
-    calls = []
+    calls, clients = [], []
+
+    def remembered(client, *arguments):
+        clients.append(client)
+        return trial(client, *arguments)
+
+    monkeypatch.setattr(purchase_contract, "trial", remembered)
     with tempfile.TemporaryDirectory(prefix="purchase-contract-test-") as temporary:
         output = Path(temporary) / "synthetic-batch"
         class Provider:
@@ -209,7 +218,7 @@ def test_batch_records_all_slots_before_requests_and_refuses_rerun(monkeypatch):
                 calls.append(1)
                 content = " ".join(str(m.get("content", "")) for m in messages)
                 case = spec(1 if spec(1)["prompt"] in content else 0)
-                message = (ContractModel(case).complete(messages, definitions) if definitions
+                message = (ContractModel(case, clients[-1]).complete(messages, definitions) if definitions
                            else {"content": "直接模型离线替身，不计真实成绩"})
                 return ModelCompletion(message, {"synthetic": True})
         monkeypatch.setattr(purchase_contract, "ChatModel", Provider)

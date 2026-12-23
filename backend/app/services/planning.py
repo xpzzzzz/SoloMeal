@@ -6,12 +6,13 @@ from decimal import ROUND_CEILING, Decimal
 from sqlalchemy import select
 
 from ..core.clock import day_start, shanghai_today
-from ..models.food import CookingRecord, Ingredient, IngredientAlias, InventoryBatch, Recipe
+from ..models.food import CookingRecord, Ingredient, InventoryBatch, Recipe
 from ..models.identity import UserPreference
 from ..models.shopping import SavedQuote
 from ..schemas.memory import MemoryInput
 from ..schemas.planning import PriceQuote, ScoreWeights
 from .food import convert, feedback_map, normalize, owned, recipe_views
+from .food_names import excluded_foods
 from .memory import MemoryPreference
 from . import memory_diagnostics as diagnostics
 from .memory_operations import filter_suppressed
@@ -129,21 +130,10 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
         for x in (body.equipment if body.equipment is not None else preferences.equipment)
     }
     excluded = {normalize(x) for x in preferences.excluded_ingredients + body.excluded_ingredients}
-    # Stored exclusions cannot be silently relaxed by a request. Resolve aliases within this user.
-    forbidden = set(
-        db.scalars(
-            select(Ingredient.id).where(
-                Ingredient.user_id == user_id, Ingredient.name.in_(excluded)
-            )
-        )
-    )
-    forbidden.update(
-        db.scalars(
-            select(IngredientAlias.ingredient_id).where(
-                IngredientAlias.user_id == user_id, IngredientAlias.alias.in_(excluded)
-            )
-        )
-    )
+    # Stored exclusions cannot be silently relaxed by a request, and a word people use for a food,
+    # such as 蛋 or 海鲜, has to reach everything it means.
+    always = excluded_foods(db, user_id, preferences.excluded_ingredients)
+    forbidden = always | excluded_foods(db, user_id, body.excluded_ingredients)
     quotes = {}
     for quote in body.quotes:
         ingredient = owned(db, Ingredient, quote.ingredient_id, user_id)
@@ -201,12 +191,17 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             x for x in recipe["equipment"] if normalize(x) not in equipment))
         if missing_equipment:
             reasons.append("MISSING_EQUIPMENT")
-        if any(x["ingredient_id"] in forbidden or normalize(x["name"]) in excluded for x in lines):
+        refused = [x["name"] for x in lines if x["ingredient_id"] in forbidden]
+        if refused:
             reasons.append("EXCLUDED_INGREDIENT")
         if reasons:
             row = {"recipe_id": recipe_id, "reasons": reasons}
             if missing_equipment:
                 row["missing_equipment"] = missing_equipment
+            if refused:
+                row["excluded_ingredients"] = refused
+                # Only a stored exclusion can be changed in the preferences.
+                row["saved_exclusion"] = any(x["ingredient_id"] in always for x in lines)
             rejected.append(row)
             continue
         shopping, cost = [], Decimal(0)

@@ -13,7 +13,7 @@
 | 后端工程增强 M0～M5 | 完成 | 推荐与首页 SQL 批量化、PaddleOCR + 视觉模型三种识别模式、Celery/RabbitMQ 异步小票任务、联合备份恢复；见 [交付说明](history/backend-engineering-delivery-1015.md) |
 | 主动提醒 M1 | 完成 | 临期、采购滞留和营养缺口（需单独打开）信号、首页提醒与恢复、定时 tick；见 [主动提醒](proactivity.md) |
 | Mem0 长期偏好 | 完成，默认关闭 | 见 [Mem0 集成说明](mem0-personalization.md) |
-| 单 Agent 助手 | 完成，默认关闭 | 菜谱多（试到 80 道）或库存记录多时不再失败，推荐改成卡片加一句核对过的理由（[记录](validation/agent-large-kitchen-1222.md)）；效果评测未达门槛，见下方缺口 2 |
+| 单 Agent 助手 | 完成，默认关闭 | 菜谱多（试到 80 道）或库存记录多时不再失败，推荐改成卡片加一句核对过的理由（[记录](validation/agent-large-kitchen-1222.md)）；v23 把提示词从约 120 条压到 23 条，换算、核对和追问交给程序；封存考试一次成功率 93.0%（旧版 82.0%），达标（[报告](validation/agent-exam-v23-1223.md)） |
 | 用户视角走查 | 2026-12-10 一轮完成 | 新用户从注册走到做饭、营养、采购和手机端，修了 14 处，随后补完剩下的 4 处；见 [走查报告](validation/ux-walkthrough-1210.md)、[补做记录](validation/ux-walkthrough-followup-1210.md) |
 | 界面简化 | 三轮完成（2026-12-22） | 首页只留推荐、营养、要处理，推荐卡片改成插画加菜名，营养入口常驻导航（[第一轮](validation/ui-simplification-1222.md)）；库存改成带小图的食材卡片，菜谱库、采购、营养、做饭、设置、用餐记录去掉说明文字，次要字段收起（[第二轮](validation/ui-simplification-round2-1222.md)）；小票录入和发现菜谱去掉说明和版本号（[第三轮](validation/ui-simplification-round3-1222.md)） |
 | 个人营养助手 | P0～P2 完成，默认关闭 | 参考库、食材营养设置、菜谱每份营养、每日目标、饮食记录、单日/近 7 天对照、营养页和首页块；推荐的「补营养」场景和营养标签、「加一样」、助手的营养工具（P2）；营养缺口的下午提醒（需单独打开）；每周食物类别提醒和按缺口补采购未做。见 [营养助手](nutrition.md)，验证见 [P0/P1 报告](validation/nutrition-assistant-1210.md)、[P2 报告](validation/nutrition-p2-1210.md)、[提醒报告](validation/nutrition-gap-reminder-1210.md) |
@@ -29,7 +29,7 @@ v1.0.0 之前，[PR #6](https://github.com/xpzzzzz/SoloMeal/pull/6) 的 CI 全�
 ## 已知缺口
 
 1. **没有在真实的新机器上部署过**。CI 的 `receipt-pipeline` 作业每次都在干净的 runner 上从零构建并做备份恢复，覆盖了大部分「新主机」步骤；但 HTTPS、公网访问控制、主机断电和 MySQL 数据盘写满都没有做过。
-2. **Agent 效果未达标**：历史 v19 合成留出评测 48/60（80%），低于预定的 85% 门槛；之后的修复只在已经暴露过的场景上回归。2026-12-23 起改用新的[助手考试](../evaluation/exam-v2/README.md)：60 道没见过的新题加 40 道旧题，每题问多遍，按用户最后得到的结果评分；真实模型的成绩还没有出来。独立人工清晰度评价已由用户取消，不算通过。见 [留出报告](validation/p8-cohort-v19-holdout-0914.md)。
+2. **助手仍有答不稳的问法**：封存考试里，问某种食材一共还剩多少（2/5，比旧版差）、三天内要到期的有哪些（0/5）、某道菜为什么做不了（3/5）。题目是编的，没有真实用户的数据；独立人工清晰度评价已由用户取消，不算通过。见 [v23 考试报告](validation/agent-exam-v23-1223.md)。
 3. **浏览器测试偶发失败**：压力复验 180 次场景运行里有 4 次首个页面导航超过 30 秒，根因没有查清。见 [压力复验](validation/e2e-stress-0918.md)。现在首次打开页面失败时会把请求时间线、页面状态和截图存到 `frontend/.tmp-e2e/first-load-*`，CI 失败时作为 `browser-e2e-first-load` 产物上传，等下一次出现时据此定位。
 4. **小票识别样本少**：真实小票只验证过 3 张（且已用于调试），没有独立留出样本；OCR/视觉的准确率没有通用结论。
 5. **大数据量边界**：前端列表一次最多读 10000 条；会话中的嵌套历史没有总量上限。
@@ -39,4 +39,4 @@ v1.0.0 之前，[PR #6](https://github.com/xpzzzzz/SoloMeal/pull/6) 的 CI 全�
 1. **继续拆分大文件**：前端已按页面拆出库存、用餐记录、偏好、登录和菜谱编辑，并用 URL hash 记住当前页；剩下的菜谱页和 `App.tsx` 共用约 30 个状态，下一步把这些状态收进一个 hook 或 context 再拆。后端最大的 `services/recipe_discovery.py`、`services/food.py`、`services/agent.py` 在 650～830 行，各自职责单一，暂时不值得拆。
 2. **依赖更新**：Dependabot 每月对 GitHub Actions 和前端 npm 依赖各开一个分组 PR，需要人看一眼 CI 后合并。Python 的 `backend/requirements*.lock` Dependabot 读不了，仍需手动升级。
 3. **如果要用于展示**：部署一个带 HTTPS 和演示账号的公网实例，比 README 更直观。
-4. **助手效果**：用新考试给旧版摸底，再改进、封存考试，赢了旧版才合并（进行中，用户批准的模型费上限 20 元）。
+4. **助手效果**：为缺口 2 里的问法另出新题再改；这次的封存题已经开过卷，以后只能当练习题。

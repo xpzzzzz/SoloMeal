@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from ..core.clock import SHANGHAI, shanghai_today
 from ..core.errors import AppError
 from ..schemas.nutrition import FOOD_GROUP_TARGETS
+from .food_names import excluded_foods
 from .nutrition import _text, measure, scale_summary, settings_for, summarize
 
 ZERO = Decimal(0)
@@ -215,9 +216,9 @@ def addons(db, user_id, recipe_id=None, include_optional=False, now=None):
     """Up to three ready-to-eat things from inventory that help this meal most."""
     from sqlalchemy import select
 
-    from ..models.food import Ingredient, IngredientAlias, InventoryBatch
+    from ..models.food import Ingredient, InventoryBatch
     from ..models.identity import UserPreference
-    from .food import normalize, recipe_view
+    from .food import recipe_view
     from .quantities import selected_lines
 
     gap = meal_gap(db, user_id, now)
@@ -254,14 +255,10 @@ def addons(db, user_id, recipe_id=None, include_optional=False, now=None):
             select(Ingredient).where(Ingredient.user_id == user_id, Ingredient.id.in_(sorted(available)))
             .order_by(Ingredient.id)
         ).all()
-    # Kitchen exclusions hold here as they do for recipes, by name or by one of the user's aliases.
+    # Kitchen exclusions hold here as they do for recipes.
     preferences = db.get(UserPreference, user_id)
-    excluded = {normalize(x) for x in (preferences.excluded_ingredients if preferences else [])}
-    aliased = set()
-    if excluded and items:
-        aliased = set(db.scalars(select(IngredientAlias.ingredient_id).where(
-            IngredientAlias.user_id == user_id, IngredientAlias.alias.in_(excluded))))
-    items = [item for item in items if normalize(item.name) not in excluded and item.id not in aliased]
+    refused = excluded_foods(db, user_id, preferences.excluded_ingredients if preferences and items else ())
+    items = [item for item in items if item.id not in refused]
     settings = settings_for(db, user_id, items)
     options = []
     for item in items:

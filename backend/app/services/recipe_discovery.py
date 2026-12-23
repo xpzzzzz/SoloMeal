@@ -25,6 +25,7 @@ from ..schemas.discovery import DraftPayload
 from ..schemas.food import COOKING_METHODS, MAX_COOKING_METHODS, RecipeInput, RecipeItem
 from ..services import food
 from .agent_model import usage_metadata
+from .food_names import covers, excluded_foods
 
 logger = logging.getLogger(__name__)
 
@@ -346,11 +347,7 @@ def validate_payload(db, user_id, payload, conditions=None):
     forbidden_ids, excluded_names = set(), set()
     if conditions is not None:
         excluded_names = set(conditions["excluded_ingredients"])
-        if excluded_names:
-            forbidden_ids |= set(db.scalars(select(Ingredient.id).where(
-                Ingredient.user_id == user_id, Ingredient.name.in_(excluded_names))))
-            forbidden_ids |= set(db.scalars(select(IngredientAlias.ingredient_id).where(
-                IngredientAlias.user_id == user_id, IngredientAlias.alias.in_(excluded_names))))
+        forbidden_ids = excluded_foods(db, user_id, excluded_names)
         available = set(conditions["equipment"])
         if minutes is not None and minutes > conditions["max_minutes"]:
             errors.append({"field": "minutes", "code": "constraint_mismatch",
@@ -366,8 +363,8 @@ def validate_payload(db, user_id, payload, conditions=None):
               | {normalize(entry["name"]) for entry in lines if entry["name"]})
     for entry in lines:
         key = normalize(entry["name"])
-        if key in excluded_names or (entry["ingredient"] is not None
-                                     and entry["ingredient"].id in forbidden_ids):
+        if any(covers(word, key) for word in excluded_names) or (
+                entry["ingredient"] is not None and entry["ingredient"].id in forbidden_ids):
             errors.append({"field": f"ingredients[{entry['index']}].name",
                            "code": "constraint_mismatch", "detail": "excluded_ingredient"})
     steps_text = "\n".join(payload.steps)

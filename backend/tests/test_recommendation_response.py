@@ -51,7 +51,7 @@ def test_wrong_model_followup_is_preserved_only_as_evidence_and_restore_is_stabl
     assert result["messages"][-1]["content"] == result["result"]["message"]
     assert wrong not in result["messages"][-1]["content"]
     assert result["result"]["reason_source"] == "rules"
-    assert result["result"]["reason"] == "rice bowl还缺rice240克。"
+    assert result["result"]["reason"] == "3人份的rice bowl还缺rice240克。"
     assert result["result"]["cards"] == [rid]
     assert not result["result"]["next_actions"][0]["prepare_cooking"]["enabled"]
     assert client.get(f"/api/v1/agent/runs/{run_id}", headers=h).json() == result
@@ -107,10 +107,10 @@ def test_package_cost_and_source_are_preserved_without_inventing_stale_prices(cl
     assert not result["next_actions"][0]["prepare_cooking"]["enabled"]
     if age == 0:
         assert line["packages"] == 3 and Decimal(line["estimated_cost"]) == 9
-        assert result["reason"] == "rice bowl还缺rice240克，买齐约9元。"
+        assert result["reason"] == "3人份的rice bowl还缺rice240克，买齐约9元。"
     else:
         assert line["price_status"] == "stale" and line["estimated_cost"] is None
-        assert result["reason"] == "rice bowl还缺rice240克，还没有报价，不能保证在10元内。"
+        assert result["reason"] == "3人份的rice bowl还缺rice240克，报价已经过期，不能保证在10元内。"
 
 
 def test_every_nutrition_target_has_a_label():

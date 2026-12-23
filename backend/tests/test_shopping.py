@@ -218,10 +218,7 @@ def test_agent_purchase_estimate_reports_gaps_and_rejects_foreign_ids(client):
     assert converted['error']['code'] == 'UNIT_AMBIGUOUS'
     assert 'budget' not in converted
     foreign_line = step(client, h, run)['events'][-1]['result']
-    assert foreign_line['error']['code'] == 'NOT_FOUND'
-    assert foreign_line['error']['recovery'] == {
-        'tool': 'get_inventory', 'arguments': {}, 'collection': 'ingredients',
-        'id_field': 'ingredient_id', 'message': foreign_line['error']['recovery']['message']}
+    assert foreign_line['error']['code'] == 'NOT_FOUND' and '填名字' in foreign_line['error']['why']
     assert 'private rice' not in client.get(f'/api/v1/agent/runs/{run}', headers=h).text
     assert step(client, h, run)['status'] == 'completed'
     assert client.get('/api/v1/quotes', headers=h).json()[0]['observed_on'] == stale

@@ -1,9 +1,12 @@
+import json
 from decimal import Decimal
+from uuid import uuid4
 
+from app.services import agent_tools
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 from test_agent import Scripted, action, call, create, step
-from test_food import stock
+from test_food import cook, create_ingredient, stock
 from test_planning import setup
 
 
@@ -111,3 +114,141 @@ def test_prepare_cooking_cannot_bypass_preferences(client):
     result = step(client, h, create(client, h))
     assert result["status"] == "ready" and not result["pending"]
     assert result["events"][0]["result"]["error"]["code"] == "PLAN_INFEASIBLE"
+
+
+# --- in the user's own words
+
+
+def turn(client, h, message, *replies, previous=None):
+    """One message of a conversation, played until the user has to act or gets an answer."""
+    client.app.state.agent_model = Scripted(*replies)
+    follow = {"session_id": previous["session_id"], "expected_session_version": previous["session_version"],
+              } if previous else {}
+    run = client.post("/api/v1/agent/runs", headers={**h, "Idempotency-Key": uuid4().hex},
+                      json={"message": message, **follow})
+    assert run.status_code == 201, run.text
+    run = run.json()
+    while run["status"] == "ready":
+        run = step(client, h, run["id"])
+    return run
+
+
+def approve(client, h, run):
+    return client.post(f"/api/v1/agent/runs/{run['id']}/approve", headers={**h, "Idempotency-Key": uuid4().hex})
+
+
+def test_what_is_missing_is_asked_once_and_the_answer_completes_it(client):
+    h, _, _ = setup(client)
+    for name, unit in (("土豆", "g"), ("牛奶", "ml")):
+        create_ingredient(client, h, name, unit)
+    foods = [{"food": "土豆", "amount": "500", "unit": "克"}, {"food": "牛奶", "amount": "2", "unit": "盒"}]
+    asked = turn(client, h, "买了土豆500和两盒牛奶，帮我记到库存。", call("prepare_inventory", {"foods": foods}))
+    # The question is the answer of this turn: no second model call, and nothing to confirm.
+    assert asked["status"] == "completed" and asked["pending"] == {} and asked["steps"] == 1
+    assert asked["result"]["message"] == "土豆500的单位是什么，克还是斤？牛奶每盒多少毫升？"
+    foods[1].update(each_amount="250", each_unit="毫升")
+    first = turn(client, h, "克，一盒250毫升", call("prepare_inventory", {"foods": foods}), previous=asked)
+    assert first["status"] == "awaiting_confirmation"
+    preview = first["pending"]["preview"]
+    assert (preview["name"], Decimal(preview["quantity"])) == ("土豆", 500)
+    assert preview["note"] == "一次确认一种；还有牛奶500毫升没记，确认后说一声「继续」。"
+    approved = approve(client, h, first).json()
+    assert approved["result"]["note"] == preview["note"]
+    # The next turn knows what is left, because the confirmation told it.
+    second = turn(client, h, "继续", call("prepare_inventory", {"foods": foods[1:]}),
+                  previous={**approved, "session_version": first["session_version"]})
+    assert any("还有牛奶500毫升没记" in m["content"] for m in second["messages"] if m["role"] == "assistant"
+               and m.get("content"))
+    assert (second["pending"]["preview"]["name"], Decimal(second["pending"]["preview"]["quantity"])) == ("牛奶", 500)
+    assert approve(client, h, second).status_code == 200
+    rows = client.get("/api/v1/inventory", headers=h).json()
+    assert sorted(Decimal(row["quantity"]) for row in rows) == [500, 500]
+
+
+def test_a_dish_that_was_cooked_can_be_recorded_whatever_the_search_was_limited_to(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="200")
+    limits = {"max_minutes": 5, "equipment": [], "budget": "0", "excluded_ingredients": ["rice"]}
+    client.app.state.agent_model = Scripted(call("prepare_cooking", {"recipe": "rice bowl", "servings": 2}))
+    run = client.post("/api/v1/agent/runs", headers={**h, "Idempotency-Key": "over-limit-01"},
+                      json={"message": "刚做了两份rice bowl", "constraints": limits}).json()
+    done = step(client, h, run["id"])
+    assert done["status"] == "awaiting_confirmation", done["events"]
+    assert action(client, h, run["id"], "approve").status_code == 200
+    assert Decimal(client.get("/api/v1/inventory", headers=h).json()[0]["quantity"]) == 40
+
+
+def test_a_refusal_says_what_is_short_or_what_stands_in_the_way(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="100")
+
+    def why(message, *replies):
+        run = turn(client, h, message, *replies, {"content": "好的"})
+        assert run["pending"] == {}
+        return run["events"][0]["result"]["error"]["why"]
+
+    assert why("做了两份rice bowl", call("prepare_cooking", {"recipe": "rice bowl", "servings": 2})) == (
+        "库存不够做2份rice bowl：rice还差60克。先买来入库，才能记录这次做饭。")
+    assert why("十分钟内做rice bowl，存成方案", call("propose_plan", {
+        "recipe_id": client.get("/api/v1/recipes", headers=h).json()[0]["id"], "constraints": {"max_minutes": 10}},
+    )) == "rice bowl要20分钟，超过10分钟的上限。"
+    client.put("/api/v1/me/preferences", headers=h, json={"equipment": ["rice cooker"], "excluded_ingredients": ["rice"]})
+    assert why("记一份rice bowl", call("prepare_cooking", {"recipe": "rice bowl"})) == (
+        "rice bowl含有不吃的rice，忌口在厨房偏好里改。")
+
+
+def test_undoing_is_offered_with_the_day_it_was_cooked(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="200")
+    cooked = cook(client, h, client.get("/api/v1/recipes", headers=h).json()[0]["id"])
+    assert cooked.status_code == 201, cooked.text
+    # The number belongs to the list this same run has read; without one nothing can be picked.
+    blind = turn(client, h, "撤销上一次做饭", call("prepare_undo", {"record": 1}), {"content": "好的"})
+    assert blind["events"][0]["result"]["error"]["code"] == "HISTORY_REQUIRED"
+    seen = turn(client, h, "撤销刚才那次做饭", call("get_cooking_history", {}), call("prepare_undo", {"record": 1}))
+    preview = seen["pending"]["preview"]
+    listed = client.get("/api/v1/cooking", headers=h).json()[0]
+    assert preview["name"] == "rice bowl" and preview["cooked_at"] == listed["created_at"]
+    assert approve(client, h, seen).status_code == 200
+    again = turn(client, h, "再撤销一次", call("get_cooking_history", {}), call("prepare_undo", {"record": 1}),
+                 {"content": "这条已经撤销过了。"})
+    assert again["status"] == "completed" and "已经撤销过" in again["events"][1]["result"]["error"]["why"]
+
+
+def test_a_question_after_a_recommendation_reaches_the_user(client):
+    """estimate_purchase with an amount nobody gave ended the whole run as MODEL_PROTOCOL_ERROR."""
+    h, _, _ = setup(client)
+    guess = call("estimate_purchase", {"food": "rice", "amount": "12345", "unit": "克"})
+    asked = turn(client, h, "rice要花多少钱？", guess)
+    assert asked["status"] == "completed" and asked["steps"] == 1
+    assert asked["result"]["message"] == "rice缺多少？请带上单位，比如500克或1斤。"
+    # After a query the model is told instead, and still answers.
+    done = turn(client, h, "吃什么？", call("recommend_meal", {}), guess, {"content": "推荐rice bowl。"}, previous=asked)
+    assert done["status"] == "completed" and done["result"]["message"].startswith("推荐rice bowl。")
+
+
+def test_a_dish_that_was_ruled_out_is_answered_by_its_reason(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="500")
+    assert client.post("/api/v1/recipes", headers=h, json={
+        "name": "红烧rice", "servings": 1, "minutes": 90, "equipment": ["rice cooker"], "steps": ["做"], "source": "测试",
+        "ingredients": [{"ingredient_id": item, "quantity": "80", "unit": "g"}]}).status_code == 201
+    done = turn(client, h, "半小时内想吃红烧rice", call("recommend_meal", {"max_minutes": 30, "uses": ["红烧rice"]}),
+                {"content": "推荐rice bowl。"})
+    assert "没有用到" not in done["result"]["message"]
+    assert done["result"]["message"].startswith("红烧rice要90分钟，超过30分钟的上限")
+    assert "超过30分钟的上限" in next(m["content"] for m in done["messages"] if m["role"] == "tool")
+
+
+def test_a_time_limit_the_model_made_up_is_left_out_and_it_is_told_so(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="500")
+
+    def told(message):
+        done = turn(client, h, message, call("recommend_meal", {"max_minutes": 480}), {"content": "推荐rice bowl。"})
+        assert done["status"] == "completed"
+        return done["constraints"]["max_minutes"], json.loads(
+            next(m["content"] for m in done["messages"] if m["role"] == "tool")).get("提醒")
+
+    assert told("怎么没有红烧肉？") == (None, agent_tools.NOT_TIMED)
+    assert told("今天不急，吃什么？") == (480, None)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui';
 import AgentDishes from './AgentDishes';
 import { displayMessages } from './agentMessages';
+import { confirmLines } from './confirmText';
 import { errorText } from './errorText';
 import { mealPreviewText } from './nutritionText';
 import { watchRun, type ConnectionState } from './sse';
@@ -362,7 +363,8 @@ export default function AgentPanel({
               {run.events.map((e: any) => (
                 <div key={e.step}>
                   <h4>
-                    {e.step}. {e.tool} · {e.elapsed_ms} ms
+                    {e.step}. {e.tool === 'answer' ? '回答没通过检查，已重写' : e.tool} ·{' '}
+                    {e.elapsed_ms} ms
                   </h4>
                 </div>
               ))}
@@ -372,30 +374,8 @@ export default function AgentPanel({
                 {run.pending.preview ? (
                   <>
                     <h3>确认{run.pending.preview.action}？</h3>
-                    <p>
-                      {run.pending.preview.name}
-                      {run.pending.preview.servings
-                        ? ' · ' + run.pending.preview.servings + ' 人份'
-                        : ''}
-                    </p>
-                    {run.pending.preview.quantity && (
-                      <p>
-                        入库 {Number(run.pending.preview.quantity)}{' '}
-                        {
-                          { g: '克', ml: '毫升', piece: '个' }[
-                            run.pending.preview.unit as 'g' | 'ml' | 'piece'
-                          ]
-                        }{' '}
-                        · {run.pending.preview.location} ·{' '}
-                        {run.pending.preview.expires_on || '到期日期未知'}
-                      </p>
-                    )}
-                    {run.pending.preview.ingredients?.map((i: any, n: number) => (
-                      <p key={n}>
-                        {i.name} · {Number(i.quantity)}{' '}
-                        {{ g: '克', ml: '毫升', piece: '个' }[i.unit as 'g' | 'ml' | 'piece']}
-                        {i.archived ? '（恢复数量后仍保持归档）' : ''}
-                      </p>
+                    {confirmLines(run.pending.preview).map((line, n) => (
+                      <p key={n}>{line}</p>
                     ))}
                     {run.pending.preview.meal &&
                       mealPreviewText(run.pending.preview.meal, hideEnergy).map((line) => (
@@ -438,6 +418,7 @@ export default function AgentPanel({
                     } as Record<string, string>
                   )[run.result.action]
                 }
+                {run.result.note}
               </p>
             )}
             <div className="row">

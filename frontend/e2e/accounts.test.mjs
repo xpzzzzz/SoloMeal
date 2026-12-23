@@ -38,7 +38,7 @@ async function assistantStockIn(page, text) {
   await useTab(page, '一人食助手');
   await page.getByLabel('想安排怎样的一餐？').fill(text);
   await page.getByRole('button', { name: '发送' }).click();
-  await waitText(page, /确认入库/);
+  await waitText(page, /入库 [\d.]+ (克|个|毫升) · 放冷藏/);
   await page.getByRole('button', { name: '确认入库' }).click();
   await waitText(page, /操作已确认/);
 }
