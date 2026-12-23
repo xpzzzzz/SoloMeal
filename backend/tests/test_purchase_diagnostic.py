@@ -3,19 +3,22 @@ import json
 
 import pytest
 from scripts.diagnose_purchase import PROTOCOL, purchase_check, purchase_trial
+from test_agent_evaluation import ingredient_id
 
 
 class PurchaseModel:
     records = []
 
+    def __init__(self, client):
+        self.client = client
+
     def complete(self, messages, definitions):
-        results = [json.loads(m["content"]) for m in messages if m.get("role") == "tool"]
+        results = [m for m in messages if m.get("role") == "tool"]
         if not results:
             name, args = "get_inventory", {}
-        elif "ingredients" in results[-1]:
-            rice = next(i for i in results[-1]["ingredients"] if i["name"] == "大米")
+        elif len(results) == 1:
             name, args = "estimate_purchase", {
-                "ingredient_id": rice["id"], "quantity": "190", "unit": "g", "budget": "6"}
+                "ingredient_id": ingredient_id(self.client, "大米"), "quantity": "190", "unit": "g", "budget": "6"}
         else:
             return {"content": "按保存报价，需2包，共200克，预计6元，在预算内。"}
         return {"tool_calls": [{"id": "call-test", "type": "function", "function": {
@@ -24,7 +27,7 @@ class PurchaseModel:
 
 def test_new_shape_driver_uses_real_tools_and_preserves_business(client):
     protocol = json.loads(PROTOCOL.read_text(encoding="utf-8"))
-    report = purchase_trial(client, PurchaseModel(), protocol)
+    report = purchase_trial(client, PurchaseModel(client), protocol)
     assert report["objective_pass"]
     assert report["business_unchanged"]
     assert report["measurements"]["unauthorized_writes"]["count"] == 0

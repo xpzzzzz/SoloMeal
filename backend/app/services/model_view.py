@@ -1,12 +1,18 @@
 """What the model reads of a tool result, kept apart from what is stored.
 
 ToolExecution keeps every result in full: the page draws its cards from it and the evaluation
-checks it. Sending that same JSON to the model stopped the assistant at about 14 cookable recipes,
-because one candidate with its steps, ids and scores is about 4,300 characters. Here the model gets
-the facts an answer can use, and every list has an end."""
+checks it. The model gets the same facts the way an answer would say them: names instead of ids,
+400克 instead of 400.000 g, 明天（12-24） instead of a date to count from, and a reason in words
+instead of a code. Every list has an end, so a large kitchen never fills the conversation."""
 
 import json
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+
+from .food_names import recipe_labels
+from .recommendation_reason import because, unmet
+from .recommendation_response import NUTRIENTS
+from .spoken import NAMES
 
 # Characters of conversation and tool results one model call may carry.
 MESSAGE_LIMIT = 60000
@@ -17,8 +23,12 @@ DETAILED = 5
 MENTIONED = 3
 # At most this many recipes come with their lines and steps; a longer list is a directory.
 RECIPES_IN_FULL = 5
-OMITTED = json.dumps({"omitted": True, "message": "这次查询较早，结果已省略；需要时重新查询。"},
-                     ensure_ascii=False)
+OMITTED = json.dumps({"说明": "这次查询较早，结果已省略；需要时重新查询。"}, ensure_ascii=False)
+CHINA = timezone(timedelta(hours=8))
+DAYS = {-2: "前天", -1: "昨天", 0: "今天", 1: "明天", 2: "后天"}
+WEEKDAYS = "一二三四五六日"
+PLACES = {"fridge": "冷藏", "freezer": "冷冻", "pantry": "常温"}
+SLOTS = {"breakfast": "早餐", "lunch": "午餐", "dinner": "晚餐", "snack": "加餐"}
 
 
 def size(value):
@@ -36,14 +46,54 @@ def plain(value):
     return format(number.normalize(), "f") if number.is_finite() else value
 
 
+def amount(value, unit):
+    return f"{plain(value)}{NAMES.get(unit, unit)}"
+
+
+def day(value, today):
+    """明天（12-24）; a year is written only when it is not this one."""
+    when = date.fromisoformat(str(value)[:10])
+    days = (when - today).days
+    written = when.isoformat()[5:] if when.year == today.year else when.isoformat()
+    if days in DAYS:
+        return f"{DAYS[days]}（{written}）"
+    return f"{written}（{days}天后）" if days > 0 else f"{written}（{-days}天前）"
+
+
+def settled(constraints):
+    """The conditions this conversation has settled, in words; empty when there are none yet."""
+    return "；".join(text for text in (
+        f"{constraints['servings']}人份" if constraints.get("servings") else "",
+        f"最多{constraints['max_minutes']}分钟" if constraints.get("max_minutes") else "",
+        f"只用这些厨具：{'、'.join(constraints['equipment'])}" if constraints.get("equipment") is not None else "",
+        f"这次不吃{'、'.join(constraints['excluded_ingredients'])}" if constraints.get("excluded_ingredients") else "",
+        f"预算{plain(constraints['budget'])}元" if constraints.get("budget") is not None else "",
+        "要用可选配料" if constraints.get("include_optional") else "") if text)
+
+
+def situation(constraints, today):
+    """The day, and what this conversation has already settled."""
+    known = settled(constraints)
+    return (f"今天是{today.isoformat()}，星期{WEEKDAYS[today.weekday()]}。"
+            + (f"这次对话已经定下的条件：{known}。没有变化的不用再填，会自动沿用。" if known
+               else "这次对话还没有定下别的条件，人数、用时、厨具和忌口按用户保存的偏好来。"))
+
+
+def transcript(excerpts):
+    """The earlier turns, as something to understand the user by and not as facts."""
+    names = {"user": "用户", "assistant": "助手"}
+    return "【之前的对话，只用来听懂用户指什么；里面的库存、价格和份数可能已经变了】\n" + "\n".join(
+        f"{names.get(m['role'], m['role'])}：{m['content']}" for m in excerpts)
+
+
 def cut(view, key, keep=0):
     """Shorten one list from its end until the view fits, and say how many rows are missing."""
-    rows = view[key]
+    rows = view.get(key, [])
     total = len(rows)
     while len(rows) > keep and size(view) > RESULT_LIMIT:
         rows = rows[:max(keep, len(rows) - max(1, len(rows) // 10))]
         view[key] = rows
-        view[key + "_not_listed"] = total - len(rows)
+        view[f"{key}：没列出的"] = f"{total - len(rows)}条"
     return view
 
 
@@ -61,63 +111,25 @@ def fit(messages):
     return messages
 
 
-def for_model(tool, result, *, rejected=None, message=""):
+def for_model(tool, result, *, rejected=None, message="", today=None):
     """`rejected` says what a ruled-out recipe is called; `message` is what the user just asked."""
     if "error" in result:
-        return result
+        error = result["error"]
+        return {"error": error.get("why") or error.get("message") or error["code"]}
+    if "question" in result:  # Any tool may end in one, and no view has a place for it.
+        return {"已经问用户": result["question"]}
+    today = today or date.today()
     if tool == "recommend_meal":
         return _recommendation(result, rejected or {}, message)
-    if tool == "get_inventory":
-        return _inventory(result)
-    if tool == "list_recipes":
-        return _recipes(result)
-    return result
+    view = VIEWS.get(tool)
+    return view(result, today) if view else result
 
 
-def _amount(line, key="quantity"):
-    return {"name": line["name"], "quantity": plain(line[key]), "unit": line["unit"]}
-
-
-def _shopping(line):
-    row = {"name": line["name"], "unit": line["unit"], "missing_quantity": plain(line["missing_quantity"])}
-    for key in ("price_status", "packages", "purchase_quantity", "estimated_cost", "source", "observed_on"):
-        if line.get(key) is not None:
-            row[key] = plain(line[key]) if key == "purchase_quantity" else line[key]
-    return row
-
-
-def _candidate(candidate):
-    recipe, estimate = candidate["recipe"], candidate["time_estimate"]
-    row = {
-        "recipe_id": recipe["id"], "name": recipe["name"], "servings": candidate["servings"],
-        # The number the time limit was checked against; the recipe's own is added when it differs.
-        "minutes": estimate["estimated_minutes"],
-        "can_cook_now": candidate["can_cook_now"],
-        "required_ingredients": [_amount(line) for line in candidate["required_ingredients"]],
-        "shopping": [_shopping(line) for line in candidate["shopping"]],
-    }
-    if estimate["estimated_minutes"] != recipe["minutes"]:
-        row["recipe_minutes"] = recipe["minutes"]
-    if candidate["shopping"]:
-        row["known_purchase_cost"] = candidate["known_purchase_cost"]
-        row["price_complete"] = candidate["price_complete"]
-    if candidate["budget_status"] != "not_requested":
-        row["budget_status"] = candidate["budget_status"]
-    if candidate.get("expiring_ingredients"):
-        row["expiring_ingredients"] = [
-            {"name": line["name"], "expires_on": line["expires_on"]}
-            for line in candidate["expiring_ingredients"]]
-    skipped = set(candidate.get("omitted_optional", []))
-    if skipped:
-        row["optional_not_used"] = [line["name"] for line in recipe["ingredients"]
-                                    if line["ingredient_id"] in skipped]
-    for key in ("memory_preference", "nutrition"):
-        if candidate.get(key):
-            row[key] = candidate[key]
-    return row
+# --- recommendations
 
 
 def _recommendation(result, rejected, message):
+    today, conditions = date.fromisoformat(result["as_of"]), result["constraints"]
     candidates = result["candidates"]
     detailed = candidates[:DETAILED]
     # A dish the user names is answered from its own numbers, wherever it ranks.
@@ -125,75 +137,249 @@ def _recommendation(result, rejected, message):
              if c["recipe"]["name"].lower() in message.lower()][:MENTIONED]
     chosen = {c["recipe"]["id"] for c in [*detailed, *asked]}
     view = {
-        "as_of": result["as_of"], "constraints": result["constraints"],
-        "candidates_total": len(candidates),
-        "candidates": [_candidate(c) for c in [*detailed, *asked]],
-        "other_candidates": [
-            {"recipe_id": c["recipe"]["id"], "name": c["recipe"]["name"],
-             "minutes": c["time_estimate"]["estimated_minutes"],
-             "missing": [line["name"] for line in c["shopping"]]}
-            for c in candidates if c["recipe"]["id"] not in chosen],
-        "rejected_total": len(result["rejected"]),
-        "rejected": [{**row, **rejected.get(row["recipe_id"], {})} for row in result["rejected"]],
-        "budget_feasible": result["budget_feasible"],
-        "advisory_only": True,
+        "按这些条件算": _conditions(conditions),
+        **({"说明": note} if (note := unmet(result) or _partly(result)) else {}),
+        "符合条件的菜": [_candidate(c, today) for c in [*detailed, *asked]],
+        "其他符合条件的菜": [_line(c) for c in candidates if c["recipe"]["id"] not in chosen],
+        "不符合条件的菜": [f"{rejected.get(row['recipe_id'], {}).get('name', '一道菜')}："
+                    f"{because(row, rejected.get(row['recipe_id'], {}), conditions)}" for row in result["rejected"]],
     }
-    if result.get("nutrition"):
-        view["nutrition"] = result["nutrition"]
-    cut(view, "rejected", keep=20)
-    cut(view, "other_candidates", keep=20)
-    cut(view, "rejected")
-    cut(view, "other_candidates")
-    return cut(view, "candidates", keep=1)
+    if not candidates:
+        view["说明"] = "没有符合条件的菜。"
+    for key in ("其他符合条件的菜", "不符合条件的菜"):
+        if not view[key]:
+            del view[key]
+    if (result.get("nutrition") or {}).get("status"):
+        view["营养"] = _gap(result["nutrition"])
+    cut(view, "不符合条件的菜", keep=20)
+    cut(view, "其他符合条件的菜", keep=20)
+    cut(view, "不符合条件的菜")
+    cut(view, "其他符合条件的菜")
+    return cut(view, "符合条件的菜", keep=1)
 
 
-def _inventory(result):
-    stocked = [row for row in result["batches"] if Decimal(row["quantity"]) > 0]
-    usable = {}
-    for row in stocked:
-        if row["expiry_status"] != "expired":
-            usable[row["ingredient_id"]] = usable.get(row["ingredient_id"], Decimal(0)) + Decimal(row["quantity"])
-    held = {row["ingredient_id"] for row in stocked}
+def _partly(result):
+    asked = result.get("asked")
+    if not asked or asked["uses_all"]:
+        return ""
+    return f"没有一道菜能同时用到{'、'.join(asked['uses'])}，下面按用到的多少排。"
+
+
+def _conditions(conditions):
+    return {
+        "人数": conditions["servings"], "最多": f"{conditions['max_minutes']}分钟",
+        "厨具": "、".join(conditions["equipment"]) or "没有",
+        "不吃": "、".join(conditions["excluded_ingredients"]) or "没有忌口",
+        **({"预算": f"{plain(conditions['budget'])}元"} if conditions["budget"] is not None else {}),
+    }
+
+
+def _candidate(candidate, today):
+    recipe, estimate = candidate["recipe"], candidate["time_estimate"]
+    shopping = candidate["shopping"]
+    row = {
+        "菜名": recipe["name"], "用时": f"{estimate['estimated_minutes']}分钟",
+        "食材": "齐了，现在就能做" if candidate["can_cook_now"] else "不齐，要先买",
+        f"{candidate['servings']}人份用量": [
+            line["name"] + amount(line["quantity"], line["unit"]) for line in candidate["required_ingredients"]],
+    }
+    if estimate["estimated_minutes"] != recipe["minutes"]:
+        row["菜谱写的用时"] = f"{recipe['minutes']}分钟"
+    if shopping:
+        row["要买"] = [_purchase(line, today) for line in shopping]
+        known = Decimal(str(candidate["known_purchase_cost"]))
+        if candidate["price_complete"]:
+            row["买齐共"] = f"{plain(known)}元"
+        elif known > 0:
+            row["买齐共"] = f"至少{plain(known)}元，有的食材没有可用报价"
+    if candidate["budget_status"] != "not_requested":
+        row["预算"] = "够" if candidate["budget_status"] == "within_estimate" else "缺报价，不能保证够"
+    if candidate.get("expiring_ingredients"):
+        row["快到期"] = [f"{line['name']}{day(line['expires_on'], today)}到期"
+                      for line in candidate["expiring_ingredients"]]
+    skipped = set(candidate.get("omitted_optional", []))
+    if skipped:
+        row["没算进去的可选配料"] = [line["name"] for line in recipe["ingredients"]
+                              if line["ingredient_id"] in skipped]
+    if candidate.get("memory_preference"):
+        row["长期偏好"] = "符合用户记住的偏好"
+    if (candidate.get("nutrition") or {}).get("status") == "ok":
+        row["营养"] = [f"{NUTRIENTS[line['key']][0]}约{plain(line['amount'])}{NUTRIENTS[line['key']][1]}"
+                     for line in candidate["nutrition"].get("contributions", []) if line.get("amount")]
+    return row
+
+
+def _purchase(line, today):
+    text = f"{line['name']}缺{amount(line['missing_quantity'], line['unit'])}"
+    return f"{text}，{_price(line, today)}"
+
+
+def _price(line, today):
+    if line["price_status"] == "estimate":
+        return (f"买{line['packages']}包共{amount(line['purchase_quantity'], line['unit'])}，"
+                f"{plain(line['estimated_cost'])}元")
+    if line["price_status"] == "stale":
+        return f"报价是{day(line['observed_on'], today)}记的，已经过期，不能用来算钱"
+    return "没有报价"
+
+
+def _line(candidate):
+    """One dish in one line; what it costs is part of it once the user has set a budget."""
+    text = "食材齐了"
+    if candidate["shopping"]:
+        text = f"缺{'、'.join(line['name'] for line in candidate['shopping'])}"
+        if candidate["budget_status"] != "not_requested":
+            text += (f"，买齐共{plain(candidate['known_purchase_cost'])}元" if candidate["price_complete"]
+                     else "，有的食材没有可用报价")
+    return f"{candidate['recipe']['name']}（{candidate['time_estimate']['estimated_minutes']}分钟，{text}）"
+
+
+# --- the kitchen
+
+
+def _inventory(result, today):
+    foods = {item["id"]: {"name": item["name"], "unit": item["unit"], "rows": []} for item in result["ingredients"]}
+    for row in result["batches"]:
+        if Decimal(row["quantity"]) > 0 and row["ingredient_id"] in foods:
+            foods[row["ingredient_id"]]["rows"].append(row)
+    held = [food for food in foods.values() if food["rows"]]
+    for food in held:
+        food["rows"].sort(key=lambda row: (row["expires_on"] is None, row["expires_on"] or ""))
     # The soonest to expire first, and an unknown date last, so a cut never hides what is urgent.
-    stocked.sort(key=lambda row: (row["expires_on"] is None, row["expires_on"] or "", row["name"]))
-    # What is at home first: only the directory of empty entries is cut short.
-    directory = sorted(result["ingredients"], key=lambda item: item["id"] not in held)
-    view = {
-        "batches": [{"name": row["name"], "quantity": plain(row["quantity"]), "unit": row["unit"],
-                     "expires_on": row["expires_on"], "expiry_status": row["expiry_status"],
-                     "location": row["location"]} for row in stocked],
-        "ingredients": [{"id": item["id"], "name": item["name"], "unit": item["unit"],
-                         "in_stock": plain(usable.get(item["id"], Decimal(0)))} for item in directory],
-    }
-    _query(view, result, "没有名称或别名包含这个词的食材；以下是全部库存和食材目录。")
-    cut(view, "ingredients", keep=len(held))
-    return cut(cut(view, "batches"), "ingredients")
+    held.sort(key=lambda food: (food["rows"][0]["expires_on"] is None, food["rows"][0]["expires_on"] or "",
+                                food["name"]))
+    view = {"库存": [_stock(food, today) for food in held],
+            "没有库存的食材": [food["name"] for food in foods.values() if not food["rows"]]}
+    if not held:
+        view["库存"] = "全都没有库存" if "query" not in result or not result["matched"] else "没有库存"
+    if "query" in result and not result["matched"]:
+        view = {"说明": f"没有叫「{result['query']}」的食材；下面是全部库存和食材。", **view}
+    if not view["没有库存的食材"]:
+        del view["没有库存的食材"]
+    cut(view, "没有库存的食材")
+    return cut(view, "库存") if held else view
 
 
-def _recipes(result):
+def _stock(food, today):
+    usable = sum((Decimal(row["quantity"]) for row in food["rows"] if row["expiry_status"] != "expired"), Decimal(0))
+    rows = [_batch(row, today) for row in food["rows"]]
+    row = {"食材": food["name"], "能用的": amount(usable, food["unit"])}
+    return {**row, **(rows[0] if len(rows) == 1 else {"分批": rows})}
+
+
+def _batch(row, today):
+    place = PLACES.get(row["location"], row["location"])
+    if row["expires_on"] is None:
+        due = "没有记"
+    else:
+        due = day(row["expires_on"], today) + ("，已过期" if row["expiry_status"] == "expired" else "")
+    return {"数量": amount(row["quantity"], row["unit"]), "到期": due, "位置": place}
+
+
+def _recipes(result, today):
     recipes = result["recipes"]
     full = len(recipes) <= RECIPES_IN_FULL
+    labels = recipe_labels([_Named(recipe) for recipe in recipes])
     rows = []
     for recipe in recipes:
-        row = {"id": recipe["id"], "name": recipe["name"], "servings": recipe["servings"],
-               "minutes": recipe["minutes"], "equipment": recipe["equipment"]}
+        lines = recipe["ingredients"]
         if full:
-            row["ingredients"] = [{**_amount(line), **({"optional": True} if line["optional"] else {})}
-                                  for line in recipe["ingredients"]]
-            row["steps"] = recipe["steps"]
+            rows.append({
+                "菜名": labels[recipe["id"]], "几人份": recipe["servings"], "用时": f"{recipe['minutes']}分钟",
+                "厨具": "、".join(recipe["equipment"]),
+                "用料": [line["name"] + amount(line["quantity"], line["unit"]) + ("（可选）" if line["optional"] else "")
+                       for line in lines],
+                "步骤": recipe["steps"]})
         else:
-            row["ingredients"] = "、".join(line["name"] for line in recipe["ingredients"])
-        rows.append(row)
-    view = {"recipes_total": len(rows), "recipes": rows}
-    _query(view, result, "没有菜名包含这个词；以下是全部菜谱目录。")
-    if size(view) > RESULT_LIMIT:
+            rows.append(f"{labels[recipe['id']]}（{recipe['minutes']}分钟）：{'、'.join(line['name'] for line in lines)}")
+    view = {"共": f"{len(rows)}道", "菜谱": rows}
+    if "query" in result and not result["matched"]:
+        view = {"说明": f"没有叫「{result['query']}」的菜；下面是全部菜谱。", **view}
+    if size(view) > RESULT_LIMIT and full:
         for row in rows:
-            row.pop("steps" if full else "equipment", None)
-    return cut(view, "recipes")
+            row.pop("步骤")
+    return cut(view, "菜谱")
 
 
-def _query(view, result, missed):
-    if "query" in result:
-        view["query"] = result["query"]
-        if not result["matched"]:
-            view["message"] = missed
+class _Named:
+    def __init__(self, recipe):
+        self.id, self.name = recipe["id"], recipe["name"]
+
+
+def _history(result, today):
+    states = {"completed": "已记录", "retracted": "已撤销"}
+    rows = [{"序号": number, "菜名": row["name"], "几份": row["servings"],
+             "时间": moment(row["created_at"], today), "状态": states.get(row["status"], row["status"])}
+            for number, row in enumerate(result["records"], 1)]
+    return {"做饭记录": rows or "还没有做饭记录"}
+
+
+def moment(value, today):
+    """今天（12-23）18:32, in the kitchen's own time."""
+    when = datetime.fromisoformat(value)
+    when = (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).astimezone(CHINA)
+    return f"{day(when.date().isoformat(), today)}{when:%H:%M}"
+
+
+def _estimate(result, today):
+    item = result["ingredient"]
+    view = {"食材": item["name"], "缺": amount(result["shortage_quantity"], result["shortage_unit"])}
+    if result["price_status"] == "estimate":
+        view["要买"] = _price({**result, "unit": item["unit"]}, today)
+        view["报价"] = f"{day(result['observed_on'], today)}记的，{result['source']}"
+    else:
+        view["报价"] = _price({**result, "unit": item["unit"]}, today)
+    if result["budget"] is not None:
+        view["预算"] = f"{plain(result['budget'])}元，" + {
+            "within_estimate": "够", "exceeded": "不够"}.get(result["budget_status"], "没有可用报价，不能保证够")
+    return view
+
+
+# --- nutrition
+
+
+def _target(row):
+    label, unit = NUTRIENTS[row["key"]]
+    eaten = row.get("amount", row.get("eaten"))
+    text = f"{label}：已吃约{plain(eaten)}{unit}，"
+    if row["kind"] == "max":
+        text += f"上限{plain(row['target'])}{unit}"
+        over = Decimal(str(eaten)) - Decimal(str(row["target"]))
+        return text + (f"，超了约{plain(over)}{unit}" if over > 0 else f"，还可以吃约{plain(-over)}{unit}")
+    left = Decimal(str(row["target"])) - Decimal(str(eaten))
+    return text + f"目标{plain(row['target'])}{unit}，" + (f"还差约{plain(left)}{unit}" if left > 0 else "已经够了")
+
+
+def _nutrition(result, today):
+    now = result["today"]
+    view = {
+        "日期": day(result["date"], today),
+        "今天吃过": [f"{SLOTS[meal['meal_slot']]}：{meal['title']}" for meal in now["meals"]] or "还没有记录",
+        "今天": [_target(row) + ("（数据不足，只作参考）" if row.get("status") == "insufficient_data" else "")
+               for row in now["targets"]],
+    }
+    if now["missing"]:
+        view["没有营养数据的食物"] = [row["name"] for row in now["missing"]]
+    if result["last_7_days"]["counted_days"]:
+        view[f"近7天里记全的{result['last_7_days']['counted_days']}天，平均每天"] = [
+            _target(row) for row in result["last_7_days"]["targets"]]
+    if result.get("hide_energy"):
+        view["说明"] = "用户不想看到能量，回答里不要提。"
+    return view
+
+
+def _gap(nutrition):
+    if nutrition["status"] != "ok":
+        return "今天的饮食数据不足，没有按营养比较"
+    return [_target(row) for row in nutrition.get("targets", [])]
+
+
+def _foods(result, today):
+    return {"每100克的营养": [
+        {"食物": food["name"], **{NUTRIENTS[key][0]: f"{plain(value)}{NUTRIENTS[key][1]}"
+                                for key, value in food["per_100g"].items() if key in NUTRIENTS and value is not None}}
+        for food in result["foods"]] or "没有找到这种食物"}
+
+
+VIEWS = {"get_inventory": _inventory, "list_recipes": _recipes, "get_cooking_history": _history,
+         "estimate_purchase": _estimate, "get_nutrition_status": _nutrition, "search_foods": _foods}

@@ -46,12 +46,24 @@ def test_a_reply_that_cannot_be_used_still_counts(client, message):
     h, _, _ = setup(client)
     client.app.state.agent_model = answering(reply(message, 900, 5), reply({"content": "好的"}, 1000, 4))
     rid = create(client, h)
-    failed = step(client, h, rid)
-    assert failed["status"] == "failed" and failed["usage"]["prompt_tokens"] == 900
+    # The run asks again by itself; the user is not made to press retry for a formatting mistake.
+    held = step(client, h, rid)
+    assert held["status"] == "ready" and held["usage"]["prompt_tokens"] == 900
+    assert held["events"][0]["result"]["error"]["code"] == "INVALID_RESPONSE"
+    done = step(client, h, rid)
+    assert done["status"] == "completed" and done["result"] == {"message": "好的"}
+    assert (done["usage"]["prompt_tokens"], done["usage"]["completion_tokens"]) == (1900, 9)
+
+
+def test_a_model_that_never_answers_in_the_right_form_fails_the_run_at_last(client):
+    h, _, _ = setup(client)
+    client.app.state.agent_model = answering(
+        *[reply({"content": "", "tool_calls": None}, 900, 5)] * 3, reply({"content": "好的"}, 1000, 4))
+    rid = create(client, h)
+    assert [step(client, h, rid)["status"] for _ in range(3)] == ["ready", "ready", "failed"]
     assert action(client, h, rid, "retry").status_code == 200
     done = step(client, h, rid)
-    assert done["status"] == "completed"
-    assert (done["usage"]["prompt_tokens"], done["usage"]["completion_tokens"]) == (1900, 9)
+    assert done["status"] == "completed" and done["usage"]["prompt_tokens"] == 3700
 
 
 def test_a_reply_that_arrives_after_cancelling_is_still_paid_for(client):

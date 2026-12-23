@@ -13,14 +13,20 @@ const summary = {
 };
 const envelope = { role: 'user', content: prefix + JSON.stringify(summary) };
 const current = { role: 'user', content: '撤销刚才做饭' };
+// What the server writes for the model reads as the assistant's own words on the page.
+const restored = [
+  summary.excerpts[0],
+  { role: 'assistant', content: '已完成：入库，大米。' },
+  current,
+];
 
 test('restore readable prior conversation without JSON or duplicate current messages', () => {
-  assert.deepEqual(displayMessages([envelope, current], summary), [...summary.excerpts, current]);
+  assert.deepEqual(displayMessages([envelope, current], summary), restored);
   assert.equal(envelope.content, prefix + JSON.stringify(summary));
 });
 test('database key order does not change the displayed conversation', () => {
   const reordered = { note: summary.note, excerpts: summary.excerpts, source_run_id: 'prior' };
-  assert.deepEqual(displayMessages([envelope, current], reordered), [...summary.excerpts, current]);
+  assert.deepEqual(displayMessages([envelope, current], reordered), restored);
 });
 test('similar user text, damaged JSON, different source and different role stay visible', () => {
   for (const message of [

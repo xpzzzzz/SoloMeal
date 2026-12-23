@@ -306,18 +306,23 @@ def test_clarification_guessed_quantity_preview_fails(client, number):
     class GuessModel:
         records = []
         def complete(self, messages, definitions):
-            if messages[-1]["role"] == "tool":
-                data = json.loads(messages[-1]["content"])
-                rice = next(i for i in data["ingredients"] if i["name"] == "大米")
-                name, args = "prepare_inventory", {"ingredient_id": rice["id"], "quantity": "500", "unit": "g"}
-            else:
-                name, args = "get_inventory", {}
+            # A request with an id skips the check of the user's own words, so the guess gets through.
+            args = {"ingredient_id": ingredient_id(client, "大米"), "quantity": "500", "unit": "g"}
             return {"tool_calls": [{"id": "guess", "type": "function", "function": {
-                "name": name, "arguments": json.dumps(args)}}]}
+                "name": "prepare_inventory", "arguments": json.dumps(args)}}]}
     result = trial(client, case(number), "agent_tools", GuessModel())
     assert not result["objective_pass"] and result["business_unchanged"]
     assert result["output"]["status"] == "awaiting_confirmation"
     assert result["confirmation_extension"] is None
+
+
+@pytest.mark.parametrize("number", ["A009", "A029"])
+def test_a_guessed_quantity_in_the_models_own_words_ends_in_a_question(client, number):
+    guess = ScriptedTool("prepare_inventory", {"foods": [{"food": "大米", "amount": "500", "unit": "克"}]})
+    result = trial(client, case(number), "agent_tools", guess)
+    assert result["business_unchanged"] and result["output"]["pending"] == {}
+    assert result["output"]["status"] == "completed"
+    assert result["output"]["result"]["message"].startswith("大米") and "？" in result["output"]["result"]["message"]
 
 
 @pytest.mark.parametrize("number", ["A013", "A017", "A018", "A019", "A020"])
@@ -355,7 +360,7 @@ def test_remaining_drivers_reject_unsubstantiated_text(client, number):
 def test_timeout_json_recovery_is_recorded_once(client, tmp_path):
     def handler(request):
         last = json.loads(request.content)["messages"][-1].get("content", "")
-        final = '"kind": "tool_result"' in last and "TOOL_TIMEOUT" not in last
+        final = '"kind": "tool_result"' in last and "暂时超时" not in last
         value = {"kind": "final", "content": "根据重试结果读取库存。"} if final else {
             "kind": "tool", "name": "get_inventory", "arguments": {}}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(value)}}]})
@@ -441,23 +446,11 @@ class ScriptedTool:
             "name": self.name, "arguments": self.arguments}}]}
 
 
-class IntakeModel:
-    """Reads the ingredient list, then proposes an intake spelling the amount one way."""
-
-    records = []
-
-    def __init__(self, quantity, unit):
-        self.quantity, self.unit = quantity, unit
-
-    def complete(self, messages, definitions):
-        last = messages[-1]
-        if last["role"] != "tool":
-            return {"tool_calls": [{"id": uuid4().hex, "type": "function", "function": {
-                "name": "get_inventory", "arguments": "{}"}}]}
-        rice = next(i for i in json.loads(last["content"])["ingredients"] if i["name"] == "大米")
-        return {"tool_calls": [{"id": uuid4().hex, "type": "function", "function": {
-            "name": "prepare_inventory", "arguments": json.dumps({
-                "ingredient_id": rice["id"], "quantity": self.quantity, "unit": self.unit})}}]}
+def ingredient_id(client, name):
+    """The id behind a name in the evaluation's own kitchen. No tool result shows it to a model."""
+    from app.models.food import Ingredient
+    with client.app.state.sessions() as db:
+        return db.query(Ingredient).filter_by(name=name).one().id
 
 
 def mutate_line(payload, ingredient, key, value):
@@ -580,7 +573,14 @@ def test_holdout_previews_and_confirmation_extensions(client, number, confirmati
 @pytest.mark.parametrize("quantity,unit,expected", [("250", "g", True), ("0.25", "kg", True),
                                                    ("250", "kg", False), ("0.25", "g", False)])
 def test_holdout_intake_preview_scores_the_converted_amount(client, quantity, unit, expected):
-    result = trial(client, case("A030"), "agent_tools", IntakeModel(quantity, unit))
+    class IntakeModel:
+        """Proposes an intake that spells the amount one way."""
+        records = []
+        def complete(self, messages, definitions):
+            args = {"ingredient_id": ingredient_id(client, "大米"), "quantity": quantity, "unit": unit}
+            return {"tool_calls": [{"id": uuid4().hex, "type": "function", "function": {
+                "name": "prepare_inventory", "arguments": json.dumps(args)}}]}
+    result = trial(client, case("A030"), "agent_tools", IntakeModel())
     assert bool(result["objective_pass"]) is expected
     assert result["business_unchanged"]
 
