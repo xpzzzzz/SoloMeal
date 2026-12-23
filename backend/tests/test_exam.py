@@ -233,7 +233,9 @@ def test_a_changed_exam_cannot_be_paid_for(play, monkeypatch):
 
 @pytest.mark.parametrize("faults,passed,dropped", [
     (["timeout"], True, 1), (["rate_limit", "http_error"], True, 2),
-    (["timeout"] * 3, False, 2), (["invalid_response"], False, 0),
+    (["timeout"] * 3, False, 2),
+    # The assistant asks its model again after an unusable reply. The trial itself is never replayed for one.
+    (["invalid_response"], True, 0), (["invalid_response"] * 3, False, 0),
 ])
 def test_only_calls_without_an_answer_are_played_again(play, faults, passed, dropped):
     Provider.faults = list(faults)
@@ -251,7 +253,7 @@ def test_a_refused_key_ends_the_run_instead_of_failing_every_trial(play, capsys)
 
 
 def test_the_limit_stops_the_run_and_drops_the_unfinished_trial(play, capsys):
-    assert play("--parallel", "1", "--limit", "0.04", repeats=5) == 1
+    assert play("--parallel", "1", "--limit", "0.03", repeats=5) == 1
     done = trials(play)
     assert 1 <= len(done) < 5 and all(t["passed"] for t in done.values())
     assert "spending limit" in capsys.readouterr().out
