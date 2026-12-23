@@ -142,7 +142,7 @@ def find_recipe(db, user_id, said):
             IngredientAlias.user_id == user_id)).all(), key=lambda pair: -len(pair[0]))
     labels = recipe_labels(rows)
     wanted = normalize(said)
-    key, dishes = _dish(wanted, own), {row.id: _dish(normalize(row.name), own) for row in rows}
+    key, dishes = canonical(wanted, own), {row.id: canonical(normalize(row.name), own) for row in rows}
     ways = (lambda row: labels[row.id] == wanted, lambda row: normalize(row.name) == wanted,
             lambda row: dishes[row.id] == key, lambda row: sorted(dishes[row.id]) == sorted(key),
             lambda row: key in dishes[row.id])
@@ -165,8 +165,10 @@ def recipe_labels(rows):
     return labels
 
 
-def _dish(name, own):
-    """西红柿炒鸡蛋 and 番茄炒蛋 come out the same: every food word is replaced by the food it names."""
+def canonical(name, own=()):
+    """西红柿炒鸡蛋 and 番茄炒蛋 come out the same: every food word is replaced by the food it names.
+
+    `own` adds this user's own (alias, ingredient name) pairs."""
     for alias, food in own:
         name = name.replace(alias, food)
     for index, label in _library_words():

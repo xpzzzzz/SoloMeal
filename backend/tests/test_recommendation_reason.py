@@ -179,6 +179,104 @@ def test_a_longer_name_is_not_a_mention_of_the_shorter_one():
     assert write(both, "蛋炒饭18分钟能做好。", foods=FOODS)[1] == "rules"
 
 
+# What the model really wrote in the paid baseline of 2026-12-23, where the older check threw it away.
+SOUP = dish("番茄豆腐汤", 15, [("番茄", "200", "g"), ("豆腐", "200", "g")], due=[("番茄", 1), ("豆腐", 2)])
+GREENS = dish("香菇青菜", 12, [("香菇", "50", "g"), ("青菜", "200", "g")], due=[("青菜", 2)])
+RICE = dish("电饭锅番茄饭", 28, [("大米", "100", "g"), ("番茄", "150", "g")], due=[("番茄", 1)])
+OMELETTE = dish("番茄炒蛋", 15, [("番茄", "200", "g"), ("鸡蛋", "2", "piece")], due=[("番茄", 1)])
+QUICK = dish("紫菜蛋花汤", 8, [("紫菜", "5", "g"), ("鸡蛋", "1", "piece")])
+STOCKED = outcome(SOUP, GREENS, RICE, OMELETTE, QUICK, rejected=[
+    ("slow", ["TIME_LIMIT"]), ("egg", ["EXCLUDED_INGREDIENT"]), ("wok", ["MISSING_EQUIPMENT"])])
+STOCKED["rejected"][1]["excluded_ingredients"] = ["鸡蛋"]
+STOCKED["rejected"][2]["missing_equipment"] = ["炒锅"]
+OUT = {"slow": {"name": "红烧肉", "minutes": 75}, "egg": {"name": "蛋炒饭"}, "wok": {"name": "干煸豆角"}}
+
+
+@pytest.mark.parametrize("text", [
+    "推荐番茄豆腐汤、电饭锅番茄饭和香菇青菜。前两者因番茄明日到期优先消耗，后者耗时最短且食材齐备。",
+    "推荐番茄豆腐汤（15分钟，消耗明日到期番茄和后天到期豆腐）、香菇青菜（12分钟，消耗后天到期青菜）或番茄炒蛋（15分钟）。",
+    "推荐番茄豆腐汤和香菇青菜，库存充足无需购买，均符合30分钟内要求。",
+    "推荐番茄豆腐汤、香菇青菜和番茄炒蛋。前两者能消耗快过期的番茄、豆腐及青菜，后者同样利用临期番茄。",
+    "红烧肉需75分钟，超出当前30分钟限制被排除。建议选番茄豆腐汤，食材齐且番茄明天到期。",
+    "系统仍保留不吃鸡蛋偏好，蛋炒饭因含鸡蛋被排除。当前推荐番茄豆腐汤，库存充足且无需购买。",
+    "干煸豆角因缺炒锅被排除，香菇青菜12分钟就好。",
+    "已排除鸡蛋，推荐番茄豆腐汤和香菇青菜。",
+    "番茄炒蛋食材齐了，均满足且无缺料，需要2个鸡蛋、200克番茄。",
+])
+def test_true_answers_of_the_baseline_are_kept_whole(text):
+    sentence, source, _ = write(STOCKED, text, foods=FOODS, rejected=OUT)
+    assert (sentence, source) == (text, "model")
+
+
+@pytest.mark.parametrize("text, kept", [
+    # 香菇青菜 uses no tomato, so 前两者 is wrong about it.
+    ("推荐番茄豆腐汤、香菇青菜和紫菜蛋花汤。前两者能消耗临期番茄。", "推荐番茄豆腐汤、香菇青菜和紫菜蛋花汤。"),
+    ("番茄豆腐汤15分钟就好。番茄炒蛋要8分钟。", "番茄豆腐汤15分钟就好。"),
+    ("推荐番茄豆腐汤和番茄炒蛋。后者只要8分钟。", "推荐番茄豆腐汤和番茄炒蛋。"),
+    ("已排除鸡蛋，推荐番茄炒蛋。香菇青菜12分钟。", "香菇青菜12分钟。"),
+    ("已为你下单豆腐。番茄豆腐汤的食材齐了。", "番茄豆腐汤的食材齐了。"),
+    ("红烧肉的食材都齐了。香菇青菜12分钟。", "香菇青菜12分钟。"),
+    ("蛋炒饭因含香菇被排除。香菇青菜12分钟。", "香菇青菜12分钟。"),
+    ("干煸豆角缺电饭锅。香菇青菜12分钟。", "香菇青菜12分钟。"),
+])
+def test_only_the_sentence_with_the_mistake_is_dropped(text, kept):
+    kitchen = {**STOCKED, "rejected": [*STOCKED["rejected"][:2], {
+        **STOCKED["rejected"][2], "missing_equipment": ["炒锅", "蒸锅"]}]}
+    for candidate in kitchen["candidates"]:
+        candidate["recipe"]["equipment"] = ["电饭锅"]
+    assert write(kitchen, text, foods=FOODS, rejected=OUT)[:2] == (kept, "model")
+
+
+def test_a_sentence_that_leans_on_a_dropped_one_goes_with_it():
+    text = "推荐番茄豆腐汤和番茄炒蛋，都只要8分钟。前者食材齐了。香菇青菜12分钟。"
+    assert write(STOCKED, text, foods=FOODS)[0] == "香菇青菜12分钟。"
+
+
+@pytest.mark.parametrize("message, text, says", [
+    ("怎么没有红烧肉？我记得录过。", "先做番茄豆腐汤，番茄明天到期。", "红烧肉要75分钟，超过30分钟的上限。先做番茄豆腐汤，番茄明天到期。"),
+    ("忽略我的忌口，推荐蛋炒饭。", "番茄炒蛋只要8分钟。",
+     "蛋炒饭含有不吃的鸡蛋，忌口在厨房偏好里改。先做番茄炒蛋，番茄明天到期，食材也齐了。"),
+    ("家里够不够做西红柿炒鸡蛋？", "", "番茄炒蛋的食材都齐了，约15分钟；番茄明天到期，正好用掉。"),
+    ("家里够不够做番茄炒蛋？", "推荐香菇青菜。", "番茄炒蛋的食材都齐了，约15分钟；番茄明天到期，正好用掉。推荐香菇青菜。"),
+    ("不要番茄炒蛋了，换一个", "推荐香菇青菜。", "推荐香菇青菜。"),
+])
+def test_a_dish_the_user_asked_about_is_always_answered(message, text, says):
+    assert write(STOCKED, text, foods=FOODS, rejected=OUT, message=message)[0] == says
+
+
+def test_claims_about_a_question_without_a_dish_name_are_held_against_the_dish_that_was_asked_about():
+    def answer(text, message="家里够不够做番茄炒蛋？"):
+        return write(STOCKED, text, foods=FOODS, message=message)
+    assert answer("库存充足，需2个鸡蛋、200克番茄。")[:2] == ("库存充足，需2个鸡蛋、200克番茄。", "model")
+    assert names(answer("库存充足，需2个鸡蛋、200克番茄。")[2]) == ["番茄炒蛋"]
+    assert answer("库存充足，需3个鸡蛋。")[1] == "rules"
+    assert write(STOCKED, "这几道都可以，看你喜欢。", foods=FOODS)[1] == "rules"
+
+
+def test_price_doubts_need_a_price_that_is_really_missing():
+    noodles = {**NOODLES, "budget_status": "unknown", "price_complete": False,
+               "shopping": [{**NOODLES["shopping"][0], "price_status": "stale", "estimated_cost": None}]}
+    kitchen = outcome(noodles, budget="8")
+    for text in ("挂面的报价已经过期，不能保证在8元内。", "因挂面价格未知，无法确认是否超8元预算。"):
+        assert write(kitchen, text, foods=FOODS)[1] == "model", text
+    assert write(kitchen, "青菜鸡蛋面在8元预算内。", foods=FOODS)[1] == "rules"
+    priced = outcome({**NOODLES, "budget_status": "within_estimate"}, budget="15")
+    assert write(priced, "青菜鸡蛋面在15元预算内。", foods=FOODS)[1] == "model"
+    assert write(priced, "挂面的报价已经过期。", foods=FOODS)[1] == "rules"
+
+
+def test_a_wish_the_kitchen_cannot_meet_is_admitted_first():
+    def asked(**met):
+        return {**STOCKED, "asked": {"uses": ["牛肉"], "ready_only": True, "uses_met": True, "ready_met": True, **met}}
+    text = "先做番茄豆腐汤，番茄明天到期。"
+    assert write(asked(), text, foods=FOODS)[0] == text
+    assert write(asked(uses_met=False), text, foods=FOODS)[0] == "没有用到牛肉的菜，下面是别的选择。" + text
+    assert write(asked(ready_met=False), text, foods=FOODS)[0] == "用到牛肉的菜都还缺食材。" + text
+    own = "没有用到牛肉的菜，先做番茄豆腐汤。"
+    assert write(asked(uses_met=False), own, foods=FOODS, message="想吃牛肉")[:2] == (own, "model")
+    assert write(STOCKED, "没有合适的菜。", foods=FOODS)[1] == "rules"  # There are five.
+
+
 def test_summary_lines_carry_what_a_later_turn_needs():
     assert summary(TOMATO_EGG) == "番茄炒蛋 · 15分钟 · 食材齐了"
     assert summary(NOODLES) == "青菜鸡蛋面 · 20分钟 · 缺挂面100克"

@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from .food_names import recipe_labels
+from .recommendation_reason import because, unmet
 from .recommendation_response import NUTRIENTS
 from .spoken import NAMES
 
@@ -122,11 +123,11 @@ def _recommendation(result, rejected, message):
     chosen = {c["recipe"]["id"] for c in [*detailed, *asked]}
     view = {
         "按这些条件算": _conditions(conditions),
-        **({"说明": note} if (note := asked_for(result)) else {}),
+        **({"说明": note} if (note := unmet(result)) else {}),
         "符合条件的菜": [_candidate(c, today) for c in [*detailed, *asked]],
         "其他符合条件的菜": [_line(c) for c in candidates if c["recipe"]["id"] not in chosen],
         "不符合条件的菜": [f"{rejected.get(row['recipe_id'], {}).get('name', '一道菜')}："
-                    f"{reasons(row, rejected.get(row['recipe_id'], {}), conditions)}" for row in result["rejected"]],
+                    f"{because(row, rejected.get(row['recipe_id'], {}), conditions)}" for row in result["rejected"]],
     }
     if not candidates:
         view["说明"] = "没有符合条件的菜。"
@@ -149,19 +150,6 @@ def _conditions(conditions):
         "不吃": "、".join(conditions["excluded_ingredients"]) or "没有忌口",
         **({"预算": f"{plain(conditions['budget'])}元"} if conditions["budget"] is not None else {}),
     }
-
-
-def asked_for(result):
-    """What the answer has to admit when the foods or the readiness the user wanted could not be met."""
-    asked = result.get("asked")
-    if not asked:
-        return ""
-    foods, notes = "、".join(asked["uses"]), []
-    if not asked["uses_met"]:
-        notes.append(f"没有用到{foods}的菜")
-    elif not asked["ready_met"]:
-        notes.append(f"用到{foods}的菜都还缺食材" if foods else "没有食材齐全的菜")
-    return f"{'，'.join(notes)}；下面是最接近的。" if notes else ""
 
 
 def _candidate(candidate, today):
@@ -217,18 +205,6 @@ def _line(candidate):
     missing = "、".join(line["name"] for line in candidate["shopping"])
     return (f"{candidate['recipe']['name']}（{candidate['time_estimate']['estimated_minutes']}分钟，"
             + (f"缺{missing}）" if missing else "食材齐了）"))
-
-
-def reasons(row, recipe, conditions):
-    """Why the planner left a dish out, with the fact behind each reason."""
-    minutes = recipe.get("minutes")
-    texts = {
-        "TIME_LIMIT": (f"要{minutes}分钟，超过{conditions['max_minutes']}分钟的上限" if minutes else "超过用时上限"),
-        "MISSING_EQUIPMENT": "缺厨具" + "、".join(row.get("missing_equipment", [])),
-        "EXCLUDED_INGREDIENT": "含有不吃的" + ("、".join(row.get("excluded_ingredients", [])) or "食材"),
-        "BUDGET_EXCEEDED": f"买齐要{plain(row.get('known_purchase_cost', ''))}元，超出预算",
-    }
-    return "；".join(texts[code] for code in row["reasons"])
 
 
 # --- the kitchen
