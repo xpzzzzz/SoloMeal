@@ -187,6 +187,8 @@ def play(tmp_path, monkeypatch, kitchens):
     monkeypatch.setattr(agent_model, "ChatModel", Provider)
     monkeypatch.setattr(Provider, "faults", [])
     monkeypatch.setattr(Provider, "calls", 0)
+    monkeypatch.setattr(exam_agent.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(exam_agent, "reachable", lambda url: True)
     output = tmp_path / "evidence"
 
     def run(*more, repeats=2, only=("S20",)):
@@ -243,6 +245,24 @@ def test_only_calls_without_an_answer_are_played_again(play, faults, passed, dro
     kept = trials(play)["S20-1"]
     assert kept["passed"] is passed and len(kept["dropped_attempts"]) == dropped
     assert len((play.output / "spend.jsonl").read_text().splitlines()) == Provider.calls
+
+
+def test_an_outage_is_waited_out_instead_of_using_up_the_retries(play, monkeypatch):
+    looks = [False, False, True]
+    monkeypatch.setattr(exam_agent, "reachable", lambda url: looks.pop(0))
+    Provider.faults = ["connection"]
+    assert play(repeats=1) == 0 and not looks
+    kept = trials(play)["S20-1"]
+    assert kept["passed"] and len(kept["dropped_attempts"]) == 1
+
+
+def test_a_long_outage_stops_the_run_and_a_restart_plays_the_open_trials(play, monkeypatch, capsys):
+    monkeypatch.setattr(exam_agent, "reachable", lambda url: False)
+    Provider.faults = ["connection"]
+    assert play("--parallel", "1", repeats=3) == 1
+    assert trials(play) == {} and Provider.calls == 1
+    assert "could not be reached" in capsys.readouterr().out
+    assert play(repeats=3) == 0 and len(trials(play)) == 3
 
 
 def test_a_refused_key_ends_the_run_instead_of_failing_every_trial(play, capsys):

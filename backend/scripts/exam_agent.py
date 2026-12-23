@@ -27,6 +27,8 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -45,6 +47,9 @@ MAX_OUTPUT_TOKENS = 3000
 # A call that got no answer from the provider says nothing about the version being graded.
 TRANSPORT = {"timeout", "connection", "rate_limit", "http_error"}
 TRANSPORT_RETRIES = 2
+# While the network is down every trial would use up its retries, so a retry first waits until the
+# provider's host can be reached. Seconds between two looks, and before the run stops for good.
+OUTAGE_LOOK, OUTAGE_LIMIT = 15, 900
 # These would turn every remaining trial into a failure, so the run ends instead.
 FATAL = {"authentication", "not_configured"}
 
@@ -265,6 +270,24 @@ class Metered:
                 "model", "usage", "elapsed_seconds", "diagnostic", "http_status", "tool_protocol", "enable_thinking")})
 
 
+def reachable(url):
+    """Whether the provider's host answers at all. No key and no question is sent, so it is free."""
+    try:
+        httpx.get(url, timeout=10)
+    except httpx.RequestError:
+        return False
+    return True
+
+
+def wait_out(url, ledger):
+    """Return once the host can be reached; after OUTAGE_LIMIT the run stops, to be continued later."""
+    for _ in range(OUTAGE_LIMIT // OUTAGE_LOOK):
+        time.sleep(OUTAGE_LOOK)
+        if ledger.stopped or reachable(url):
+            return
+    ledger.stopped = "the model's host could not be reached"
+
+
 # --- commands
 
 
@@ -348,6 +371,9 @@ def run(args):
                 if last not in TRANSPORT or len(dropped) == TRANSPORT_RETRIES:
                     break
                 dropped.append({"diagnostic": last, "calls": metered.calls})
+                wait_out(settings.model_base_url, ledger)
+                if ledger.stopped:
+                    return None
             result.update(repeat=repeat, calls=metered.calls, dropped_attempts=dropped,
                           rules=digest(EXAM / "freeze.json"), finished_at=datetime.now(timezone.utc).isoformat())
             _save(folder / f"{question['id']}-{repeat}.json", result)
@@ -430,6 +456,8 @@ def summary(rows, prices):
         "median_seconds": seconds[len(seconds) // 2], "p95_seconds": seconds[math.ceil(len(seconds) * .95) - 1],
         "model_reasons": f"{reasons.count('model')}/{len(reasons)}",
         "dropped_attempts": sum(len(t["dropped_attempts"]) for t in trials),
+        # Counted as wrong like any other, and shown because they say nothing about the version.
+        "never_answered": sum(bool(t["calls"]) and t["calls"][-1]["diagnostic"] in TRANSPORT for t in trials),
         "corrected_verdicts": sum(t["corrected"] for t in trials),
     }
 
