@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from ..core.errors import AppError
 from ..models.identity import UserPreference
-from ..schemas.agent import EmptyInput, LookupInput, SearchFoodsInput
+from ..schemas.agent import EmptyInput, LookupInput, SearchFoodsInput, StockLookupInput
 from ..schemas.agent_tools import (
     QUICKEST,
     AteInput,
@@ -32,7 +32,7 @@ from .spoken import base, kind, plain
 
 # What each tool is for, in the language the model answers in.
 TOOLS = {
-    "get_inventory": (LookupInput, "查库存：每种食材还有多少、哪天到期、放在哪里。query 填食材名只查这一种，不填查全部。"),
+    "get_inventory": (StockLookupInput, "查库存：每种食材还有多少、哪天到期、放在哪里。query 填食材名只查这一种，不填查全部。"),
     "list_recipes": (LookupInput, "查菜谱：有哪些菜、一份的用料和做法步骤。query 填菜名只查这一道，不填列出全部菜名。"),
     "recommend_meal": (RecommendInput, "按库存、忌口、厨具、用时和保存的报价，算出能做哪些菜、缺什么、要买多少、花多少钱，"
                                        "以及其他菜为什么不行。"),
@@ -51,6 +51,7 @@ TOOLS = {
 # Where the schema's own words are for other readers. A field that is not listed here is accepted
 # from older callers but not offered to the model.
 FIELDS = {
+    "get_inventory": {"within_days": "用户问几天内到期时填天数，如“三天内”填 3，“今天”填 0；没说几天不填"},
     "recommend_meal": {
         "servings": "几个人吃", "max_minutes": "最多几分钟；说不限时间填 480",
         "equipment": "用户说只能用某些厨具时，列出这些厨具",

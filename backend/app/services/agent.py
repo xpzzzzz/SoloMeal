@@ -1,6 +1,7 @@
 import json
 import logging
 import time
+from datetime import timedelta
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -11,7 +12,7 @@ from ..core.errors import AppError
 from ..models.agent import AgentRun, AgentSession, ToolExecution
 from ..models.food import CookingRecord, Ingredient, IngredientAlias, Recipe
 from ..models.identity import User
-from ..schemas.agent import EmptyInput, LookupInput, PurchaseEstimateInput, SearchFoodsInput
+from ..schemas.agent import EmptyInput, LookupInput, PurchaseEstimateInput, SearchFoodsInput, StockLookupInput
 from ..schemas.agent_tools import RecommendInput
 from ..schemas.memory import METHOD_WORDS, SuggestMemoryInput
 from ..schemas.planning import AgentPlanInput, AgentPlanningInput, PlanInput
@@ -38,7 +39,7 @@ from .run_events import record
 
 # The request behind every tool once names have become ids; the model fills in agent_tools.TOOLS.
 SCHEMAS = {
-    "get_inventory": LookupInput,
+    "get_inventory": StockLookupInput,
     "list_recipes": LookupInput,
     "recommend_meal": RecommendInput,
     "propose_plan": AgentPlanInput,
@@ -274,7 +275,7 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
                 for item in found["items"]
             ]}, None
         if name == "get_inventory":
-            return inventory(db, user_id, body.query), None
+            return inventory(db, user_id, body.query, body.within_days), None
         if name == "get_cooking_history":
             return {"records": [{"id": row.id, "name": row.recipe_snapshot["name"],
                                   "servings": row.servings, "status": row.status,
@@ -283,7 +284,10 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
                                      CookingRecord.user_id == user_id).order_by(
                                          CookingRecord.created_at.desc(), CookingRecord.id).limit(30))]}, None
         if name == "list_recipes":
-            return recipes(db, user_id, body.query), None
+            result = recipes(db, user_id, body.query)
+            if 0 < result.get("matched", 0) <= model_view.RECIPES_IN_FULL:
+                result["not_possible"] = not_possible(db, user_id, result["recipes"], constraints)
+            return result, None
         if name == "recommend_meal":
             result = recommend(db, user_id, body.as_planning(), memories=memories,
                                _feasibility_probe=feasibility_probe)
@@ -325,8 +329,9 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
         return {"error": {"code": exc.code, "message": exc.message, "why": agent_tools.why(exc)}}, None
 
 
-def inventory(db, user_id, query=None):
-    """Every batch and the whole directory, or only the foods the user's word means."""
+def inventory(db, user_id, query=None, within_days=None):
+    """Every batch and the whole directory, or only the foods the user's word means; with
+    `within_days` only what is due from today up to that day, so nobody has to count the dates."""
     batches = food.list_batches(db, user_id)
     items = db.scalars(
         select(Ingredient).where(Ingredient.user_id == user_id).order_by(Ingredient.id)).all()
@@ -338,6 +343,10 @@ def inventory(db, user_id, query=None):
         if found:
             items, ids = found, {i.id for i in found}
             batches = [b for b in batches if b["ingredient_id"] in ids]
+    if within_days is not None:
+        last = (shanghai_today() + timedelta(days=within_days)).isoformat()
+        result["within_days"] = within_days
+        batches = [b for b in batches if b["expires_on"] is not None and b["expires_on"] <= last]
     return {**result, "batches": batches,
             "ingredients": [{"id": i.id, "name": i.name, "unit": i.unit} for i in items]}
 
@@ -417,6 +426,15 @@ def refused(db, user_id, result):
         word, recipe["name"], [line["name"] for line in recipe["ingredients"]]) for word in result["asked"]["uses"])]
     return [recipe["name"] + because(rows[recipe["id"]], names[recipe["id"]], result["constraints"])
             for recipe in wanted[:3]]
+
+
+def not_possible(db, user_id, looked_up, conditions):
+    """What stands in the way of the dishes that were looked up, such as a steamer the user lacks:
+    the recipe alone does not say so, and the model then blames whatever is out of stock."""
+    result = recommend(db, user_id, AgentPlanningInput.model_validate(conditions or {}).as_planning())
+    rows, names = {row["recipe_id"]: row for row in result["rejected"]}, ruled_out(db, user_id, result)
+    return [recipe["name"] + because(rows[recipe["id"]], names[recipe["id"]], result["constraints"])
+            for recipe in looked_up if recipe["id"] in rows]
 
 
 def ask(model, messages, definitions):
@@ -652,16 +670,18 @@ def _finish(db, run, messages, events, said, text):
     """Show the answer, unless it has to be corrected first."""
     done = [event for event in events if event.tool != ANSWER and "error" not in event.result]
     known = [*said, model_view.settled(_conditions(run.constraints))]  # Conditions may come from the page.
-    problem = answer_gate.problem(text, looked_up=bool(done), said=known, confirmed=any(
+    stock = next((event.result for event in reversed(done) if event.tool == "get_inventory"), {})
+    problem = answer_gate.problem(text, looked_up=bool(done), said=known, stock=stock, confirmed=any(
         str(m.get("content") or "").startswith(CONFIRMED)
         for m in [*(run.context_summary or {}).get("excerpts", []), *messages]))
     if problem and _may_correct(run, events, problem.code):
         return _hold_back(db, run, problem.code, problem.note, text)
     final = {"message": text}
-    latest = next((event for event in reversed(events) if event.tool != ANSWER), None)
+    # A price that turned out to be unknown adds nothing to the recommendation before it.
+    latest = next((event for event in reversed(events) if event.tool != ANSWER and not (
+        event.tool == "estimate_purchase" and event.result.get("price_status") in ("unknown", "stale"))), None)
     if latest and latest.tool == "recommend_meal" and "error" not in latest.result:
         # Stock read earlier in this run is evidence too, so "还有4个鸡蛋" may be repeated.
-        stock = next((event.result for event in reversed(done) if event.tool == "get_inventory"), {})
         final = {**recommendation_response.render(
             latest.result, text, message=said[-1] if said else "",
             rejected=ruled_out(db, run.user_id, latest.result),

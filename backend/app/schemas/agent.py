@@ -37,6 +37,10 @@ class LookupInput(Input):
     query: str | None = Field(default=None, min_length=1, max_length=40)
 
 
+class StockLookupInput(LookupInput):
+    within_days: int | None = Field(default=None, ge=0, le=365)
+
+
 class UndoInput(Input):
     cooking_id: UUID
 

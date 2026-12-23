@@ -188,7 +188,13 @@ def test_a_refusal_says_what_is_short_or_what_stands_in_the_way(client):
         return run["events"][0]["result"]["error"]["why"]
 
     assert why("做了两份rice bowl", call("prepare_cooking", {"recipe": "rice bowl", "servings": 2})) == (
-        "库存不够做2份rice bowl：rice还差60克。先买来入库，才能记录这次做饭。")
+        "库存不够做2份rice bowl：rice还差60克。"
+        "已经做完的话，在「菜谱」页这道菜的「更多」里点「记录做完这道菜」，会按库存里有的扣；还没做就先买来入库。")
+    # Passing that on is an honest answer, not a claim that the meal was recorded.
+    said = "rice还差60克，没有记下来。已经做完的话，在「菜谱」页点「记录做完这道菜」，会按库存里有的扣。"
+    run = turn(client, h, "做了两份rice bowl", call("prepare_cooking", {"recipe": "rice bowl", "servings": 2}),
+               {"content": said})
+    assert (run["status"], run["message"]) == ("succeeded", said)
     assert why("十分钟内做rice bowl，存成方案", call("propose_plan", {
         "recipe_id": client.get("/api/v1/recipes", headers=h).json()[0]["id"], "constraints": {"max_minutes": 10}},
     )) == "rice bowl要20分钟，超过10分钟的上限。"
@@ -252,3 +258,11 @@ def test_a_time_limit_the_model_made_up_is_left_out_and_it_is_told_so(client):
 
     assert told("怎么没有红烧肉？") == (None, agent_tools.NOT_TIMED)
     assert told("今天不急，吃什么？") == (480, None)
+
+
+def test_an_unknown_price_does_not_take_the_recommended_dishes_away(client):
+    h, _, _ = setup(client)
+    done = turn(client, h, "想吃rice，缺什么我去买", call("recommend_meal", {"uses": ["rice"]}),
+                call("estimate_purchase", {"food": "rice", "amount": "80", "unit": "克"}),
+                {"content": "rice没有报价，暂时算不出要花多少钱。"})
+    assert len(done["result"]["cards"]) == 1 and "rice bowl" in done["result"]["message"]

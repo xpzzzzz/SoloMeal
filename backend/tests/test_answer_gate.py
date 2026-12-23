@@ -94,6 +94,25 @@ def test_a_held_back_answer_is_corrected_before_the_user_sees_it(client):
     assert done["status"] == "completed" and done["result"] == {"message": "rice还有300克。"}
 
 
+def test_a_total_that_leaves_out_too_much_is_held_back():
+    rows = [{"ingredient_id": "egg", "quantity": q, "expiry_status": state}
+            for q, state in (("2.000", "expired"), ("4.000", "ok"), ("6.000", "ok"))]
+    eggs = {"query": "鸡蛋", "matched": 1, "batches": rows,
+            "ingredients": [{"id": "egg", "name": "鸡蛋", "unit": "piece"}]}
+
+    def found(text, stock=eggs):
+        return answer_gate.problem(text, looked_up=True, stock=stock)
+
+    wrong = found("能用的鸡蛋一共8个。另有2个前天已过期。")
+    assert wrong.code == "WRONG_TOTAL" and "一共10个" in wrong.note
+    for text in ("能用的鸡蛋一共 10 个，另有2个过期。", "一共12个，其中2个过期了。", "过期的一共2个。", "先用4个，再用6个。",
+                 "鸡蛋一共十个。"):
+        assert found(text) is None, text
+    # With several foods the total may be about any of them.
+    several = {**eggs, "ingredients": [*eggs["ingredients"], {"id": "x", "name": "鸭蛋", "unit": "piece"}]}
+    assert found("一共8个。", several) is None and found("一共8个。", {}) is None
+
+
 def test_an_answer_that_stays_wrong_is_shown_rather_than_asked_for_again_and_again(client):
     h, _, _ = setup(client)
     rid = run(client, h, "米还有多少？", {"content": "大米还有500克。"}, {"content": "大米还有500克。"})

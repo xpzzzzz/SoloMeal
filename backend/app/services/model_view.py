@@ -249,6 +249,13 @@ def _inventory(result, today):
     # The soonest to expire first, and an unknown date last, so a cut never hides what is urgent.
     held.sort(key=lambda food: (food["rows"][0]["expires_on"] is None, food["rows"][0]["expires_on"] or "",
                                 food["name"]))
+    if "within_days" in result:
+        # Ready to be read out: what is due, and apart from it what is past its day already.
+        fresh, late = ([(food["name"], row) for food in held for row in food["rows"]
+                        if (row["expiry_status"] == "expired") == gone] for gone in (False, True))
+        days = result["within_days"]
+        view = {f"今天到{days}天后到期的" if days else "今天到期的": [_due(*pair, today) for pair in fresh] or "没有"}
+        return cut({**view, **({"已经过期的": [_due(*pair, today) for pair in late]} if late else {})}, next(iter(view)))
     view = {"库存": [_stock(food, today) for food in held],
             "没有库存的食材": [food["name"] for food in foods.values() if not food["rows"]]}
     if not held:
@@ -262,10 +269,25 @@ def _inventory(result, today):
 
 
 def _stock(food, today):
-    usable = sum((Decimal(row["quantity"]) for row in food["rows"] if row["expiry_status"] != "expired"), Decimal(0))
-    rows = [_batch(row, today) for row in food["rows"]]
-    row = {"食材": food["name"], "能用的": amount(usable, food["unit"])}
-    return {**row, **(rows[0] if len(rows) == 1 else {"分批": rows})}
+    # Kept apart: beside one total, a model takes the expired ones off a second time.
+    late = [row for row in food["rows"] if row["expiry_status"] == "expired"]
+    fresh = [row for row in food["rows"] if row["expiry_status"] != "expired"]
+    view = {"食材": food["name"]}
+    if fresh:
+        rows = [_batch(row, today) for row in fresh]
+        total = amount(sum(Decimal(row["quantity"]) for row in fresh), food["unit"])
+        view |= {"能用的": total, **{key: rows[0][key] for key in ("到期", "位置")}} if len(rows) == 1 else {
+            "能用的一共": total, "能用的分批": rows}
+    else:
+        view["能用的"] = "没有"
+    if late:
+        view["另有已过期" if fresh else "已过期"] = [_batch(row, today) for row in late]
+    return view
+
+
+def _due(name, row, today):
+    batch = _batch(row, today)
+    return f"{name}{batch['数量']}，{batch['到期'].removesuffix('，已过期')}"
 
 
 def _batch(row, today):
@@ -293,7 +315,8 @@ def _recipes(result, today):
                 "步骤": recipe["steps"]})
         else:
             rows.append(f"{labels[recipe['id']]}（{recipe['minutes']}分钟）：{'、'.join(line['name'] for line in lines)}")
-    view = {"共": f"{len(rows)}道", "菜谱": rows}
+    blocked = result.get("not_possible")
+    view = {"共": f"{len(rows)}道", **({"现在做不了": blocked} if blocked else {}), "菜谱": rows}
     if "query" in result and not result["matched"]:
         view = {"说明": f"没有叫「{result['query']}」的菜；下面是全部菜谱。", **view}
     if size(view) > RESULT_LIMIT and full:

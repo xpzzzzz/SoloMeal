@@ -1,14 +1,15 @@
 """The last look at an answer before the user sees it.
 
-Three mistakes show in the text itself: it states kitchen facts that nobody looked up, it promises
-to look instead of looking, or it brings up an internal id. An answer that makes one of them is held
+Four mistakes show in the text itself: it states kitchen facts that nobody looked up, it promises
+to look instead of looking, it brings up an internal id, or it gets the total of a food wrong. An answer that makes one of them is held
 back and the model gets one note that says what to do instead, so none of it is a rule it has to
 remember on every turn."""
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 
-from .spoken import number
+from .spoken import NAMES, number, plain
 
 SENTENCES = re.compile(r"[^。！？!?；;\n]+[。！？!?；;]?")
 INTERNAL = re.compile(
@@ -42,15 +43,38 @@ ONLY_PROMISED = Problem("ONLY_PROMISED", "刚才的回答只说会去查，没�
 INTERNAL_ID = Problem("INTERNAL_ID", "刚才的回答里出现了内部编号或字段名，用户看不懂也不知道。用菜名和食材名重新回答；需要查的自己用工具查。")
 
 
-def problem(text, *, looked_up, said=(), confirmed=False):
+TOTAL = re.compile(r"(?:一共|总共|总计|合计)(?:还)?(?:有|剩|是|能用)?\s*(\d+(?:\.\d+)?|[一二两三四五六七八九十百半]+)\s*(克|毫升|个|枚|只)")
+UNITS = {"克": "g", "毫升": "ml"}
+
+
+def wrong_total(text, stock):
+    """一共8个 when ten can be used. Only for a look-up of one food: with several, the sentence may
+    be about any of them."""
+    foods = stock.get("ingredients", ())
+    if len(foods) != 1 or not stock.get("matched") or "within_days" in stock:
+        return None
+    batches = [row for row in stock["batches"] if row["ingredient_id"] == foods[0]["id"]]
+    fresh = sum(Decimal(row["quantity"]) for row in batches if row["expiry_status"] != "expired")
+    everything = sum(Decimal(row["quantity"]) for row in batches)
+    for raw, unit in TOTAL.findall(text):
+        if UNITS.get(unit, "piece") == foods[0]["unit"] and number(raw) not in (
+                fresh, everything, everything - fresh):
+            name = NAMES.get(foods[0]["unit"], foods[0]["unit"])
+            return Problem("WRONG_TOTAL", f"刚才的回答把总数算错了。能用的{foods[0]['name']}一共{plain(fresh)}{name}，"
+                                          "过期的已经不在里面，不要再减。用这个数重新回答。")
+    return None
+
+
+def problem(text, *, looked_up, said=(), confirmed=False, stock=None):
     """The mistake to fix before this text may be shown, or None.
 
     `looked_up` says whether any tool returned something in this run, `said` is what the user wrote
-    in the conversation, and `confirmed` whether the user has already confirmed an operation in it."""
+    in the conversation, `confirmed` whether the user has already confirmed an operation in it, and
+    `stock` the last inventory this run has read."""
     if INTERNAL.search(text) and not any(INTERNAL.search(one) for one in said):
         return INTERNAL_ID
     if looked_up:
-        return None
+        return wrong_total(text, stock) if stock else None
     if PROMISE.search(text) and not NOT_A_CLAIM.search(text):
         return ONLY_PROMISED
     claims = [sentence for sentence in SENTENCES.findall(text) if not NOT_A_CLAIM.search(sentence)]
