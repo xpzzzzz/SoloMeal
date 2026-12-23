@@ -282,13 +282,50 @@ def test_inventory_view_totals_usable_stock_and_puts_the_soonest_first(client):
     seen = tool_results(model.inputs[-1])[0]
     assert [row["食材"] for row in seen["库存"]] == ["rice", "牛奶"]
     rice, one = seen["库存"]
-    # Expired food is listed but never counted as something to cook with.
-    assert rice["能用的"] == "150.5克"
-    assert [row["数量"] for row in rice["分批"]] == ["30克", "50.5克", "100克"]
-    assert rice["分批"][0]["到期"].startswith("昨天") and rice["分批"][0]["到期"].endswith("，已过期")
-    assert rice["分批"][1]["到期"].startswith("后天") and rice["分批"][2]["到期"] == "没有记"
-    assert one["数量"] == "500克" and one["到期"].startswith("今天") and "分批" not in one
+    # Expired food is listed apart from the total, so that nobody takes it off once more.
+    assert rice["能用的一共"] == "150.5克"
+    assert [row["数量"] for row in rice["能用的分批"]] == ["50.5克", "100克"]
+    assert rice["能用的分批"][0]["到期"].startswith("后天") and rice["能用的分批"][1]["到期"] == "没有记"
+    assert [row["数量"] for row in rice["另有已过期"]] == ["30克"] and rice["另有已过期"][0]["到期"].startswith("昨天")
+    assert one["能用的"] == "500克" and one["到期"].startswith("今天") and "能用的分批" not in one
     assert seen["没有库存的食材"] == ["鸡蛋"] and egg
+
+
+def test_what_is_due_within_some_days_includes_the_last_of_them(client):
+    h, item, _ = setup(client)
+    today = shanghai_today()
+    foods = {name: create_ingredient(client, h, name) for name in ("茄子", "豆腐", "冬瓜", "菠菜", "大米")}
+    for n, (name, days) in enumerate((("茄子", 3), ("豆腐", 0), ("冬瓜", 4), ("菠菜", -1), ("大米", None))):
+        stock(client, h, foods[name], qty="300", key=f"due-batch-{n}",
+              expires=None if days is None else (today + timedelta(days=days)).isoformat())
+    model = Recording(call("get_inventory", {"within_days": 3}), call("get_inventory", {"within_days": 0}),
+                      call("get_inventory", {"within_days": 1, "query": "冬瓜"}), {"content": "好的"})
+    client.app.state.agent_model = model
+    rid = create(client, h)
+    for _ in range(4):
+        step(client, h, rid)
+    three, zero, melon = tool_results(model.inputs[-1])
+    assert [line.split("，")[0] for line in three["今天到3天后到期的"]] == ["豆腐300克", "茄子300克"]
+    assert len(three["已经过期的"]) == 1 and three["已经过期的"][0].startswith("菠菜300克，昨天")
+    assert [line.split("，")[0] for line in zero["今天到期的"]] == ["豆腐300克"]
+    assert melon == {"今天到1天后到期的": "没有"}
+
+
+def test_a_recipe_that_cannot_be_cooked_says_what_stands_in_the_way(client):
+    h, item, _ = setup(client)
+    for name, minutes, tools in (("清蒸鱼", 20, ["steamer"]), ("快手饭", 10, ["rice cooker"])):
+        assert client.post("/api/v1/recipes", headers=h, json={
+            "name": name, "servings": 1, "minutes": minutes, "equipment": tools, "steps": ["做"], "source": "测试",
+            "ingredients": [{"ingredient_id": item, "quantity": "80", "unit": "g"}]}).status_code == 201
+    model = Recording(call("list_recipes", {"query": "清蒸鱼"}), call("list_recipes", {"query": "快手饭"}),
+                      call("list_recipes", {}), {"content": "好的"})
+    client.app.state.agent_model = model
+    rid = create(client, h)
+    for _ in range(4):
+        step(client, h, rid)
+    fish, quick, everything = tool_results(model.inputs[-1])
+    assert fish["现在做不了"] == ["清蒸鱼缺厨具steamer"]
+    assert "现在做不了" not in quick and "现在做不了" not in everything
 
 
 def test_lookup_by_name_or_alias_finds_an_ingredient_without_the_whole_directory(client):

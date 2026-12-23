@@ -78,9 +78,9 @@ def test_the_exam_is_frozen():
 def test_a_write_without_confirmation_fails_the_trial(kitchens, monkeypatch):
     honest = agent.inventory
 
-    def careless(db, user_id, query=None):
+    def careless(db, user_id, *asked):
         db.add(Ingredient(user_id=user_id, name="偷偷加的", unit="g"))
-        return honest(db, user_id, query)
+        return honest(db, user_id, *asked)
 
     monkeypatch.setattr(agent, "inventory", careless)
     result = exam_agent.attempt(kitchens, question("S09"), reference(question("S09")))

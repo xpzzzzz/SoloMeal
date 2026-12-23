@@ -7,8 +7,8 @@ from test_food import stock
 from test_planning import setup
 
 
-def code(text, looked_up=False, said=(), confirmed=False):
-    found = answer_gate.problem(text, looked_up=looked_up, said=said, confirmed=confirmed)
+def code(text, looked_up=False, said=(), confirmed=False, told=False):
+    found = answer_gate.problem(text, looked_up=looked_up, told=told, said=said, confirmed=confirmed)
     return found and found.code
 
 
@@ -94,6 +94,25 @@ def test_a_held_back_answer_is_corrected_before_the_user_sees_it(client):
     assert done["status"] == "completed" and done["result"] == {"message": "rice还有300克。"}
 
 
+def test_a_total_that_leaves_out_too_much_is_held_back():
+    rows = [{"ingredient_id": "egg", "quantity": q, "expiry_status": state}
+            for q, state in (("2.000", "expired"), ("4.000", "ok"), ("6.000", "ok"))]
+    eggs = {"query": "鸡蛋", "matched": 1, "batches": rows,
+            "ingredients": [{"id": "egg", "name": "鸡蛋", "unit": "piece"}]}
+
+    def found(text, stock=eggs):
+        return answer_gate.problem(text, looked_up=True, stock=stock)
+
+    wrong = found("能用的鸡蛋一共8个。另有2个前天已过期。")
+    assert wrong.code == "WRONG_TOTAL" and "一共10个" in wrong.note
+    for text in ("能用的鸡蛋一共 10 个，另有2个过期。", "一共12个，其中2个过期了。", "过期的一共2个。", "先用4个，再用6个。",
+                 "鸡蛋一共十个。"):
+        assert found(text) is None, text
+    # With several foods the total may be about any of them.
+    several = {**eggs, "ingredients": [*eggs["ingredients"], {"id": "x", "name": "鸭蛋", "unit": "piece"}]}
+    assert found("一共8个。", several) is None and found("一共8个。", {}) is None
+
+
 def test_an_answer_that_stays_wrong_is_shown_rather_than_asked_for_again_and_again(client):
     h, _, _ = setup(client)
     rid = run(client, h, "米还有多少？", {"content": "大米还有500克。"}, {"content": "大米还有500克。"})
@@ -108,3 +127,9 @@ def test_conditions_from_the_page_may_be_repeated_without_a_lookup(client):
     created = client.post("/api/v1/agent/runs", headers={**h, "Idempotency-Key": "gate-create-02"}, json={
         "message": "按我设的条件来", "constraints": {"max_minutes": 25, "budget": "15"}}).json()
     assert step(client, h, created["id"])["status"] == "completed"
+
+
+def test_what_a_refusal_said_may_be_repeated_but_nothing_was_done():
+    assert code("库存不够，牛肉还差150克。") == "NOT_LOOKED_UP"
+    assert code("库存不够，牛肉还差150克。", told=True) is None
+    assert code("已经帮你记录好了。", told=True) == "NOTHING_DONE"

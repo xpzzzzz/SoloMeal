@@ -177,7 +177,8 @@ class UsedIngredient(Input):
 
 class CookedMeal(Input):
     """What only the person who cooked can say. The page sends these; the assistant's tools do not
-    have them, so a meal it proposes is always checked against the stock first."""
+    have them, so a meal it proposes is always checked against the stock first, and a refusal there
+    says where the page records it."""
 
     # The amounts that differ from the recipe's.
     used: list[UsedIngredient] = Field(default_factory=list, max_length=40)
