@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 from datetime import date
 from uuid import uuid4
@@ -32,6 +33,7 @@ from .food_names import NameNotFound, covers, find_food, find_recipe
 from .meals import shanghai_now
 from .nutrition import search_foods
 from .planning import estimate_purchase, freeze_quotes, quote_snapshot, read_memories, recommend
+from .recommendation_reason import because
 from .run_events import record
 
 # The request behind every tool once names have become ids; the model fills in agent_tools.TOOLS.
@@ -56,6 +58,8 @@ ANSWER = "answer"
 CORRECTIONS = {"INTERNAL_ID": 2, "INVALID_RESPONSE": 2}
 FORMAT_NOTE = "上一条回复的格式不对，用户没有看到。按约定的格式重新回复。"
 CONFIRMED = "用户已确认完成操作："
+
+logger = logging.getLogger(__name__)
 
 
 class MalformedReply(ValueError):
@@ -218,11 +222,12 @@ def create(db, user_id, key, body):
 
 
 def dispatch(db, user_id, name, args, constraints=None, *, current_message=None, memories=(),
-             feasibility_probe=False, said=(), records=None):
+             feasibility_probe=False, said=(), records=None, found=()):
     """(what the tool found, the operation to confirm or None).
 
-    `said` is what the user wrote in this conversation and `records` the cooking history this run
-    has read: the words and numbers in the model's arguments are held against them."""
+    `said` is what the user wrote in this conversation, `records` the cooking history this run has
+    read and `found` what the model saw of its other queries: the words and numbers in the model's
+    arguments are held against them."""
     if name not in SCHEMAS:
         return {"error": {"code": "UNKNOWN_TOOL", "why": "没有这个工具，只能用列出的工具。"}}, None
     if name in NUTRITION_TOOLS and not nutrition_report.enabled(db, user_id):
@@ -233,7 +238,7 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
         if in_words:
             schema = agent_tools.TOOLS[name][0]
             args, note = agent_tools.resolve(db, user_id, name, args, conditions=constraints or {}, said=said,
-                                             records=records, today=date.today())
+                                             records=records, today=date.today(), found=found)
             schema = SCHEMAS[name]
         body = schema.model_validate(args)
         if name == "suggest_memory":
@@ -282,7 +287,10 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
         if name == "recommend_meal":
             result = recommend(db, user_id, body.as_planning(), memories=memories,
                                _feasibility_probe=feasibility_probe)
-            return result and agent_tools.narrow(result, body.uses, body.ready_only, body.prefer), None
+            result = result and agent_tools.narrow(result, body.uses, body.ready_only, body.prefer, said)
+            if result and not result.get("asked", {}).get("uses_met", True):
+                result["asked"]["refused"] = refused(db, user_id, result)
+            return result, None
         if name == "estimate_purchase":
             return estimate_purchase(db, user_id, body), None
         constraints = freeze_quotes(db, user_id, body.constraints.as_planning())
@@ -402,6 +410,15 @@ def ruled_out(db, user_id, result):
                 Recipe.user_id == user_id, Recipe.id.in_(rows)))}
 
 
+def refused(db, user_id, result):
+    """Why a dish the user wanted, by its name or by a food in it, is not among the candidates."""
+    rows, names = {row["recipe_id"]: row for row in result["rejected"]}, ruled_out(db, user_id, result)
+    wanted = [recipe for recipe in food.recipe_views(db, user_id, list(names)) if any(agent_tools.meant(
+        word, recipe["name"], [line["name"] for line in recipe["ingredients"]]) for word in result["asked"]["uses"])]
+    return [recipe["name"] + because(rows[recipe["id"]], names[recipe["id"]], result["constraints"])
+            for recipe in wanted[:3]]
+
+
 def ask(model, messages, definitions):
     """The reply, and what the transport reports about it; a scripted model reports nothing."""
     detailed = getattr(model, "complete_with_metadata", None)
@@ -475,7 +492,8 @@ def advance(db, user_id, run_id, model):
                 conditions = _conditions(run.constraints)
                 args = agent_tools.with_conditions(name, supplied, conditions)
                 probe = name == "recommend_meal" and memory_enabled
-                known = {"current_message": said[-1] if said else "", "said": said, "records": _history(events)}
+                known = {"current_message": said[-1] if said else "", "said": said, "records": _history(events),
+                         "found": [m["content"] for m in messages if m.get("role") == "tool"]}
                 result, pending = dispatch(db, user_id, name, args, conditions, feasibility_probe=probe, **known)
                 if probe and result is None:
                     # The first, read-only dispatch proves a candidate exists using the
@@ -522,6 +540,9 @@ def advance(db, user_id, run_id, model):
         db.commit()
         return view(db, run)
     except Exception as exc:
+        if not isinstance(exc, (AppError, MalformedReply)):
+            # A defect of this application, which the user sees as a failed reply like any other.
+            logger.exception("Agent run %s failed", run_id)
         db.rollback()
         db.expire_all()
         run = food.owned(db, AgentRun, run_id, user_id, lock=True)

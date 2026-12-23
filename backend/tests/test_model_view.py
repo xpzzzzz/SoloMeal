@@ -9,7 +9,7 @@ import pytest
 from app.models.agent import AgentRun
 from app.models.food import InventoryBatch
 from app.schemas.food import IngredientInput, RecipeInput
-from app.services import food, model_view
+from app.services import agent_tools, food, model_view
 from test_agent import Scripted, action, call, create, step
 from test_food import create_ingredient, stock
 from test_identity import account, auth
@@ -338,6 +338,12 @@ def test_an_error_reaches_the_model_as_one_sentence_it_can_act_on():
     # A tool that was stopped from outside has no words of its own for it.
     assert model_view.for_model("get_inventory", {"error": {"code": "TOOL_TIMEOUT", "message": "库存读取暂时超时"}}) == {
         "error": "库存读取暂时超时"}
+
+
+@pytest.mark.parametrize("tool", sorted(agent_tools.TOOLS))
+def test_a_question_to_the_user_and_an_error_have_a_view_for_every_tool(tool):
+    assert model_view.for_model(tool, {"question": "大米缺多少？"}) == {"已经问用户": "大米缺多少？"}
+    assert model_view.for_model(tool, {"error": {"code": "NOT_FOUND", "message": "没有"}}) == {"error": "没有"}
 
 
 def test_fit_keeps_messages_that_are_already_small():

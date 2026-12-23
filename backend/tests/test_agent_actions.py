@@ -211,3 +211,28 @@ def test_undoing_is_offered_with_the_day_it_was_cooked(client):
     again = turn(client, h, "再撤销一次", call("get_cooking_history", {}), call("prepare_undo", {"record": 1}),
                  {"content": "这条已经撤销过了。"})
     assert again["status"] == "completed" and "已经撤销过" in again["events"][1]["result"]["error"]["why"]
+
+
+def test_a_question_after_a_recommendation_reaches_the_user(client):
+    """estimate_purchase with an amount nobody gave ended the whole run as MODEL_PROTOCOL_ERROR."""
+    h, _, _ = setup(client)
+    guess = call("estimate_purchase", {"food": "rice", "amount": "12345", "unit": "克"})
+    asked = turn(client, h, "rice要花多少钱？", guess)
+    assert asked["status"] == "completed" and asked["steps"] == 1
+    assert asked["result"]["message"] == "rice缺多少？请带上单位，比如500克或1斤。"
+    # After a query the model is told instead, and still answers.
+    done = turn(client, h, "吃什么？", call("recommend_meal", {}), guess, {"content": "推荐rice bowl。"}, previous=asked)
+    assert done["status"] == "completed" and done["result"]["message"].startswith("推荐rice bowl。")
+
+
+def test_a_dish_that_was_ruled_out_is_answered_by_its_reason(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="500")
+    assert client.post("/api/v1/recipes", headers=h, json={
+        "name": "红烧rice", "servings": 1, "minutes": 90, "equipment": ["rice cooker"], "steps": ["做"], "source": "测试",
+        "ingredients": [{"ingredient_id": item, "quantity": "80", "unit": "g"}]}).status_code == 201
+    done = turn(client, h, "半小时内想吃红烧rice", call("recommend_meal", {"max_minutes": 30, "uses": ["红烧rice"]}),
+                {"content": "推荐rice bowl。"})
+    assert "没有用到" not in done["result"]["message"]
+    assert done["result"]["message"].startswith("红烧rice要90分钟，超过30分钟的上限")
+    assert "超过30分钟的上限" in next(m["content"] for m in done["messages"] if m["role"] == "tool")

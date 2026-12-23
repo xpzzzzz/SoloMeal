@@ -5,6 +5,7 @@ food, the dish or the record behind a name and returns the id-based request that
 runs; an id is never shown to the model and never expected from it. The id-based form itself stays
 valid input: it is what a pending operation stores and what the evaluation references use."""
 
+import re
 from decimal import Decimal
 
 from ..core.errors import AppError
@@ -23,7 +24,9 @@ from ..schemas.agent_tools import (
 from ..schemas.memory import SuggestMemoryInput
 from ..schemas.planning import AgentPlanningInput
 from . import stock_intake
-from .food_names import NameNotFound, covers, find_food, find_recipe
+from .food import normalize
+from .food_names import NameNotFound, canonical, covers, find_food, find_recipe
+from .model_view import moment
 from .nutrition import library
 from .spoken import base, kind, plain
 
@@ -33,9 +36,9 @@ TOOLS = {
     "list_recipes": (LookupInput, "查菜谱：有哪些菜、一份的用料和做法步骤。query 填菜名只查这一道，不填列出全部菜名。"),
     "recommend_meal": (RecommendInput, "按库存、忌口、厨具、用时和保存的报价，算出能做哪些菜、缺什么、要买多少、花多少钱，"
                                        "以及其他菜为什么不行。"),
-    "estimate_purchase": (EstimateInput, "用户只说某种食材缺多少时，按保存的报价算要买几包、共多少、多少钱。"),
+    "estimate_purchase": (EstimateInput, "用户问缺的某种食材要买几包、花多少钱时，按保存的报价算。不改库存。"),
     "get_cooking_history": (EmptyInput, "查做饭记录：最近做过什么、几份、哪天、有没有撤销过。"),
-    "prepare_inventory": (StockUpInput, "把买来的食材记进库存。照抄用户说的，没说的留空，不用先查库存；"
+    "prepare_inventory": (StockUpInput, "把食材记进库存，买了、补充、增加都用它。照抄用户说的，没说的留空，不用先查库存；"
                                         "缺的信息由系统一次问清。"),
     "prepare_cooking": (CookInput, "记录做了一道菜并扣减食材。"),
     "prepare_undo": (UndoChoiceInput, "撤销一条做饭记录并恢复食材。先查做饭记录，再填它的序号。"),
@@ -52,7 +55,7 @@ FIELDS = {
         "servings": "几个人吃", "max_minutes": "最多几分钟；说不限时间填 480",
         "equipment": "用户说只能用某些厨具时，列出这些厨具",
         "excluded_ingredients": "这次不吃的，如 鸡蛋、海鲜；要写全，会替换上次的", "budget": "预算，元",
-        "uses": "用户想吃或想用掉的食材，如 鸡胸肉、肉；不会沿用到下一次",
+        "uses": "用户点名的菜，或想吃、想用掉的食材，如 番茄炒蛋、鸡胸肉、肉；不会沿用到下一次",
         "ready_only": "用户只要食材齐全、现在就能做的菜时填 true；不会沿用到下一次",
         "prefer": "用户这次最看重的一点", "include_optional": "要用可选配料才填 true",
         "no_longer": "用户说不再限制的条件，如 budget"},
@@ -64,6 +67,8 @@ FIELDS = {
 BY_ID = ("ingredient_id", "recipe_id", "cooking_id", "source")
 WORDED = ("prepare_inventory", "prepare_cooking", "prepare_undo", "propose_plan", "estimate_purchase",
           "prepare_meal_log")
+# What tells one cooking from another: when it was, or its place in the list.
+WHICH = re.compile(r"刚|最[近新早后]|[上前]一?[次条个顿回]|前天|第|[早晚]|昨|今|中午|下午|周|星期|\d")
 SLOTS = {"早餐": "breakfast", "午餐": "lunch", "晚餐": "dinner", "加餐": "snack"}
 
 
@@ -114,11 +119,12 @@ def in_words(name, args):
     return name in WORDED and not any(key in args for key in BY_ID)
 
 
-def resolve(db, user_id, name, args, *, conditions, said, records, today):
+def resolve(db, user_id, name, args, *, conditions, said, records, today, found=()):
     """(the id-based request, a note for the confirmation card) behind what the model wrote.
 
     `said` is what the user wrote in this conversation, oldest first; `records` is the cooking
-    history this same run has read, so a number in it still means the record that was shown."""
+    history this same run has read, so a number in it still means the record that was shown.
+    `found` is what the model read of this run's queries."""
     body = TOOLS[name][0].model_validate(args)
     if name == "prepare_inventory":
         intake = stock_intake.read(db, user_id, body.foods, said, today)
@@ -134,10 +140,16 @@ def resolve(db, user_id, name, args, *, conditions, said, records, today):
         return {"recipe_id": find_recipe(db, user_id, body.recipe).id,
                 "constraints": {**conditions, **changed}}, None
     if name == "prepare_undo":
-        return {"cooking_id": _record(records, body.record)["id"]}, None
+        return {"cooking_id": _undoable(records, body.record, said, today)["id"]}, None
     if name == "estimate_purchase":
         item = find_food(db, user_id, body.food)
         short = stock_intake.measure(body, item, stock_intake.Said(said), ask="缺多少", alone=True)
+        if short.question and found:  # Nothing is written here, so a shortage just looked up will do.
+            looked_up = stock_intake.measure(body, item, stock_intake.Said([*found, *said]), ask="缺多少")
+            if looked_up.question:
+                # The user did not come with a shortage, so the model can go on without one.
+                raise AppError(422, "AMOUNT_NOT_FOUND", "Neither the user nor a query gave this amount")
+            short = looked_up
         if short.question:
             raise Ask(short.question)
         return {"ingredient_id": item.id, "quantity": str(short.quantity), "unit": item.unit,
@@ -151,6 +163,27 @@ def _record(records, number):
     if number > len(records):
         raise AppError(404, "RECORD_NOT_FOUND", "No record with this number")
     return records[number - 1]
+
+
+def _undoable(records, number, said, today):
+    """The record to undo. Several may fit, and the model then tends to take the newest: when the
+    user gave neither a time nor a dish that only one of them has, the user is asked instead."""
+    record = _record(records, number)
+    choices = [row for row in records if row["status"] == "completed"]
+    asked = normalize(said[-1]) if said else ""
+    if record["status"] != "completed" or len(choices) < 2 or WHICH.search(asked):
+        return record
+    named = [row for row in choices if any(part in asked for part in _pairs(normalize(row["name"])))]
+    if named == [record]:
+        return record
+    # No numbers here: they would differ from those of the list that the model reads next.
+    listed = "；".join(f"{moment(row['created_at'], today)}的{row['name']}" for row in (named or choices)[:5])
+    raise Ask(f"可以撤销的做饭记录有：{listed}。要撤销哪一条？说菜名或时间就行。")
+
+
+def _pairs(name):
+    """Two characters are enough to name a dish: 炒饭 for 蛋炒饭."""
+    return {name[index:index + 2] for index in range(max(1, len(name) - 1))}
 
 
 def _eaten(db, user_id, body, said, records):
@@ -211,29 +244,43 @@ def conditions(name, args, stored):
     return {**stored, **({"servings": args["servings"]} if args.get("servings") else {})}
 
 
-def narrow(result, uses, ready_only, prefer=None):
-    """Only the dishes with the foods the user named, and only what can be cooked now if they said so.
+def meant(word, dish, foods):
+    """Whether the user's word is this dish or something in it. A single character such as 鱼 is
+    always a food: 鱼香肉丝 has no fish."""
+    word, dish = normalize(word), normalize(dish)
+    return any(covers(word, food) for food in foods) or len(word) > 1 and (
+        word in dish or canonical(word) in canonical(dish))
 
-    When nothing fits, the closest list stays and `asked` says how far it goes."""
+
+def narrow(result, uses, ready_only, prefer, said):
+    """Only the dishes the user named or that have the foods they named, and only what can be cooked
+    now if they said so. When nothing fits, the closest list stays and `asked` says how far it goes."""
     if prefer == QUICKEST:
         result = {**result, "candidates": sorted(
             result["candidates"], key=lambda c: c["time_estimate"]["estimated_minutes"])}
+    hits = {c["recipe"]["id"]: [word for word in uses if meant(
+        word, c["recipe"]["name"], [line["name"] for line in c["required_ingredients"]])]
+        for c in result["candidates"]}
+    heard = canonical(normalize("".join(said)))
+    # The model may describe instead of name, such as 快到期的食材; that is nothing to look for.
+    uses = [word for word in uses if any(word in found for found in hits.values())
+            or canonical(normalize(word)) in heard]
     if not uses and not ready_only:
         return result
-
-    def fits(candidate, foods, ready):
-        names = [line["name"] for line in candidate["required_ingredients"]]
-        return (not foods or all(any(covers(word, name) for name in names) for word in uses)) and (
-            candidate["can_cook_now"] or not ready)
-
-    for foods, ready in dict.fromkeys(((bool(uses), ready_only), (bool(uses), False), (False, ready_only))):
-        kept = [c for c in result["candidates"] if fits(c, foods, ready)]
-        if kept and (foods or ready):
+    some = min(1, len(uses))
+    for need, ready in dict.fromkeys((
+            (len(uses), ready_only), (some, ready_only), (len(uses), False), (some, False), (0, ready_only))):
+        kept = [c for c in result["candidates"] if len(hits[c["recipe"]["id"]]) >= need
+                and (c["can_cook_now"] or not ready)]
+        if kept and (need or ready):
             break
     else:
-        foods, ready, kept = False, False, result["candidates"]
+        need, ready, kept = 0, False, result["candidates"]
+    if need < len(uses):
+        kept = sorted(kept, key=lambda c: -len(hits[c["recipe"]["id"]]))
     return {**result, "candidates": kept, "asked": {
-        "uses": uses, "ready_only": ready_only, "uses_met": foods or not uses, "ready_met": ready or not ready_only}}
+        "uses": uses, "ready_only": ready_only, "uses_met": bool(need or not uses),
+        "uses_all": need == len(uses) or not need, "ready_met": ready or not ready_only}}
 
 
 def invalid(fields):
@@ -274,6 +321,8 @@ WHY = {
     "NOT_FOUND": "这里不填编号。食材和菜填名字，做饭记录填 get_cooking_history 列表里的序号。",
     "HISTORY_REQUIRED": "先用 get_cooking_history 查记录，再填列表里的序号。",
     "RECORD_NOT_FOUND": "没有这个序号的记录，对照刚查到的列表。",
+    "AMOUNT_NOT_FOUND": "用户没说过缺这么多，查到的结果里也没有这个数。需要做菜的缺口就用 recommend_meal 算；"
+                        "已经查到的够回答，就直接回答。",
     "COOKING_RETRACTED": "这条记录已经撤销过，不能再撤销，库存也不会再变。",
     "NUTRITION_DISABLED": "用户没有开启营养功能，可以在营养页开启。",
     "MEAL_PORTION_EXCEEDS": "超过了这次做饭还没吃的份数。",

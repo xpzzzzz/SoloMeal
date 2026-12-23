@@ -86,9 +86,9 @@ def kitchen(client):
     with client.app.state.sessions() as db:
         user = db.scalar(select(food.Ingredient.user_id).where(food.Ingredient.id == ids["大米"]))
 
-        def resolve(name, args, *said, conditions=None, records=None):
+        def resolve(name, args, *said, conditions=None, records=None, found=()):
             return agent_tools.resolve(db, user, name, args, conditions=conditions or {}, said=said,
-                                       records=records, today=date(2026, 12, 23))
+                                       records=records, today=date(2026, 12, 23), found=found)
 
         resolve.ids, resolve.db, resolve.user = ids, db, user
         yield resolve
@@ -121,12 +121,37 @@ def test_a_plan_keeps_the_conditions_that_led_to_it(kitchen):
 
 
 def test_a_record_is_picked_by_its_number_in_the_list_that_was_just_read(kitchen):
-    records = [{"id": "first"}, {"id": "second"}]
+    records = [{"id": "first", "status": "completed"}, {"id": "second", "status": "undone"}]
     assert kitchen("prepare_undo", {"record": 2}, records=records)[0] == {"cooking_id": "second"}
     for args, known, code in (({"record": 1}, None, "HISTORY_REQUIRED"), ({"record": 3}, records, "RECORD_NOT_FOUND")):
         with pytest.raises(agent.AppError) as refused:
             kitchen("prepare_undo", args, records=known)
         assert refused.value.code == code and "序号" in agent_tools.why(refused.value)
+
+
+COOKED = [{"id": "new", "name": "番茄炒蛋", "status": "completed", "created_at": "2026-12-23T03:10:00Z"},
+          {"id": "gone", "name": "白米饭", "status": "undone", "created_at": "2026-12-22T11:00:00Z"},
+          {"id": "rice", "name": "蛋炒饭", "status": "completed", "created_at": "2026-12-21T10:32:00Z"},
+          {"id": "old", "name": "番茄炒蛋", "status": "completed", "created_at": "2026-12-20T10:00:00Z"}]
+
+
+@pytest.mark.parametrize("said,record,undone", [
+    ("撤销刚才做的饭", 1, "new"), ("把21号那条撤销掉", 3, "rice"), ("上次那顿不算", 1, "new"),
+    ("蛋炒饭那条撤销掉", 3, "rice"), ("炒饭没做成，撤销吧", 3, "rice"), ("昨晚的白米饭撤销", 2, "gone")])
+def test_a_time_or_a_dish_that_fits_one_record_is_enough_to_undo_it(kitchen, said, record, undone):
+    assert kitchen("prepare_undo", {"record": record}, said, records=COOKED)[0] == {"cooking_id": undone}
+
+
+def test_several_records_that_fit_are_put_to_the_user(kitchen):
+    with pytest.raises(Ask) as asked:
+        kitchen("prepare_undo", {"record": 1}, "撤销之前做的饭", records=COOKED)
+    assert asked.value.question == ("可以撤销的做饭记录有：今天（12-23）11:10的番茄炒蛋；前天（12-21）18:32的蛋炒饭；"
+                                    "12-20（3天前）18:00的番茄炒蛋。要撤销哪一条？说菜名或时间就行。")
+    with pytest.raises(Ask) as asked:
+        kitchen("prepare_undo", {"record": 1}, "番茄炒蛋不算了", records=COOKED)
+    assert "蛋炒饭" not in asked.value.question and asked.value.question.count("番茄炒蛋") == 2
+    # Only one is left to undo, so there is nothing to ask.
+    assert kitchen("prepare_undo", {"record": 1}, "撤销之前做的饭", records=COOKED[:2])[0] == {"cooking_id": "new"}
 
 
 def test_a_shortage_is_measured_in_the_unit_of_the_food(kitchen):
@@ -136,6 +161,14 @@ def test_a_shortage_is_measured_in_the_unit_of_the_food(kitchen):
     with pytest.raises(Ask) as asked:
         kitchen("estimate_purchase", {"food": "大米", "amount": "500", "unit": "克"}, "大米不够了，要买多少")
     assert asked.value.question == "大米缺多少？请带上单位，比如500克或1斤。"
+    # A shortage the planner has just worked out is as good as one the user states; a guess is not.
+    planned = ['{"能做的菜": ["1. 白米饭 · 15分钟 · 缺大米190克"]}']
+    request, _ = kitchen("estimate_purchase", {"food": "大米", "amount": "190", "unit": "克"}, "要花多少钱", found=planned)
+    assert (Decimal(request["quantity"]), request["unit"]) == (190, "g")
+    # The model has other results to go on, so its invented amount is not made the user's problem.
+    with pytest.raises(agent.AppError) as refused:
+        kitchen("estimate_purchase", {"food": "大米", "amount": "500", "unit": "克"}, "要花多少钱", found=planned)
+    assert refused.value.code == "AMOUNT_NOT_FOUND" and "recommend_meal" in agent_tools.why(refused.value)
 
 
 def test_what_was_eaten_is_weighed_from_the_library_and_never_guessed(kitchen):
@@ -189,7 +222,7 @@ def test_quickest_orders_the_dishes_and_leaves_the_time_limit_alone():
     slow, quick, same = (option(name, ["番茄"]) for name in ("番茄牛腩", "番茄炒蛋", "番茄汤"))
     slow["time_estimate"], quick["time_estimate"] = {"estimated_minutes": 28}, {"estimated_minutes": 10}
     same["time_estimate"] = {"estimated_minutes": 10}
-    listed = agent_tools.narrow({"candidates": [slow, quick, same]}, [], False, "快")["candidates"]
+    listed = agent_tools.narrow({"candidates": [slow, quick, same]}, [], False, "快", [])["candidates"]
     assert [c["recipe"]["name"] for c in listed] == ["番茄炒蛋", "番茄汤", "番茄牛腩"]
 
 
@@ -203,7 +236,7 @@ def test_the_foods_and_the_readiness_the_user_asked_for_narrow_the_list():
                              option("番茄汤", ["番茄"], False)]}
 
     def names(uses, ready_only=False):
-        kept = agent_tools.narrow(result, uses, ready_only)
+        kept = agent_tools.narrow(result, uses, ready_only, None, ["想吃番茄、海鲜或者牛肉"])
         return [c["recipe"]["name"] for c in kept["candidates"]], kept.get("asked")
 
     assert names([]) == (["白灼虾", "番茄炒蛋", "番茄汤"], None)
@@ -214,6 +247,26 @@ def test_the_foods_and_the_readiness_the_user_asked_for_narrow_the_list():
     assert shown == ["白灼虾"] and asked["uses_met"] and not asked["ready_met"]
     shown, asked = names(["牛肉"], True)
     assert shown == ["番茄炒蛋"] and not asked["uses_met"] and asked["ready_met"]
+
+
+def test_a_dish_is_wanted_by_its_name_as_well_as_by_its_foods():
+    result = {"candidates": [option("白米饭", ["大米"]), option("番茄炒蛋", ["番茄", "鸡蛋"]),
+                             option("鱼香肉丝", ["猪里脊"]), option("番茄汤", ["番茄"])]}
+
+    def names(uses, said="今晚吃什么"):
+        kept = agent_tools.narrow(result, uses, False, None, [said])
+        return [c["recipe"]["name"] for c in kept["candidates"]], kept.get("asked", {})
+
+    assert names(["西红柿炒鸡蛋"])[0] == ["番茄炒蛋"]
+    assert names(["鱼"], "想吃鱼")[1]["uses_met"] is False  # 鱼香肉丝 has none.
+    # Nothing has both: what has one of them comes first, and the note does not claim more.
+    shown, asked = names(["番茄", "大米"])
+    assert shown == ["白米饭", "番茄炒蛋", "番茄汤"] and asked["uses_met"] and not asked["uses_all"]
+    assert names(["番茄", "鸡蛋"]) == (["番茄炒蛋"], {
+        "uses": ["番茄", "鸡蛋"], "ready_only": False, "uses_met": True, "uses_all": True, "ready_met": True})
+    # A description of the model's own is no food the user asked for, so nothing is said about it.
+    assert names(["快到期的食材"]) == (["白米饭", "番茄炒蛋", "鱼香肉丝", "番茄汤"], {})
+    assert names(["牛肉"], "想吃牛肉")[1]["uses"] == ["牛肉"]
 
 
 # --- refusals the model can act on

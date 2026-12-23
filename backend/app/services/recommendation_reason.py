@@ -9,13 +9,14 @@ import re
 from datetime import date
 from decimal import Decimal
 
-from .claims import NO_DISH, Book
+from .claims import IN_DOUBT, NO_DISH, PRICE, Book
 from .spoken import NAMES, plain
 
 MAX_REASON = 120
 MAX_CARDS = 3
 REJECTED = {"TIME_LIMIT": "超过用时上限", "MISSING_EQUIPMENT": "缺厨具",
             "EXCLUDED_INGREDIENT": "含忌口食材", "BUDGET_EXCEEDED": "超出预算"}
+MONEY = re.compile(r"预算|元|块|钱|价|贵|便宜")
 ADVICE = {"TIME_LIMIT": "放宽时间", "MISSING_EQUIPMENT": "在厨房偏好里补上厨具", "BUDGET_EXCEEDED": "调高预算"}
 
 
@@ -35,7 +36,8 @@ def write(result, text, *, foods=(), rejected=None, message="", batches=()):
     cards = _cards(named) or _cards(book.asked)
     if sentence:
         # An answer that only explains a ruled-out dish needs no cards beside it.
-        return lead + sentence, "model", cards if named else cards or result["candidates"][:MAX_CARDS]
+        cards = cards if named else cards or result["candidates"][:MAX_CARDS]
+        return lead + sentence + _doubt(result, sentence, cards, message), "model", cards
     cards = _cards(book.asked) or _cards(book.named(text)) or result["candidates"][:MAX_CARDS]
     answer = about(result, cards[0]) if cards and cards[0] in book.asked else fallback(result, cards)
     return lead + answer, "rules", cards
@@ -55,16 +57,26 @@ def _fit(sentences):
 
 def _left_open(book, sentence, named):
     """What the user asked for by name and the kept sentences do not mention."""
-    lead = "" if NO_DISH.search(sentence) else unmet(book.result)
+    explained = NO_DISH.search(sentence) or any(not isinstance(dish, dict) for dish in named)
+    lead = "" if explained else unmet(book.result)
     for dish in book.asked:
         if dish in named:
             continue
         if not isinstance(dish, dict):
-            lead += (f"{book.rejected[dish]['name']}"
-                     f"{because(book.rows[dish], book.rejected[dish], book.result['constraints'])}。")
+            why = (f"{book.rejected[dish]['name']}"
+                   f"{because(book.rows[dish], book.rejected[dish], book.result['constraints'])}")
+            lead += "" if why in lead else why + "。"
         elif named:
             lead += about(book.result, dish)
     return lead
+
+
+def _doubt(result, sentence, cards, message):
+    """The user asked about money and nothing on show has a price that settles it."""
+    if (not cards or not MONEY.search(message) or IN_DOUBT.search(sentence) or PRICE.search(sentence)
+            or any(card["budget_status"] != "unknown" for card in cards)):
+        return ""
+    return _cost(result, cards[0]).lstrip("，") + "。"
 
 
 def unmet(result):
@@ -74,7 +86,8 @@ def unmet(result):
         return ""
     foods = "、".join(asked["uses"])
     if not asked["uses_met"]:
-        return f"没有用到{foods}的菜，下面是别的选择。"
+        why = "；".join(asked.get("refused", ())) or f"没有用到{foods}的菜"
+        return why + ("，下面是别的选择。" if result["candidates"] else "。")
     if not asked["ready_met"]:
         return f"{f'用到{foods}的菜' if foods else '符合条件的菜'}都还缺食材。"
     return ""

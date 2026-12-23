@@ -21,7 +21,7 @@ ACTIONS = re.compile(
 # Qualities the planner knows nothing about. Names are masked first, so 香菇 is not 香.
 QUALITIES = re.compile(
     r"好吃|美味|可口|鲜美|鲜香|鲜嫩|香浓|香喷喷|浓郁|口感|嫩滑|软糯|酥脆|多汁|清淡|爽口|开胃|下饭|解腻|养胃|暖胃|暖身|消化"
-    r"|养生|滋补|减脂|减肥|低脂|低卡|健康|均衡")
+    r"|养生|滋补|减脂|减肥|低脂|低卡|健康|均衡|[顶管]饱|顶饿|饱腹")
 NUTRITION = re.compile(r"营养|蛋白|维生素|膳食纤维|热量|千卡|卡路里|补钙|补铁|补充(?:能量|体力)")
 EXPIRY = re.compile(r"到期|临期|过期|快坏|放不(?:住|久)")
 USE_FIRST = re.compile(r"(?:尽快|赶紧|优先|先)(?:用|消耗|食用|吃)")
@@ -51,7 +51,11 @@ DAYS = {"大后天": 3, "后天": 2, "明天": 1, "明日": 1, "今天": 0, "今
 VAGUE = re.compile(r"[这近最]+(?:一?两|几)天")
 CLAUSES = re.compile(r"[，；：,;:]")
 SENTENCES = re.compile(r"[^。！？!?]+[。！？!?]*")
-DATES = re.compile(r"(?:(\d{4})[-年/])?(\d{1,2})[-月/](\d{1,2})日?")
+# 12-24 is a day, 10-12分钟 is a range.
+DATES = re.compile(r"(?<!\d)(?:(\d{4})[-年/])?(0?[1-9]|1[0-2])[-月/](0?[1-9]|[12]\d|3[01])日?"
+                   r"(?!\d|\s*(?:分钟|个?小时|克|毫升|元|块|个|天|道|种|份|人))")
+# 白米饭等3道菜 speaks for the dishes listed after it as well.
+GROUP = re.compile(r"等\s*([\d两三四五六七八九十]+)\s*道")
 NUMBERS = re.compile(
     r"(\d+(?:\.\d+)?|[零一二两三四五六七八九十百半]+)\s*"
     r"(分钟|个?小时|元|块|千克|公斤|kg|克|g|毫升|ml|升|个人|人份|人|份|天|道|种|样|包|袋|盒|瓶|个|只|颗|枚|根|%)?"
@@ -120,7 +124,14 @@ class Book:
         return found
 
     def named(self, text):
-        return self.dishes_in(self.mask(text))
+        return self._grouped(self.mask(text))
+
+    def _grouped(self, masked):
+        """The dishes in a text, with the ones it leaves unnamed: 白米饭等3道菜."""
+        found, group = self.dishes_in(masked), GROUP.search(masked)
+        if found and group and (size := number(group[1])) and len(found) < size:
+            found += [card for card in self.candidates if card not in found][:int(size) - len(found)]
+        return found
 
     def _asked(self):
         """The dishes the user asks about, also when they call 番茄炒蛋 西红柿炒鸡蛋."""
@@ -173,7 +184,7 @@ class Book:
         top = self.candidates[:3]
         current, last = [], None
         for clause, bracketed in _parts(sentence):
-            here = self.dishes_in(clause)
+            here = self._grouped(clause)
             pointed = None if here else next(
                 (listed[part] for words, part in POINTERS if words.search(clause)), None)
             if bracketed:

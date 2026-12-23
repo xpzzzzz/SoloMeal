@@ -266,6 +266,34 @@ def test_price_doubts_need_a_price_that_is_really_missing():
     assert write(priced, "挂面的报价已经过期。", foods=FOODS)[1] == "rules"
 
 
+def test_a_budget_question_never_stays_open_when_the_price_is_missing():
+    noodles = {**NOODLES, "budget_status": "unknown", "price_complete": False,
+               "shopping": [{**NOODLES["shopping"][0], "price_status": "unknown", "estimated_cost": None}]}
+    kitchen, text = outcome(noodles, budget="8"), "推荐青菜鸡蛋面，20分钟。"
+    shown = write(kitchen, text, foods=FOODS, message="预算8元，做什么")[0]
+    assert shown.startswith(text) and "报价" in shown and "8元" in shown
+    assert write(kitchen, text, foods=FOODS, message="今晚做什么")[0] == text
+    own = "推荐青菜鸡蛋面，挂面没有报价，不能保证在8元内。"
+    assert write(kitchen, own, foods=FOODS, message="预算8元，做什么")[0] == own
+    priced = outcome({**NOODLES, "budget_status": "within_estimate"}, budget="15")
+    assert write(priced, text, foods=FOODS, message="预算15元，做什么")[0] == text
+
+
+def test_a_group_speaks_for_the_dishes_it_does_not_name():
+    text = "番茄炒蛋等3道菜20分钟内都能做好。"
+    sentence, source, cards = write(KITCHEN, text, foods=FOODS)
+    assert (sentence, source, names(cards)) == (text, "model", ["番茄炒蛋", "青菜鸡蛋面", "蛋炒饭"])
+    assert write(KITCHEN, "番茄炒蛋等3道菜食材都齐了。", foods=FOODS)[1] == "rules"  # The noodles lack one.
+
+
+def test_a_range_is_two_numbers_and_no_date():
+    text = "推荐番茄炒蛋和青菜鸡蛋面，15-20分钟就好。"
+    assert write(KITCHEN, text, foods=FOODS)[:2] == (text, "model")
+    assert write(KITCHEN, "推荐番茄炒蛋和青菜鸡蛋面，8-12分钟就好。", foods=FOODS)[1] == "rules"
+    assert write(KITCHEN, "番茄12-23到期，先做番茄炒蛋。", foods=FOODS)[1] == "model"
+    assert write(KITCHEN, "番茄12-25到期，先做番茄炒蛋。", foods=FOODS)[1] == "rules"
+
+
 def test_a_wish_the_kitchen_cannot_meet_is_admitted_first():
     def asked(**met):
         return {**STOCKED, "asked": {"uses": ["牛肉"], "ready_only": True, "uses_met": True, "ready_met": True, **met}}
@@ -273,6 +301,13 @@ def test_a_wish_the_kitchen_cannot_meet_is_admitted_first():
     assert write(asked(), text, foods=FOODS)[0] == text
     assert write(asked(uses_met=False), text, foods=FOODS)[0] == "没有用到牛肉的菜，下面是别的选择。" + text
     assert write(asked(ready_met=False), text, foods=FOODS)[0] == "用到牛肉的菜都还缺食材。" + text
+    # A wanted dish that was ruled out says why, once.
+    why = "红烧肉要75分钟，超过30分钟的上限"
+    refused = asked(uses=["红烧肉"], uses_met=False, refused=[why])
+    assert write(refused, text, foods=FOODS)[0] == why + "，下面是别的选择。" + text
+    assert write(refused, text, foods=FOODS, rejected=OUT, message="想吃红烧肉")[0].count("75分钟") == 1
+    itself = "红烧肉需75分钟，超出30分钟限制。" + text
+    assert write(refused, itself, foods=FOODS, rejected=OUT, message="想吃红烧肉")[:2] == (itself, "model")
     own = "没有用到牛肉的菜，先做番茄豆腐汤。"
     assert write(asked(uses_met=False), own, foods=FOODS, message="想吃牛肉")[:2] == (own, "model")
     assert write(STOCKED, "没有合适的菜。", foods=FOODS)[1] == "rules"  # There are five.

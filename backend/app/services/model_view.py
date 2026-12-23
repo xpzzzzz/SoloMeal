@@ -116,6 +116,8 @@ def for_model(tool, result, *, rejected=None, message="", today=None):
     if "error" in result:
         error = result["error"]
         return {"error": error.get("why") or error.get("message") or error["code"]}
+    if "question" in result:  # Any tool may end in one, and no view has a place for it.
+        return {"已经问用户": result["question"]}
     today = today or date.today()
     if tool == "recommend_meal":
         return _recommendation(result, rejected or {}, message)
@@ -136,7 +138,7 @@ def _recommendation(result, rejected, message):
     chosen = {c["recipe"]["id"] for c in [*detailed, *asked]}
     view = {
         "按这些条件算": _conditions(conditions),
-        **({"说明": note} if (note := unmet(result)) else {}),
+        **({"说明": note} if (note := unmet(result) or _partly(result)) else {}),
         "符合条件的菜": [_candidate(c, today) for c in [*detailed, *asked]],
         "其他符合条件的菜": [_line(c) for c in candidates if c["recipe"]["id"] not in chosen],
         "不符合条件的菜": [f"{rejected.get(row['recipe_id'], {}).get('name', '一道菜')}："
@@ -154,6 +156,13 @@ def _recommendation(result, rejected, message):
     cut(view, "不符合条件的菜")
     cut(view, "其他符合条件的菜")
     return cut(view, "符合条件的菜", keep=1)
+
+
+def _partly(result):
+    asked = result.get("asked")
+    if not asked or asked["uses_all"]:
+        return ""
+    return f"没有一道菜能同时用到{'、'.join(asked['uses'])}，下面按用到的多少排。"
 
 
 def _conditions(conditions):
@@ -300,12 +309,13 @@ class _Named:
 def _history(result, today):
     states = {"completed": "已记录", "retracted": "已撤销"}
     rows = [{"序号": number, "菜名": row["name"], "几份": row["servings"],
-             "时间": _moment(row["created_at"], today), "状态": states.get(row["status"], row["status"])}
+             "时间": moment(row["created_at"], today), "状态": states.get(row["status"], row["status"])}
             for number, row in enumerate(result["records"], 1)]
     return {"做饭记录": rows or "还没有做饭记录"}
 
 
-def _moment(value, today):
+def moment(value, today):
+    """今天（12-23）18:32, in the kitchen's own time."""
     when = datetime.fromisoformat(value)
     when = (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).astimezone(CHINA)
     return f"{day(when.date().isoformat(), today)}{when:%H:%M}"
