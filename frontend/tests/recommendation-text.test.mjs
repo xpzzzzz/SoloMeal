@@ -10,6 +10,10 @@ import {
   cardTags,
   minutesLine,
   needsLine,
+  amountsLine,
+  purchaseLines,
+  recommendedDishes,
+  oldResultText,
 } from '../.test-build/recommendationText.js';
 
 test('an empty kitchen is told it has no recipes, not to check its settings', () => {
@@ -149,4 +153,74 @@ test('a card shows at most two short tags, the scene deciding which come first',
   assert.deepEqual(cardTags({}, ['钠偏高'], 'default'), ['钠偏高']);
   assert.deepEqual(cardTags({ score_components: {} }, ['营养数据不足'], 'default'), []);
   assert.deepEqual(cardTags({}, [], 'default'), []);
+});
+
+test("the amounts and purchases under a dish are the planner's own", () => {
+  const dish = {
+    required_ingredients: [
+      { name: '大米', quantity: '240.000', unit: 'g' },
+      { name: '鸡蛋', quantity: '3.000', unit: 'piece' },
+    ],
+    shopping: [
+      {
+        name: '鸡蛋',
+        unit: 'piece',
+        missing_quantity: '1.000',
+        packages: 1,
+        purchase_quantity: '10.000',
+        estimated_cost: '9.90',
+        price_status: 'estimate',
+        source: '菜场',
+        observed_on: '2026-12-20',
+      },
+      { name: '生抽', unit: 'ml', missing_quantity: '10.000', price_status: 'unknown' },
+      { name: '香油', unit: 'ml', missing_quantity: '5.000', price_status: 'stale' },
+    ],
+  };
+  assert.equal(amountsLine(dish), '大米 240 克、鸡蛋 3 个');
+  assert.deepEqual(purchaseLines(dish), [
+    '鸡蛋缺 1 个，买 1 包共 10 个，约 ¥9.9（菜场，2026-12-20）',
+    '生抽缺 10 毫升，还没有报价',
+    '香油缺 5 毫升，报价过期了',
+  ]);
+  assert.equal(amountsLine({}), '');
+  assert.deepEqual(purchaseLines({ shopping: [] }), []);
+});
+
+test('an assistant run shows the dishes the server picked, in its order, and keeps the rest', () => {
+  const dish = (id) => ({ recipe: { id } });
+  const run = {
+    result: { cards: ['b', 'gone', 'a'], source_step: 2 },
+    events: [
+      { step: 1, result: { candidates: [dish('old')] } },
+      { step: 2, result: { candidates: [dish('a'), dish('b'), dish('c')], as_of: '2026-12-22' } },
+    ],
+  };
+  const { cards, rest, result } = recommendedDishes(run);
+  assert.deepEqual(
+    cards.map((c) => c.recipe.id),
+    ['b', 'a'],
+  );
+  assert.deepEqual(
+    rest.map((c) => c.recipe.id),
+    ['c'],
+  );
+  assert.equal(result.as_of, '2026-12-22');
+  // An answer about a dish that was ruled out picks none, but the others stay one tap away.
+  assert.equal(recommendedDishes({ ...run, result: { cards: [], source_step: 2 } }).rest.length, 3);
+  // Runs from before the cards, and answers that were not recommendations, show nothing extra.
+  for (const result of [{ source_step: 2 }, { message: '库存是空的' }, {}, undefined])
+    assert.deepEqual(recommendedDishes({ ...run, result }).cards, []);
+  assert.deepEqual(recommendedDishes({ ...run, result: { source_step: 2 } }).rest, []);
+});
+
+test('cards from days ago say so, recent ones stay quiet', () => {
+  const now = new Date('2026-12-22T04:00:00Z');
+  assert.equal(oldResultText('2026-12-22', now), '');
+  assert.equal(oldResultText('2026-12-21', now), '');
+  assert.equal(
+    oldResultText('2026-12-10', now),
+    '这是 12 月 10 日的推荐，库存可能已经变了，再问一次更准。',
+  );
+  assert.equal(oldResultText(undefined, now), '');
 });

@@ -151,7 +151,7 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
     batches = db.scalars(
         select(InventoryBatch).where(InventoryBatch.user_id == user_id).order_by(InventoryBatch.id)
     ).all()
-    available, expiring = {}, {}
+    available, expiring, soonest = {}, {}, {}
     for batch in batches:
         if batch.archived or (batch.expires_on is not None and batch.expires_on < today):
             continue
@@ -162,6 +162,9 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             expiring[batch.ingredient_id] = (
                 expiring.get(batch.ingredient_id, Decimal(0)) + batch.quantity
             )
+            if batch.quantity > 0:
+                soonest[batch.ingredient_id] = min(
+                    soonest.get(batch.ingredient_id, batch.expires_on), batch.expires_on)
     recent = db.scalars(
         select(CookingRecord).where(
             CookingRecord.user_id == user_id,
@@ -307,6 +310,13 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
                 "score_weights": weights.model_dump(),
             }
         )
+        # Which food makes this dish worth cooking first, and when it expires.
+        due = sorted(({"ingredient_id": line["ingredient_id"], "name": line["name"],
+                       "expires_on": soonest[line["ingredient_id"]].isoformat()}
+                      for line in lines if line["ingredient_id"] in soonest),
+                     key=lambda row: (row["expires_on"], row["name"]))
+        if due:
+            candidates[-1]["expiring_ingredients"] = due
         # Keep the disabled/no-match response byte-for-byte compatible with older clients.
         if memory_score["points"]:
             candidates[-1]["memory_preference"] = memory_score

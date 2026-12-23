@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui';
+import AgentDishes from './AgentDishes';
 import { displayMessages } from './agentMessages';
 import { errorText } from './errorText';
 import { mealPreviewText } from './nutritionText';
@@ -27,11 +28,15 @@ export default function AgentPanel({
   api,
   token,
   onChanged,
+  onCook,
+  onAdd,
   hideEnergy = false,
 }: {
   api: API;
   token: string;
   onChanged: () => Promise<void>;
+  onCook: (candidate: any) => void;
+  onAdd: (candidate: any) => void;
   hideEnergy?: boolean;
 }) {
   const [sessions, setSessions] = useState<any[]>([]);
@@ -278,7 +283,7 @@ export default function AgentPanel({
             <p className="run-state">
               <span className="tag">{status[run.status]}</span>
             </p>
-            {displayMessages(run.messages, run.context_summary).map((m: any, i: number) => (
+            {displayMessages(run.messages, run.context_summary, run.result).map((m, i) => (
               <p
                 className={'chat-message ' + (m.role === 'user' ? 'from-user' : 'from-assistant')}
                 key={i}
@@ -289,9 +294,14 @@ export default function AgentPanel({
               </p>
             ))}
             {run.result?.error && <p role="alert">本次运行失败：{errorText(run.result.error)}</p>}
-            {run.result?.response_source && (
-              <p className="muted">推荐与下一步由本轮查询结果生成；库存变化后请重新查询。</p>
-            )}
+            <AgentDishes
+              key={run.id}
+              run={run}
+              busy={busy}
+              hideEnergy={hideEnergy}
+              onCook={onCook}
+              onAdd={onAdd}
+            />
             {run.events
               .filter((e: any) => e.result?.memory_suggestion)
               .map((e: any) => {
@@ -354,9 +364,6 @@ export default function AgentPanel({
                   <h4>
                     {e.step}. {e.tool} · {e.elapsed_ms} ms
                   </h4>
-                  <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                    {JSON.stringify(e.result, null, 2)}
-                  </pre>
                 </div>
               ))}
             </details>

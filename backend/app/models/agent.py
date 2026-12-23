@@ -35,6 +35,11 @@ class AgentRun(Base):
     event_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     lease: Mapped[str] = mapped_column(String(36), default="")
     lease_until: Mapped[int] = mapped_column(Integer, default=0)
+    # What answered and what it reported spending; empty and zero for a run that never asked.
+    model_name: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    prompt_version: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class ToolExecution(Base):

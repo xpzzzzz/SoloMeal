@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from app.core.config import Settings
 from app.services.agent import PROMPT_VERSION, SYSTEM, tools
 from app.services.agent_model import ChatModel, fingerprint
+from app.services.recommendation_response import SOURCE as RESPONSE_SOURCE
 from scripts.diagnose_purchase import source_hash
 from scripts.evaluate_agent import advance_run, isolated_client, request, save, seed, snapshot
 from scripts.evaluation_measurements import QUERY_TOOLS, WriteObserver
@@ -79,7 +80,7 @@ def check_turn(run, index):
             and missing == ({} if enabled else {"鸡蛋": Decimal(1)})
             and egg["can_cook_now"] is enabled and action["prepare_cooking"]["enabled"] is enabled
             and len(actions) == len(result["candidates"])
-            and final["response_source"] == "recommendation-response-v1"
+            and final["response_source"] == RESPONSE_SOURCE
             and final["source_step"] == event["step"]
             and isinstance(final["model_message"], str) and bool(final["model_message"])
             and run["messages"][-1]["content"] == final["message"])

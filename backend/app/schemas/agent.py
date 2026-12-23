@@ -31,6 +31,12 @@ class EmptyInput(Input):
     pass
 
 
+class LookupInput(Input):
+    """Read everything, or only what matches a name the user said."""
+
+    query: str | None = Field(default=None, min_length=1, max_length=40)
+
+
 class UndoInput(Input):
     cooking_id: UUID
 

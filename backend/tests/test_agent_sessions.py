@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from app.models.agent import AgentRun
 from app.services.agent import compact_context
+from app.services.model_view import for_model
 from test_agent import Scripted, call, step
 from test_identity import account, auth
 from test_planning import setup
@@ -138,13 +139,16 @@ def test_short_history_is_scoped_and_current_tool_results_survive(client):
     step(client, h, second["id"])
     sent = model.inputs[-1]
     tool_messages = [m for m in sent if m["role"] == "tool"]
-    assert len(tool_messages) == 1 and json.loads(tool_messages[0]["content"]) == current
+    # The model reads the short form of this turn's own result, never an earlier turn's.
+    seen = json.loads(tool_messages[0]["content"])
+    assert len(tool_messages) == 1 and seen == for_model("recommend_meal", current)
+    assert seen["constraints"]["servings"] == 3 and seen["candidates"][0]["servings"] == 3
     # JSON transport also receives only the current result, with its call paired.
     from app.services.tool_protocol import wire_messages
     wire = wire_messages(sent, [])
     results = [m for m in wire if m["role"] == "user" and '"kind": "tool_result"' in m["content"]]
     assert len(results) == 1
-    assert json.loads(json.loads(results[0]["content"])["result"]) == current
+    assert json.loads(json.loads(results[0]["content"])["result"]) == seen
     third = create(client, h, key="scoped-history-03", session_id=first["session_id"],
                    expected_session_version=2, message="时间改成15分钟").json()
     assert len(third["context_summary"]["excerpts"]) == 4

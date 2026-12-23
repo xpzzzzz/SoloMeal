@@ -24,6 +24,7 @@ function sameData(left: unknown, right: unknown): boolean {
 export function displayMessages(
   messages: Message[],
   summary?: { excerpts?: Message[] },
+  result?: { message?: string; reason?: string },
 ): { role: string; content: string }[] {
   let visible = messages;
   const first = messages[0];
@@ -42,7 +43,7 @@ export function displayMessages(
       /* Non-envelope user text must remain visible. */
     }
   }
-  return visible.filter(
+  const shown = visible.filter(
     (m): m is { role: string; content: string } =>
       ['user', 'assistant'].includes(m.role) &&
       !m.tool_calls &&
@@ -50,4 +51,10 @@ export function displayMessages(
       !!m.content &&
       !m.content.startsWith('用户已确认完成操作：{'),
   );
+  // This run's dishes are drawn as cards, so its answer shrinks to the sentence above them.
+  // Earlier turns keep the short list, which is all that is left of their cards.
+  const last = shown.at(-1);
+  if (result?.reason && last?.role === 'assistant' && last.content === result.message)
+    return [...shown.slice(0, -1), { ...last, content: result.reason }];
+  return shown;
 }

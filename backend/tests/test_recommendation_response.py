@@ -1,5 +1,6 @@
 from copy import deepcopy
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from app.services.recommendation_response import cooking_availability, render
@@ -29,8 +30,10 @@ def test_mixed_candidates_keep_actions_scoped_to_recipe(client):
     response = render(result)
     assert [a["prepare_cooking"]["enabled"] for a in response["next_actions"]] == [False, True]
     assert response["next_actions"][0]["recipe_id"] == blocked["recipe"]["id"]
-    assert "先购买缺料并确认入库" in response["message"]
-    assert "另一餐" in response["message"]
+    assert "先购买缺料并确认入库" in response["next_actions"][0]["prepare_cooking"]["message"]
+    assert response["cards"] == [blocked["recipe"]["id"], "other"]
+    assert "1. rice bowl · 20分钟 · 缺rice80克" in response["message"]
+    assert "2. 另一餐 · 20分钟 · 食材齐了" in response["message"]
 
 
 def test_wrong_model_followup_is_preserved_only_as_evidence_and_restore_is_stable(client):
@@ -46,7 +49,9 @@ def test_wrong_model_followup_is_preserved_only_as_evidence_and_restore_is_stabl
     assert result["result"]["source_step"] == 1
     assert result["messages"][-1]["content"] == result["result"]["message"]
     assert wrong not in result["messages"][-1]["content"]
-    assert "240.000克" in result["result"]["message"]
+    assert result["result"]["reason_source"] == "rules"
+    assert result["result"]["reason"] == "rice bowl还缺rice240克。"
+    assert result["result"]["cards"] == [rid]
     assert not result["result"]["next_actions"][0]["prepare_cooking"]["enabled"]
     assert client.get(f"/api/v1/agent/runs/{run_id}", headers=h).json() == result
     assert quantities(client, h) == before
@@ -83,33 +88,33 @@ def test_failed_new_query_never_reuses_successful_recommendation(client):
 def test_empty_candidates_and_latest_constraints(client):
     h, _, _ = setup(client)
     result = render(plan(client, h, {"max_minutes": 1, "servings": 2}))
-    assert result["next_actions"] == []
-    assert "没有符合当前条件" in result["message"]
-    assert "用时超过限制" in result["message"]
-    assert "2人份，用时上限1分钟" in result["message"]
+    assert result["next_actions"] == [] and result["cards"] == []
+    assert result["message"] == "没有符合条件的菜：1道超过用时上限。可以放宽时间，再问一次。"
 
 
 @pytest.mark.parametrize("age", [0, 31])
 def test_package_cost_and_source_are_preserved_without_inventing_stale_prices(client, age):
     h, item, _ = setup(client)
     observed = (date.today() - timedelta(days=age)).isoformat()
-    result = render(plan(client, h, {"servings": 3, "budget": "10", "quotes": [{
+    planned = plan(client, h, {"servings": 3, "budget": "10", "quotes": [{
         "ingredient_id": item, "package_quantity": "100", "package_price": "3",
-        "source": "测试报价", "observed_on": observed}]}))
-    assert "测试报价" in result["message"] and observed in result["message"]
+        "source": "测试报价", "observed_on": observed}]})
+    result = render(planned)
+    # The card reads the purchase from the planner's own row; the sentence only repeats it.
+    line = planned["candidates"][0]["shopping"][0]
+    assert line["source"] == "测试报价" and line["observed_on"] == observed
     assert not result["next_actions"][0]["prepare_cooking"]["enabled"]
     if age == 0:
-        assert "3包，共300" in result["message"] and "预计9" in result["message"]
+        assert line["packages"] == 3 and Decimal(line["estimated_cost"]) == 9
+        assert result["reason"] == "rice bowl还缺rice240克，买齐约9元。"
     else:
-        assert "报价过期" in result["message"] and "预计9" not in result["message"]
+        assert line["price_status"] == "stale" and line["estimated_cost"] is None
+        assert result["reason"] == "rice bowl还缺rice240克，还没有报价，不能保证在10元内。"
 
 
-def test_every_nutrition_target_has_a_label_in_the_reply():
+def test_every_nutrition_target_has_a_label():
     from app.schemas.nutrition import TARGET_KEYS
-    from app.services.recommendation_response import NUTRIENTS, nutrition_line
+    from app.services.recommendation_response import NUTRIENTS
 
     # A custom profile can make any target a minimum or a limit, energy included.
     assert set(TARGET_KEYS) <= set(NUTRIENTS)
-    line = nutrition_line({"fit": 0.5, "coverage": "1", "items": [
-        {"key": "energy_kcal", "kind": "min", "amount": "450", "share": "600", "ratio": "0.75"}]})
-    assert line == "营养（1份，估算）：能量约450千卡，补上这顿该补的75%。"

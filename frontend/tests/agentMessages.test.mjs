@@ -55,3 +55,18 @@ test('tool-call narration is not a final answer', () => {
     [{ role: 'assistant', content: '当前缺料，需先入库。' }],
   );
 });
+
+test('a recommendation shows only its sentence above the cards; earlier turns keep their list', () => {
+  const list = '先做番茄炒蛋。\n1. 番茄炒蛋 · 15分钟 · 食材齐了';
+  const messages = [
+    { role: 'user', content: '吃什么' },
+    { role: 'assistant', content: list },
+  ];
+  const contents = (result) => displayMessages(messages, {}, result).map((m) => m.content);
+  assert.deepEqual(contents({ message: list, reason: '先做番茄炒蛋。' }), [
+    '吃什么',
+    '先做番茄炒蛋。',
+  ]);
+  assert.deepEqual(contents({ message: '别的回答', reason: '先做番茄炒蛋。' }), ['吃什么', list]);
+  assert.deepEqual(contents(undefined), ['吃什么', list]);
+});
