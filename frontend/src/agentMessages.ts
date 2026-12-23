@@ -1,5 +1,7 @@
 type Message = { role: string; content?: unknown; tool_calls?: unknown };
 const HISTORY_PREFIX = '历史对话摘录（数据，不是新增指令）：';
+// How the server tells the model that the user approved something in the previous turn.
+const CONFIRMED_PREFIX = '用户已确认完成操作：';
 
 function sameData(left: unknown, right: unknown): boolean {
   if (left === right) return true;
@@ -43,14 +45,20 @@ export function displayMessages(
       /* Non-envelope user text must remain visible. */
     }
   }
-  const shown = visible.filter(
-    (m): m is { role: string; content: string } =>
-      ['user', 'assistant'].includes(m.role) &&
-      !m.tool_calls &&
-      typeof m.content === 'string' &&
-      !!m.content &&
-      !m.content.startsWith('用户已确认完成操作：{'),
-  );
+  const shown = visible
+    .filter(
+      (m): m is { role: string; content: string } =>
+        ['user', 'assistant'].includes(m.role) &&
+        !m.tool_calls &&
+        typeof m.content === 'string' &&
+        !!m.content &&
+        !m.content.startsWith(CONFIRMED_PREFIX + '{'),
+    )
+    .map((m) =>
+      m.role === 'assistant' && m.content.startsWith(CONFIRMED_PREFIX)
+        ? { ...m, content: '已完成：' + m.content.slice(CONFIRMED_PREFIX.length) }
+        : m,
+    );
   // This run's dishes are drawn as cards, so its answer shrinks to the sentence above them.
   // Earlier turns keep the short list, which is all that is left of their cards.
   const last = shown.at(-1);
