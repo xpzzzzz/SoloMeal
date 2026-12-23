@@ -39,7 +39,7 @@ function freePort() {
 // The scripted fixture is the only service these tests talk to: temporary SQLite, never a real model.
 export async function startFixture(
   modelDelay,
-  { receiptParser = false, recipeDiscovery = false, proactivityDemo = false } = {},
+  { receiptParser = false, recipeDiscovery = false, proactivityDemo = false, noModel = false } = {},
 ) {
   await assert.doesNotReject(
     access(path.join(FRONTEND, 'dist', 'index.html')),
@@ -62,6 +62,7 @@ export async function startFixture(
       ...(receiptParser ? ['--receipt-parser'] : []),
       ...(recipeDiscovery ? ['--recipe-discovery'] : []),
       ...(proactivityDemo ? ['--proactivity-demo'] : []),
+      ...(noModel ? ['--no-model'] : []),
     ],
     { cwd: path.join(ROOT, 'backend'), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
   );

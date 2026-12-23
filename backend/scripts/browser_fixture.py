@@ -8,6 +8,7 @@ request. Commands: 测试查询 / 测试入库 / 测试做饭 / 测试撤销.
 Use --model-delay 10 to interrupt the browser while a model step is still in flight.
 Add --receipt-parser or --recipe-discovery to script receipt vision or recipe candidates;
 both are clearly-labelled scripted responses and neither reaches a model.
+Use --no-model to see the app the way a deployment without a configured model shows it.
 """
 
 import argparse
@@ -52,6 +53,7 @@ def main():
     parser.add_argument("--recipe-discovery", action="store_true",
                         help="Enable a scripted recipe candidate generator, never a real model")
     parser.add_argument("--proactivity-demo", action="store_true", help="Enable isolated proactive UI fixtures")
+    parser.add_argument("--no-model", action="store_true", help="Leave the assistant without a model")
     options = parser.parse_args()
     if not 0 <= options.model_delay <= 30:
         parser.error("model-delay must be between 0 and 30")
@@ -222,7 +224,8 @@ def main():
                 return {"tool_calls": [{"id": "fixture-call", "type": "function",
                     "function": {"name": name, "arguments": json.dumps(args)}}]}
 
-        app.state.agent_model = FixtureModel()
+        if not options.no_model:
+            app.state.agent_model = FixtureModel()
 
         @app.get("/", response_class=HTMLResponse)
         def page():

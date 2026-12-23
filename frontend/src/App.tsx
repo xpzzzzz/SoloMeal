@@ -374,6 +374,18 @@ export default function App() {
   useEffect(() => {
     if (token) void perform(refresh);
   }, [token]);
+  // Without a model nothing can answer, so the assistant is offered only once the server has one.
+  const [assistant, setAssistant] = useState<'unknown' | 'on' | 'off'>('unknown');
+  useEffect(() => {
+    if (!token) return;
+    void api('/agent/capabilities').then(
+      (c) => setAssistant(c.model_enabled ? 'on' : 'off'),
+      (e) => {
+        // Not knowing is not "off": the assistant itself then says what went wrong.
+        if (!(e instanceof SessionChangedError)) setAssistant('on');
+      },
+    );
+  }, [token]);
   useEffect(() => {
     if (!token) return;
     const sync = () => {
@@ -503,16 +515,18 @@ export default function App() {
             );
           })}
         </nav>
-        <button
-          aria-label="一人食助手"
-          className={'assistant-launch ' + (tab === 'agent' ? 'active' : '')}
-          onClick={() => openPage('agent')}
-        >
-          <Icon name="agent" />
-          <span>
-            一人食助手<small>把下一餐交给灵感</small>
-          </span>
-        </button>
+        {assistant === 'on' && (
+          <button
+            aria-label="一人食助手"
+            className={'assistant-launch ' + (tab === 'agent' ? 'active' : '')}
+            onClick={() => openPage('agent')}
+          >
+            <Icon name="agent" />
+            <span>
+              一人食助手<small>把下一餐交给灵感</small>
+            </span>
+          </button>
+        )}
         <div className="aside-bottom">
           <nav aria-label="厨房工具">
             <button
@@ -726,7 +740,13 @@ export default function App() {
             favorite={favoriteCandidate}
           />
         )}
-        {tab === 'agent' && (
+        {tab === 'agent' && assistant === 'off' && (
+          <section className="panel">
+            <h2>助手还没开通</h2>
+            <p>在服务器上配置好模型的地址、名称和密钥后，这里就能对话。</p>
+          </section>
+        )}
+        {tab === 'agent' && assistant === 'on' && (
           <AgentPanel
             api={api}
             token={token}

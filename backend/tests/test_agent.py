@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from app.core.clock import shanghai_today
 from app.core.errors import AppError
+from pydantic import SecretStr
 from test_food import stock
 from test_identity import account, auth
 from test_planning import setup
@@ -29,6 +30,25 @@ def call(name, args):
             }
         ]
     }
+
+
+def test_capabilities_say_whether_a_model_can_answer(client):
+    h, *_ = setup(client)
+
+    def enabled():
+        return client.get("/api/v1/agent/capabilities", headers=h).json()
+
+    assert enabled() == {"model_enabled": False}
+    settings = client.app.state.settings
+    settings.model_name, settings.model_api_key = "configured-in-tests", SecretStr("not-a-real-key")
+    assert enabled() == {"model_enabled": False}, "the switch itself is still off"
+    settings.agent_enabled = True
+    assert enabled() == {"model_enabled": True}
+    settings.model_api_key = SecretStr("")
+    assert enabled() == {"model_enabled": False}
+    client.app.state.agent_model = Scripted()
+    assert enabled() == {"model_enabled": True}
+    assert client.get("/api/v1/agent/capabilities").status_code == 401
 
 
 def create(client, h):
