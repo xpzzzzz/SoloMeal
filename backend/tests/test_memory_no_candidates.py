@@ -1,9 +1,9 @@
 import json
-from datetime import date
 from uuid import uuid4
 
 import httpx
 import pytest
+from app.core.clock import shanghai_today
 from app.core.config import Settings
 from app.models.agent import AgentRun
 from app.models.food import Operation, Recipe
@@ -64,7 +64,7 @@ def test_no_candidates_skips_http_and_matches_eager_baseline(client, case):
         'time': {'max_minutes': 10},
         'equipment': {'equipment': []},
         'budget': {'budget': '0', 'quotes': [{'ingredient_id': item, 'package_quantity': '10',
-            'package_price': '1', 'source': 'test', 'observed_on': date.today().isoformat()}]},
+            'package_price': '1', 'source': 'test', 'observed_on': shanghai_today().isoformat()}]},
     }
     body = bodies[case]
     before = old_planner_result(client, user, body)
@@ -179,7 +179,7 @@ def test_invalid_and_foreign_quotes_still_rejected_without_remote_request(client
     _, other_token = account(client, 'quote_foreign')
     other_headers = auth(other_token)
     quote = {'ingredient_id': item, 'package_quantity': '1', 'package_price': '1',
-             'source': 'test', 'observed_on': date.today().isoformat()}
+             'source': 'test', 'observed_on': shanghai_today().isoformat()}
     assert client.post('/api/v1/recommendations', headers=other_headers, json={'quotes': [quote]}).status_code == 404
     assert calls == []
 

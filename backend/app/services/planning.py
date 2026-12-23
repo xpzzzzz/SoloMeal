@@ -1,10 +1,11 @@
 """Read-only single-meal planner. Estimates never reserve or mutate inventory."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import ROUND_CEILING, Decimal
 
 from sqlalchemy import select
 
+from ..core.clock import day_start, shanghai_today
 from ..models.food import CookingRecord, Ingredient, IngredientAlias, InventoryBatch, Recipe
 from ..models.identity import UserPreference
 from ..models.shopping import SavedQuote
@@ -101,7 +102,7 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
     from . import nutrition_fit
 
     body = freeze_quotes(db, user_id, body)
-    today = date.today()
+    today = shanghai_today()
     preferences = db.get(UserPreference, user_id)
     servings = body.servings or preferences.default_servings
     minutes = body.max_minutes or preferences.max_minutes
@@ -169,7 +170,7 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
         select(CookingRecord).where(
             CookingRecord.user_id == user_id,
             CookingRecord.status == "completed",
-            CookingRecord.created_at >= today - timedelta(days=7),
+            CookingRecord.created_at >= day_start(today - timedelta(days=7)),
         )
     ).all()
     repeats = {}
@@ -401,9 +402,10 @@ def estimate_purchase(db, user_id, body):
         select(SavedQuote).where(SavedQuote.user_id == user_id,
                                  SavedQuote.ingredient_id == ingredient.id)
     )
-    fields, subtotal = purchase_fields(needed, quote, date.today())
+    today = shanghai_today()
+    fields, subtotal = purchase_fields(needed, quote, today)
     return {
-        "as_of": date.today().isoformat(),
+        "as_of": today.isoformat(),
         "ingredient": {"id": ingredient.id, "name": ingredient.name, "unit": ingredient.unit},
         "requested_quantity": str(body.quantity),
         "requested_unit": body.unit,

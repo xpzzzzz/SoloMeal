@@ -5,13 +5,14 @@ import hashlib
 import json
 import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.core.clock import shanghai_today
 from app.core.config import Settings
 from app.models.food import Ingredient
 from app.services.agent import PROMPT_VERSION, SYSTEM, dispatch, tools
@@ -182,7 +183,7 @@ def registration(protocol, settings):
 
     return {"version": "purchase-contract-registration-v2", "protocol": protocol,
             "protocol_sha256": PROTOCOL_SHA256, "protocol_content_sha256": fingerprint(protocol),
-            "source_sha256": source_hash(), "fixture_date": date.today().isoformat(),
+            "source_sha256": source_hash(), "fixture_date": shanghai_today().isoformat(),
             "prompt_version": PROMPT_VERSION, "system_sha256": fingerprint(SYSTEM),
             "tools_sha256": fingerprint(tools()), "direct_prompt_version": DIRECT_VERSION,
             "direct_system_sha256": fingerprint(DIRECT_SYSTEM),

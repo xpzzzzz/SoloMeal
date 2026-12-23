@@ -9,12 +9,13 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from ..core.clock import shanghai_now
 from ..core.errors import AppError
 from ..models.food import utcnow
 from ..models.nutrition import MealLog, NutritionProfile
 from ..schemas.nutrition import FOOD_GROUP_TARGETS, TARGET_KEYS
 from .food import run_operation
-from .meals import leftovers, meal_view, measure_logs, shanghai_now
+from .meals import leftovers, meal_view, measure_logs
 from .nutrition import _text, summarize, summary_view
 
 COVERAGE_THRESHOLD = Decimal("0.8")

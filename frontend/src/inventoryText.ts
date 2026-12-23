@@ -103,23 +103,23 @@ export function locationFor(
   return last ? last.location : guessLocation(item.name, item.is_staple);
 }
 
-// Whole calendar days from today to a YYYY-MM-DD date; negative once it has passed.
-export function daysUntil(date: string | null, today: Date = new Date()): number | null {
+// Whole calendar days from today to a YYYY-MM-DD date; negative once it has passed. Today is the
+// day in China, as on the server, whatever zone this device is set to.
+export function daysUntil(date: string | null, now: Date = new Date()): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
   if (!match) return null;
-  const end = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  return Math.round((end - start) / 86_400_000);
+  const end = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000;
+  return end - Math.floor((now.getTime() + 8 * 3600_000) / 86_400_000);
 }
 
 // A stock tile carries a date only when it needs attention; a fresh batch shows just its amount.
 export function stockTag(
   batch: { expires_on: string | null; expiry_status: string },
-  today: Date = new Date(),
+  now: Date = new Date(),
 ): string | null {
   if (batch.expiry_status === 'expired') return '已到期';
   if (batch.expiry_status !== 'expiring_soon') return null;
-  const days = daysUntil(batch.expires_on, today);
+  const days = daysUntil(batch.expires_on, now);
   if (days === null) return '快到期';
   if (days <= 0) return '今天到期';
   if (days === 1) return '明天到期';

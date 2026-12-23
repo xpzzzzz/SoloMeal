@@ -5,10 +5,11 @@ recommendation block calls the existing planner, and the other three only projec
 rows the owning endpoints already expose.
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import timedelta
 
 from sqlalchemy import func, select
 
+from ..core.clock import shanghai_day, shanghai_today
 from ..core.errors import AppError
 from ..models.food import CookingRecord, Ingredient, InventoryBatch
 from ..models.shopping import ShoppingList
@@ -21,19 +22,7 @@ ATTENTION_LIMIT = 5
 SHOPPING_LIMIT = 3
 RECENT_LIMIT = 5
 SECTIONS = ("attention", "recommendations", "shopping", "recent")
-# Asia/Shanghai has no DST, so a fixed offset keeps the display rule portable on
-# hosts without the optional IANA tzdata package (the same call personalization makes).
-SHANGHAI = timezone(timedelta(hours=8))
 HOME_SECTION_FAILED = "HOME_SECTION_FAILED"
-
-
-def utc_today(now: datetime) -> date:
-    return now.astimezone(timezone.utc).date()
-
-
-def shanghai_day(value: datetime) -> date:
-    naive = value.tzinfo is None
-    return (value.replace(tzinfo=timezone.utc) if naive else value).astimezone(SHANGHAI).date()
 
 
 def _batch_conditions():
@@ -186,13 +175,11 @@ def _nutrition(db, user_id):
     return home_section(db, user_id)
 
 
-def _meta(now: datetime) -> dict:
-    today = utc_today(now)
-    # Validity is UTC; the page names the day the user is living through, which is
-    # the same calendar day for every Asia/Shanghai viewer.
+def _meta(today) -> dict:
+    # What the rules count from and what the page shows is one day; both names stay in the contract.
     return {
         "as_of": today.isoformat(),
-        "display_date": shanghai_day(now).isoformat(),
+        "display_date": today.isoformat(),
         "timezone": "Asia/Shanghai",
     }
 
@@ -220,8 +207,7 @@ def _nutrition_enabled(db, user_id):
 
 def build(db, user_id, names=SECTIONS):
     """One envelope per block: a failure is reported in that block, never as a blank page."""
-    now = datetime.now(timezone.utc)
-    today = utc_today(now)
+    today = shanghai_today()
     if names == SECTIONS and _nutrition_enabled(db, user_id):
         # The nutrition block only appears once the user turns nutrition on.
         names = (*SECTIONS, "nutrition")
@@ -236,12 +222,12 @@ def build(db, user_id, names=SECTIONS):
                 "status": "error",
                 "error": {"code": HOME_SECTION_FAILED, "message": type(exc).__name__},
             }
-    return {**_meta(now), "sections": sections}
+    return {**_meta(today), "sections": sections}
 
 
 def build_section(db, user_id, name):
     if name not in BUILDERS:
         return None
-    now = datetime.now(timezone.utc)
-    section = build(db, user_id, (name,))["sections"][name]
-    return {**_meta(now), "section": name, **section}
+    envelope = build(db, user_id, (name,))
+    section = envelope.pop("sections")[name]
+    return {**envelope, "section": name, **section}

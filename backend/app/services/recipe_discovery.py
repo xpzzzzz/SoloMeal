@@ -16,6 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from sqlalchemy import or_, select
 
+from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.discovery import RecipeDiscoveryBatch, RecipeDraft
 from ..models.food import Ingredient, IngredientAlias, InventoryBatch, Recipe, utcnow
@@ -187,7 +188,7 @@ def inventory_context(db, user_id):
     archived or empty batch never enters the context, and what remains is summed per
     ingredient instead of only the first batch of each.
     """
-    today = date.today()
+    today = shanghai_today()
     rows = db.execute(
         select(Ingredient, InventoryBatch)
         .join(InventoryBatch, InventoryBatch.ingredient_id == Ingredient.id)

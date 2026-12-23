@@ -1,10 +1,10 @@
-from datetime import date
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
 
+from ..core.clock import shanghai_today
 from .food import BatchInput, Input, VersionInput
 from .planning import PriceQuote
 
@@ -15,7 +15,7 @@ class SaveQuoteInput(PriceQuote):
 
     @model_validator(mode="after")
     def valid_date(self):
-        if self.observed_on > date.today():
+        if self.observed_on > shanghai_today():
             raise ValueError("Price date cannot be in the future")
         return self
 

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
+from ..core.clock import shanghai_day
 from ..core.errors import AppError
 from ..models.food import InventoryBatch, Recipe
 from ..models.identity import User
@@ -12,7 +13,6 @@ from ..models.nutrition import NutritionProfile
 from ..models.proactivity import ProactiveItem, ProactiveSetting
 from ..models.shopping import ShoppingList
 from .food import run_operation
-from .home import shanghai_day
 from .proactivity import DecisionContext, _utc, build_action, collect, select_signals
 
 # M1 plan section 5: three consecutive dismissals suppress the kind for seven days.

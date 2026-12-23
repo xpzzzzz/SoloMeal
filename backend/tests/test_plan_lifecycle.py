@@ -1,8 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
+from app.core import clock
+from app.core.clock import shanghai_today
 from test_food import stock
 from test_identity import account, auth
 from test_planning import plan, setup
@@ -46,10 +48,10 @@ def test_cancel_history_owner_replay_and_terminal(client):
 
 def test_scoring_weights_and_snapshot(client):
     h, item, rid = setup(client)
-    stock(client, h, item, "40", expires=date.today().isoformat())
+    stock(client, h, item, "40", expires=shanghai_today().isoformat())
     weights = {"inventory": 20, "expiry": 30, "repetition": 5, "purchase_cost": 2}
     quote = {"ingredient_id": item, "package_quantity": "50", "package_price": "3",
-             "source": "test", "observed_on": date.today().isoformat()}
+             "source": "test", "observed_on": shanghai_today().isoformat()}
     body = {"score_weights": weights, "quotes": [quote]}
     result = plan(client, h, body)
     candidate = result["candidates"][0]
@@ -67,19 +69,11 @@ def test_scoring_weights_and_snapshot(client):
 
 
 def test_confirmation_after_date_rollover(client, monkeypatch):
-    from app.services import plans
-
     h, item, rid = setup(client)
     stock(client, h, item)
     p = create(client, h, rid)
-    tomorrow = date.today() + timedelta(days=1)
-
-    class NextDate(date):
-        @classmethod
-        def today(cls):
-            return tomorrow
-
-    monkeypatch.setattr(plans, "date", NextDate)
+    tomorrow = clock.utc_now() + timedelta(days=1)
+    monkeypatch.setattr(clock, "utc_now", lambda: tomorrow)
     result = confirm(client, h, p)
     assert result.status_code == 409 and result.json()["error"]["code"] == "PLAN_STALE"
     assert client.get("/api/v1/cooking", headers=h).json() == []

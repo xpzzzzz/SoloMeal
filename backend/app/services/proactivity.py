@@ -6,9 +6,9 @@ from decimal import ROUND_HALF_UP
 
 from sqlalchemy import select
 
+from ..core.clock import SHANGHAI, shanghai_day
 from ..models.food import Ingredient, InventoryBatch, Recipe, RecipeIngredient
 from ..models.shopping import ShoppingList
-from .home import SHANGHAI, shanghai_day
 from .quantities import format_quantity
 
 # M1 plan section 5: only today/tomorrow and drafts at least 48 hours old.

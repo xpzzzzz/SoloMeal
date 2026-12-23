@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from ..core.clock import shanghai_day
 from ..models.proactivity import ProactiveSetting
 from ..schemas.proactivity import (
     AcceptInput,
@@ -18,7 +19,6 @@ from ..schemas.proactivity import (
 )
 from ..services import proactivity_store
 from ..services.food import run_operation
-from ..services.home import shanghai_day
 from .food import Key
 from .routes import get_db, get_identity
 

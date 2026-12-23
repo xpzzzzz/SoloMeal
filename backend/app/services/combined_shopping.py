@@ -1,12 +1,12 @@
 """Read-only combined demand; creation rechecks it under the owner mutation lock."""
 import hashlib
 import json
-from datetime import datetime, timezone
 from decimal import Decimal
 
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.food import InventoryBatch
 from ..models.shopping import SavedQuote, ShoppingList
@@ -17,7 +17,7 @@ from .quantities import required_quantities, selected_lines
 
 
 def preview(db, user_id, body):
-    today = datetime.now(timezone.utc).date()
+    today = shanghai_today()
     demand, contributions, ingredients, recipes = {}, {}, {}, []
     for choice in sorted(body.recipes, key=lambda r: str(r.recipe_id)):
         recipe = food.recipe_view(db, user_id, choice.recipe_id)

@@ -20,10 +20,9 @@ const venvPython = path.join(
 const PYTHON = process.env.SOLOMEAL_PYTHON || (existsSync(venvPython) ? venvPython : 'python');
 const FIXTURE = path.join(ROOT, 'backend', 'scripts', 'browser_fixture.py');
 
+// The kitchen's day, as the server counts it: China's, not this machine's.
 export function testDate(days = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return new Date(Date.now() + 8 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 }
 
 function freePort() {

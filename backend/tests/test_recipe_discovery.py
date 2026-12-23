@@ -1,9 +1,10 @@
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import httpx
 import pytest
+from app.core.clock import shanghai_today
 from app.models.discovery import RecipeDiscoveryBatch
 from app.models.food import Ingredient, InventoryBatch, InventoryEvent, Recipe
 from app.services import food
@@ -607,7 +608,7 @@ def test_a_draft_quantity_stops_where_the_recipe_field_ends(client):
 
 def test_inventory_context_sums_the_batches_a_meal_can_actually_use(client):
     headers, provider = setup(client, "discovery_context")
-    today = date.today()
+    today = shanghai_today()
     rice = create_ingredient(client, headers, "上下文大米", "g")
     greens = create_ingredient(client, headers, "上下文青菜", "g")
     canned = create_ingredient(client, headers, "上下文罐头", "g")

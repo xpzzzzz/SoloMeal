@@ -36,7 +36,7 @@ test('the place used last time for the same ingredient wins over the guess', () 
 
 test('a stock tile shows a date only when it needs attention', async () => {
   const { stockTag, daysUntil } = await import('../.test-build/inventoryText.js');
-  const today = new Date(2026, 11, 22, 23, 30);
+  const today = new Date('2026-12-22T12:00:00Z');
   assert.equal(daysUntil('2026-12-23', today), 1);
   assert.equal(daysUntil('2026-12-20', today), -2);
   assert.equal(daysUntil('2027-01-01', today), 10, '跨年按日历天数算');
@@ -60,6 +60,14 @@ test('a stock tile shows a date only when it needs attention', async () => {
     '日期充足不打标签',
   );
   assert.equal(stockTag({ expires_on: null, expiry_status: 'unknown' }, today), null);
+});
+
+test('the days left are counted from the day in China, as on the server', async () => {
+  const { stockTag, daysUntil } = await import('../.test-build/inventoryText.js');
+  const milk = { expires_on: '2026-12-23', expiry_status: 'expiring_soon' };
+  assert.equal(stockTag(milk, new Date('2026-12-22T15:59:00Z')), '明天到期', '北京时间 23:59');
+  assert.equal(stockTag(milk, new Date('2026-12-22T16:00:00Z')), '今天到期', '北京时间刚过零点');
+  assert.equal(daysUntil('2026-12-22', new Date('2026-12-22T23:30:00Z')), -1, '第二天早上 7 点半');
 });
 
 test('a stored English default place reads as the form names it', async () => {

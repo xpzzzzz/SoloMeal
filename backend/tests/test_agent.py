@@ -1,6 +1,7 @@
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 
+from app.core.clock import shanghai_today
 from app.core.errors import AppError
 from test_food import stock
 from test_identity import account, auth
@@ -71,7 +72,7 @@ def test_tool_loop_persistence_and_isolation(client):
 
 def test_inventory_expiry_survives_the_tool_boundary(client):
     h, item, _ = setup(client)
-    expires = (date.today() + timedelta(days=3)).isoformat()
+    expires = (shanghai_today() + timedelta(days=3)).isoformat()
     batch = stock(client, h, item, key="stock-expiry-01", expires=expires)
     client.app.state.agent_model = Scripted(
         call("get_inventory", {}), {"content": "已查询库存，请选择菜谱。"}

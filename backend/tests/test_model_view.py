@@ -1,10 +1,11 @@
 """What the model reads of a tool result, and that a full kitchen no longer stops the assistant."""
 
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from app.core.clock import shanghai_today
 from app.models.agent import AgentRun
 from app.models.food import InventoryBatch
 from app.schemas.food import IngredientInput, RecipeInput
@@ -167,7 +168,7 @@ def test_text_alone_over_the_limit_still_stops_the_run(client):
 def test_recommendation_view_repeats_the_planners_facts_and_names_what_was_left_out(client):
     h, item, rid = setup(client)
     egg = create_ingredient(client, h, "鸡蛋")
-    soon = (date.today() + timedelta(days=1)).isoformat()
+    soon = (shanghai_today() + timedelta(days=1)).isoformat()
     stock(client, h, item, qty="100", expires=soon)
     user = None
     with client.app.state.sessions() as db:
@@ -181,7 +182,7 @@ def test_recommendation_view_repeats_the_planners_facts_and_names_what_was_left_
             ingredients=[{"ingredient_id": item, "quantity": "80", "unit": "g"}]))
     quote = client.post("/api/v1/quotes", headers={**h, "Idempotency-Key": "view-quote-01"}, json={
         "ingredient_id": egg, "package_quantity": "10", "package_price": "9.90", "source": "菜场",
-        "observed_on": date.today().isoformat(), "expected_version": 0})
+        "observed_on": shanghai_today().isoformat(), "expected_version": 0})
     assert quote.status_code == 200, quote.text
     model = Recording(call("recommend_meal", {}), {"content": "好的"})
     client.app.state.agent_model = model
@@ -230,7 +231,7 @@ def test_a_dish_the_user_names_is_detailed_even_when_it_ranks_low(client):
 def test_inventory_view_totals_usable_stock_and_puts_the_soonest_first(client):
     h, item, _ = setup(client)
     egg = create_ingredient(client, h, "鸡蛋")
-    today = date.today()
+    today = shanghai_today()
     stock(client, h, item, qty="100", key="view-batch-1")
     stock(client, h, item, qty="50.5", key="view-batch-2", expires=(today + timedelta(days=2)).isoformat())
     stock(client, h, item, qty="30", key="view-batch-3", expires=(today - timedelta(days=1)).isoformat())

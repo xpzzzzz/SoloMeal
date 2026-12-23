@@ -1,7 +1,6 @@
-from datetime import date
-
 from sqlalchemy import select
 
+from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.food import InventoryBatch
 from ..models.identity import UserPreference
@@ -21,7 +20,7 @@ def state(db, user_id, recipe, time_estimate):
     ).all()
     preference = db.get(UserPreference, user_id, populate_existing=True)
     return {
-        "date": date.today().isoformat(),
+        "date": shanghai_today().isoformat(),
         "batches": [
             {
                 "id": b.id,

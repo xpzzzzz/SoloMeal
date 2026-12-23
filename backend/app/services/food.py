@@ -7,6 +7,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
+from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.food import (
     CookingConsumption,
@@ -153,7 +154,7 @@ def resolve(db, user_id, name):
 
 
 def batch_view(batch, item):
-    today = date.today()
+    today = shanghai_today()
     expiry = (
         "unknown"
         if batch.expires_on is None
@@ -528,7 +529,7 @@ def cook(db, user_id, key, body, *, operation=None):
             .with_for_update()
         ).all()
         usable = sorted(
-            [b for b in batches if not b.archived and (b.expires_on is None or b.expires_on >= date.today())],
+            [b for b in batches if not b.archived and (b.expires_on is None or b.expires_on >= shanghai_today())],
             key=lambda b: (b.expires_on or date.max, b.created_at, b.id),
         )
         consumption = []

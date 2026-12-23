@@ -1,8 +1,9 @@
 from copy import deepcopy
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from app.core.clock import shanghai_today
 from app.services.recommendation_response import cooking_availability, render
 from test_agent import Scripted, call, create, step
 from test_food import quantities, stock
@@ -95,7 +96,7 @@ def test_empty_candidates_and_latest_constraints(client):
 @pytest.mark.parametrize("age", [0, 31])
 def test_package_cost_and_source_are_preserved_without_inventing_stale_prices(client, age):
     h, item, _ = setup(client)
-    observed = (date.today() - timedelta(days=age)).isoformat()
+    observed = (shanghai_today() - timedelta(days=age)).isoformat()
     planned = plan(client, h, {"servings": 3, "budget": "10", "quotes": [{
         "ingredient_id": item, "package_quantity": "100", "package_price": "3",
         "source": "测试报价", "observed_on": observed}]})
