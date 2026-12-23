@@ -86,7 +86,8 @@ def because(row, recipe, conditions):
     texts = {
         "TIME_LIMIT": (f"要{minutes}分钟，超过{conditions['max_minutes']}分钟的上限" if minutes else "超过用时上限"),
         "MISSING_EQUIPMENT": "缺厨具" + "、".join(row.get("missing_equipment", [])),
-        "EXCLUDED_INGREDIENT": f"含有不吃的{'、'.join(row.get('excluded_ingredients', [])) or '食材'}，忌口在厨房偏好里改",
+        "EXCLUDED_INGREDIENT": f"含有不吃的{'、'.join(row.get('excluded_ingredients', [])) or '食材'}"
+                               + ("，忌口在厨房偏好里改" if row.get("saved_exclusion") else ""),
         "BUDGET_EXCEEDED": f"买齐要{plain(row['known_purchase_cost'])}元，超出预算"
                            if row.get("known_purchase_cost") else "超出预算",
     }
@@ -127,7 +128,9 @@ def _cost(result, candidate):
     if candidate["price_complete"] and Decimal(candidate["known_purchase_cost"]) > 0:
         return f"，买齐约{plain(candidate['known_purchase_cost'])}元"
     if candidate["budget_status"] == "unknown":
-        return f"，还没有报价，不能保证在{plain(result['constraints']['budget'])}元内"
+        stale = all(line["price_status"] != "unknown" for line in candidate["shopping"])
+        return (f"，{'报价已经过期' if stale else '还没有报价'}，"
+                f"不能保证在{plain(result['constraints']['budget'])}元内")
     return ""
 
 

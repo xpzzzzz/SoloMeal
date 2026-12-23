@@ -204,4 +204,5 @@ def _batch(food, entry, said, today):
 class PastDate(AppError):
     def __init__(self, given: date, today: date):
         super().__init__(422, "EXPIRY_IN_PAST", "The expiry date has already passed")
-        self.given, self.today = given, today
+        self.why = (f"到期日{given}已经过去，今天是{today}。对照用户的原话重新换算再试；"
+                    "用户说的就是这一天时，先问是不是说错了。")

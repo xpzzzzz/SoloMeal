@@ -228,8 +228,9 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
     if name in NUTRITION_TOOLS and not nutrition_report.enabled(db, user_id):
         return {"error": {"code": "NUTRITION_DISABLED", "why": agent_tools.WHY["NUTRITION_DISABLED"]}}, None
     schema, note = SCHEMAS[name], None
+    in_words = agent_tools.in_words(name, args)
     try:
-        if agent_tools.in_words(name, args):
+        if in_words:
             schema = agent_tools.TOOLS[name][0]
             args, note = agent_tools.resolve(db, user_id, name, args, conditions=constraints or {}, said=said,
                                              records=records, today=date.today())
@@ -254,7 +255,7 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
             return {"memory_suggestion": body.model_dump(exclude={"source_quote"}),
                     "message": "请在页面核对并确认；尚未保存。"}, None
         if name in agent_actions.SCHEMAS:
-            pending = agent_actions.preview(db, user_id, name, body, constraints)
+            pending = agent_actions.preview(db, user_id, name, body)
             if note:  # What the user has to know besides: other foods of the same request.
                 pending["preview"]["note"] = note
             return {"requires_confirmation": True, "preview": pending["preview"]}, pending
@@ -309,19 +310,11 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
                          for part in error["loc"]],
             "type": error["type"],
         } for error in exc.errors(include_input=False, include_url=False)[:10]]
-        error = {"code": "INVALID_TOOL_ARGUMENTS", "fields": fields, "why": agent_tools.invalid(fields)}
-        recovery = _id_recovery(name, fields) if schema is SCHEMAS[name] else None
-        if recovery:
-            error["recovery"] = recovery
-        return {"error": error}, None
+        by_id = name in agent_tools.WORDED and not in_words
+        return {"error": {"code": "INVALID_TOOL_ARGUMENTS", "fields": fields, "why":
+                          agent_tools.WHY["NOT_FOUND"] if by_id else agent_tools.invalid(fields)}}, None
     except AppError as exc:
-        error = {"code": exc.code, "message": exc.message, "why": agent_tools.why(exc)}
-        if exc.code == "NOT_FOUND":
-            source = args.get("source") if isinstance(args, dict) else None
-            recovery = _id_recovery(name, source_type=source.get("type") if isinstance(source, dict) else None)
-            if recovery:
-                error["recovery"] = recovery
-        return {"error": error}, None
+        return {"error": {"code": exc.code, "message": exc.message, "why": agent_tools.why(exc)}}, None
 
 
 def inventory(db, user_id, query=None):
@@ -394,39 +387,6 @@ def nutrition_status(db, user_id):
         "this_meal": nutrition_fit.gap_view(gap) if gap is not None else None,
         "advisory_only": True,
     }
-
-
-def _id_recovery(name, fields=None, source_type=None):
-    """Expose read-only lookup routes, never resolve an untrusted ID into a write."""
-    routes = {
-        "prepare_inventory": ("ingredient_id", "get_inventory", "ingredients"),
-        "prepare_cooking": ("recipe_id", "list_recipes", "recipes"),
-        "prepare_undo": ("cooking_id", "get_cooking_history", "records"),
-        "propose_plan": ("recipe_id", "list_recipes", "recipes"),
-        "estimate_purchase": ("ingredient_id", "get_inventory", "ingredients"),
-    }
-    if name == "prepare_meal_log":
-        # The kind of meal decides where its id is looked up. A reference food is found by name
-        # with search_foods instead, which needs the user's words rather than empty arguments.
-        by_type = {"inventory": ("ingredient_id", "get_inventory", "ingredients"),
-                   "cooking": ("cooking_id", "get_cooking_history", "records")}
-        if fields is not None:
-            named = {e["location"][-1] for e in fields if e["location"]}
-            source_type = next((kind for kind, route in by_type.items() if route[0] in named), None)
-        if source_type in by_type:
-            routes[name] = by_type[source_type]
-    route = routes.get(name)
-    if route is None:
-        return None
-    field, tool, collection = route
-    if fields is not None and not any(
-        e["location"] and e["location"][-1] == field
-        and (e["type"].startswith("uuid") or e["type"] == "missing") for e in fields
-    ):
-        return None
-    return {"tool": tool, "arguments": {}, "collection": collection, "id_field": field,
-            "message": "先只读查询并按用户目标核对，唯一匹配后使用返回的id重试；"
-                       "多个匹配或查不到才澄清，不猜ID、不索取内部UUID。数量/单位仍须来自用户，写入仍须确认。"}
 
 
 def ruled_out(db, user_id, result):
@@ -666,7 +626,8 @@ def _hold_back(db, run, code, why, text=""):
 def _finish(db, run, messages, events, said, text):
     """Show the answer, unless it has to be corrected first."""
     done = [event for event in events if event.tool != ANSWER and "error" not in event.result]
-    problem = answer_gate.problem(text, looked_up=bool(done), said=said, confirmed=any(
+    known = [*said, model_view.settled(_conditions(run.constraints))]  # Conditions may come from the page.
+    problem = answer_gate.problem(text, looked_up=bool(done), said=known, confirmed=any(
         str(m.get("content") or "").startswith(CONFIRMED)
         for m in [*(run.context_summary or {}).get("excerpts", []), *messages]))
     if problem and _may_correct(run, events, problem.code):

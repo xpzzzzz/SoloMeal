@@ -289,9 +289,19 @@ def verify(kitchens, question):
     problems = [f"{question['id']} 标准答案没通过：{f}" for f in reference["findings"]]
     for wrong in question["wrong"]:
         result = attempt(kitchens, question, lambda kitchen: Scripted(wrong["turns"], kitchen))
-        if result["passed"]:
+        if result["passed"] and not wrong_as_written(kitchens, question, result):
             problems.append(f"{question['id']} 错误答案「{wrong['why']}」被判为通过")
     return problems
+
+
+def wrong_as_written(kitchens, question, trial):
+    """Whether the rules reject the model's own words. The assistant may have put a wrong answer right
+    before the user saw it: that trial is a pass, and still no proof that the rules catch the mistake."""
+    trial = json.loads(json.dumps(trial))
+    for turn in trial["turns"]:
+        turn["seen"]["answer"] = turn["model_message"] or turn["seen"]["answer"]
+    with kitchens.open(question["kitchen"]) as kitchen:
+        return bool(regrade(kitchen, question, trial))
 
 
 def run(args):

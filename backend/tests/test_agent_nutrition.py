@@ -134,7 +134,7 @@ def test_eating_from_inventory_rechecks_stock_at_confirmation(client):
         "source": {"type": "inventory", "ingredient_id": "00000000-0000-0000-0000-000000000000",
                    "quantity": "1", "unit": "ml"}})
     error = unknown["events"][0]["result"]["error"]
-    assert error["code"] == "NOT_FOUND" and error["recovery"]["tool"] == "get_inventory"
+    assert error["code"] == "NOT_FOUND" and "填名字" in error["why"]
 
     rid, proposal = run_tool(client, h, "prepare_meal_log", {
         "source": {"type": "inventory", "ingredient_id": milk, "quantity": "0.25", "unit": "l"}})

@@ -267,10 +267,10 @@ SHAPES = {
     "too_short": "不能是空的", "string_too_short": "不能是空的", "string_too_long": "太长了",
 }
 WHY = {
+    "NOT_FOUND": "这里不填编号。食材和菜填名字，做饭记录填 get_cooking_history 列表里的序号。",
     "HISTORY_REQUIRED": "先用 get_cooking_history 查记录，再填列表里的序号。",
     "RECORD_NOT_FOUND": "没有这个序号的记录，对照刚查到的列表。",
     "COOKING_RETRACTED": "这条记录已经撤销过，不能再撤销，库存也不会再变。",
-    "BUDGET_UNKNOWN": "有食材没有可用的报价，不能确认在预算内，所以没有生成待确认操作。",
     "NUTRITION_DISABLED": "用户没有开启营养功能，可以在营养页开启。",
     "MEAL_PORTION_EXCEEDS": "超过了这次做饭还没吃的份数。",
     "UNIT_AMBIGUOUS": "这个单位和这种食材记库存的单位对不上，问用户换算后的数量。",

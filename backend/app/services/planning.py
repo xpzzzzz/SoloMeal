@@ -131,7 +131,8 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
     excluded = {normalize(x) for x in preferences.excluded_ingredients + body.excluded_ingredients}
     # Stored exclusions cannot be silently relaxed by a request, and a word people use for a food,
     # such as 蛋 or 海鲜, has to reach everything it means.
-    forbidden = excluded_foods(db, user_id, excluded)
+    always = excluded_foods(db, user_id, preferences.excluded_ingredients)
+    forbidden = always | excluded_foods(db, user_id, body.excluded_ingredients)
     quotes = {}
     for quote in body.quotes:
         ingredient = owned(db, Ingredient, quote.ingredient_id, user_id)
@@ -198,6 +199,8 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
                 row["missing_equipment"] = missing_equipment
             if refused:
                 row["excluded_ingredients"] = refused
+                # Only a stored exclusion can be changed in the preferences.
+                row["saved_exclusion"] = any(x["ingredient_id"] in always for x in lines)
             rejected.append(row)
             continue
         shopping, cost = [], Decimal(0)

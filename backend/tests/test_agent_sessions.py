@@ -43,7 +43,7 @@ def test_compaction_matches_history_data_not_json_key_order(variant):
 
 def test_session_restore_constraints_and_owner(client):
     h, _, _ = setup(client)
-    client.app.state.agent_model = Scripted({"content": "已记录条件"},
+    client.app.state.agent_model = Scripted({"content": "好的，两人份、预算15元。"},
                                            call("recommend_meal", {"max_minutes": 10}))
     first = create(client, h, constraints={"servings": 2, "budget": "15", "equipment": ["rice cooker"]})
     assert first.status_code == 201, first.text
@@ -142,7 +142,7 @@ def test_short_history_is_scoped_and_current_tool_results_survive(client):
     # The model reads the short form of this turn's own result, never an earlier turn's.
     seen = json.loads(tool_messages[0]["content"])
     assert len(tool_messages) == 1 and seen == for_model("recommend_meal", current)
-    assert seen["constraints"]["servings"] == 3 and seen["candidates"][0]["servings"] == 3
+    assert seen["按这些条件算"]["人数"] == 3 and "3人份用量" in seen["符合条件的菜"][0]
     # JSON transport also receives only the current result, with its call paired.
     from app.services.tool_protocol import wire_messages
     wire = wire_messages(sent, [])
@@ -214,7 +214,8 @@ def test_empty_exclusions_exposes_effective_preference_and_exact_reasons(client)
     actual = step(client, h, run["id"])["events"][0]["result"]
     assert actual["constraints"]["excluded_ingredients"] == ["rice"]
     assert actual["candidates"] == []
-    assert actual["rejected"] == [{"recipe_id": rid, "reasons": ["TIME_LIMIT", "EXCLUDED_INGREDIENT"]}]
+    assert actual["rejected"] == [{"recipe_id": rid, "reasons": ["TIME_LIMIT", "EXCLUDED_INGREDIENT"],
+                                   "excluded_ingredients": ["rice"], "saved_exclusion": True}]
     assert client.get("/api/v1/me/preferences", headers=h).json()["excluded_ingredients"] == ["rice"]
 
 
@@ -235,6 +236,7 @@ def test_followup_confirmation_cannot_override_saved_exclusions(client):
     actual = result["events"][0]["result"]
     assert actual["constraints"]["excluded_ingredients"] == ["rice"]
     assert actual["candidates"] == []
-    assert actual["rejected"] == [{"recipe_id": rid, "reasons": ["EXCLUDED_INGREDIENT"]}]
+    assert actual["rejected"] == [{"recipe_id": rid, "reasons": ["EXCLUDED_INGREDIENT"],
+                                   "excluded_ingredients": ["rice"], "saved_exclusion": True}]
     assert result["status"] != "waiting_confirmation"
     assert client.get("/api/v1/me/preferences", headers=h).json()["excluded_ingredients"] == ["rice"]

@@ -188,6 +188,7 @@ QUICK = dish("紫菜蛋花汤", 8, [("紫菜", "5", "g"), ("鸡蛋", "1", "piece
 STOCKED = outcome(SOUP, GREENS, RICE, OMELETTE, QUICK, rejected=[
     ("slow", ["TIME_LIMIT"]), ("egg", ["EXCLUDED_INGREDIENT"]), ("wok", ["MISSING_EQUIPMENT"])])
 STOCKED["rejected"][1]["excluded_ingredients"] = ["鸡蛋"]
+STOCKED["rejected"][1]["saved_exclusion"] = True
 STOCKED["rejected"][2]["missing_equipment"] = ["炒锅"]
 OUT = {"slow": {"name": "红烧肉", "minutes": 75}, "egg": {"name": "蛋炒饭"}, "wok": {"name": "干煸豆角"}}
 

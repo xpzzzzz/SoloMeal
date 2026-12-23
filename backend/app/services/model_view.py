@@ -60,17 +60,22 @@ def day(value, today):
     return f"{written}（{days}天后）" if days > 0 else f"{written}（{-days}天前）"
 
 
-def situation(constraints, today):
-    """The day, and what this conversation has already settled."""
-    said = [text for text in (
+def settled(constraints):
+    """The conditions this conversation has settled, in words; empty when there are none yet."""
+    return "；".join(text for text in (
         f"{constraints['servings']}人份" if constraints.get("servings") else "",
         f"最多{constraints['max_minutes']}分钟" if constraints.get("max_minutes") else "",
         f"只用这些厨具：{'、'.join(constraints['equipment'])}" if constraints.get("equipment") is not None else "",
         f"这次不吃{'、'.join(constraints['excluded_ingredients'])}" if constraints.get("excluded_ingredients") else "",
         f"预算{plain(constraints['budget'])}元" if constraints.get("budget") is not None else "",
-        "要用可选配料" if constraints.get("include_optional") else "") if text]
+        "要用可选配料" if constraints.get("include_optional") else "") if text)
+
+
+def situation(constraints, today):
+    """The day, and what this conversation has already settled."""
+    known = settled(constraints)
     return (f"今天是{today.isoformat()}，星期{WEEKDAYS[today.weekday()]}。"
-            + (f"这次对话已经定下的条件：{'；'.join(said)}。没有变化的不用再填，会自动沿用。" if said
+            + (f"这次对话已经定下的条件：{known}。没有变化的不用再填，会自动沿用。" if known
                else "这次对话还没有定下别的条件，人数、用时、厨具和忌口按用户保存的偏好来。"))
 
 
@@ -110,8 +115,7 @@ def for_model(tool, result, *, rejected=None, message="", today=None):
     """`rejected` says what a ruled-out recipe is called; `message` is what the user just asked."""
     if "error" in result:
         error = result["error"]
-        return {"error": error.get("why") or error.get("message") or error["code"],
-                **({"recovery": error["recovery"]} if "recovery" in error else {})}
+        return {"error": error.get("why") or error.get("message") or error["code"]}
     today = today or date.today()
     if tool == "recommend_meal":
         return _recommendation(result, rejected or {}, message)

@@ -1,6 +1,7 @@
 """What the model reads of a tool result, and that a full kitchen no longer stops the assistant."""
 
 import json
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -80,13 +81,14 @@ def test_recommendation_with_many_cookable_recipes_reaches_an_answer(client, cou
     assert first["events"][0]["result"]["candidates"][0]["recipe"]["steps"] == STEPS
     assert step(client, h, rid)["status"] == "completed"
     seen = tool_results(model.inputs[-1])[0]
-    assert seen["candidates_total"] == count
+    assert len(seen["符合条件的菜"]) == model_view.DETAILED
+    assert len(seen["其他符合条件的菜"]) == count - model_view.DETAILED
     assert size(seen) <= model_view.RESULT_LIMIT
     assert size(model.inputs[-1]) < model_view.MESSAGE_LIMIT
 
 
 def test_two_hundred_used_up_batches_do_not_stop_an_inventory_question(client):
-    h, items = kitchen(client, 1, batches=210)
+    h, _ = kitchen(client, 1, batches=210)
     model = Recording(call("get_inventory", {}), {"content": "库存已查询。"})
     client.app.state.agent_model = model
     rid = create(client, h)
@@ -94,8 +96,9 @@ def test_two_hundred_used_up_batches_do_not_stop_an_inventory_question(client):
     assert len(step(client, h, rid)["events"][0]["result"]["batches"]) == 216
     assert step(client, h, rid)["status"] == "completed"
     seen = tool_results(model.inputs[-1])[0]
-    assert len(seen["batches"]) == 6 and all(b["quantity"] == "5000" for b in seen["batches"])
-    assert {i["id"] for i in seen["ingredients"]} == set(items)
+    assert {row["食材"]: row["能用的"] for row in seen["库存"]} == dict.fromkeys(
+        ("番茄", "鸡蛋", "青菜", "豆腐", "大米", "生抽"), "5000克")
+    assert "没有库存的食材" not in seen
 
 
 def test_recipe_directory_stays_small_and_a_named_recipe_brings_its_steps(client):
@@ -109,17 +112,19 @@ def test_recipe_directory_stays_small_and_a_named_recipe_brings_its_steps(client
     assert [r["name"] for r in second["events"][1]["result"]["recipes"]] == ["家常菜042"]
     assert step(client, h, rid)["status"] == "completed"
     directory, one = tool_results(model.inputs[-1])
-    assert len(directory["recipes"]) == 80 and size(directory) <= model_view.RESULT_LIMIT
-    assert all("steps" not in r and r["id"] and "番茄" in r["ingredients"] for r in directory["recipes"])
-    assert one["recipes"][0]["steps"] == STEPS
-    assert {(i["name"], i["quantity"], i["unit"]) for i in one["recipes"][0]["ingredients"]} >= {
-        ("番茄", "50", "g"), ("生抽", "50", "g")}
+    assert directory["共"] == "80道" and len(directory["菜谱"]) == 80
+    assert size(directory) <= model_view.RESULT_LIMIT
+    names = {"番茄", "鸡蛋", "青菜", "豆腐", "大米", "生抽"}
+    line = next(line for line in directory["菜谱"] if line.startswith("家常菜042（20分钟）："))
+    assert set(line.partition("：")[2].split("、")) == names
+    assert one["菜谱"][0]["步骤"] == STEPS
+    assert set(one["菜谱"][0]["用料"]) == {f"{name}50克" for name in names}
 
 
 def test_long_run_drops_the_oldest_tool_results_instead_of_failing(client, monkeypatch):
     h, _ = kitchen(client, 60)
     # Two of these results fit, three do not.
-    monkeypatch.setattr(model_view, "MESSAGE_LIMIT", 24000)
+    monkeypatch.setattr(model_view, "MESSAGE_LIMIT", 9000)
     model = Recording(*[call("recommend_meal", {})] * 6, {"content": "先做家常菜000。"})
     client.app.state.agent_model = model
     rid = create(client, h)
@@ -127,15 +132,15 @@ def test_long_run_drops_the_oldest_tool_results_instead_of_failing(client, monke
         assert step(client, h, rid)["status"] == "ready"
     final = step(client, h, rid)
     assert final["status"] == "completed", final["result"]
-    # The system prompt and the structured conditions come on top of the conversation.
-    assert all(size(m[2:]) <= 24000 for m in model.inputs)
+    # The system prompt and the settled conditions come on top of the conversation.
+    assert all(size(m[2:]) <= 9000 for m in model.inputs)
     results = tool_results(model.inputs[-1])
-    assert results[0].get("omitted") is True and results[-1]["candidates"]
+    assert results[0] == json.loads(model_view.OMITTED) and results[-1]["符合条件的菜"]
     # Every call keeps its paired result, so the transport never sees an unanswered call.
     calls = [m for m in model.inputs[-1] if m.get("tool_calls")]
     assert len(calls) == len(results) == 6
     # The archive of the run is not rewritten.
-    assert all("omitted" not in r for r in tool_results(final["messages"]))
+    assert all(r["符合条件的菜"] for r in tool_results(final["messages"]))
 
 
 def test_a_run_that_failed_on_an_old_oversized_result_can_be_resumed(client):
@@ -164,18 +169,17 @@ def test_text_alone_over_the_limit_still_stops_the_run(client):
     assert step(client, h, rid)["result"] == {"error": {"code": "CONTEXT_LIMIT"}}
 
 
-def test_recommendation_view_repeats_the_planners_facts_and_names_what_was_left_out(client):
-    h, item, rid = setup(client)
+def test_recommendation_view_says_the_planners_facts_in_words(client):
+    h, item, _ = setup(client)
     egg = create_ingredient(client, h, "鸡蛋")
-    soon = (date.today() + timedelta(days=1)).isoformat()
-    stock(client, h, item, qty="100", expires=soon)
-    user = None
+    soon = date.today() + timedelta(days=1)
+    stock(client, h, item, qty="100", expires=soon.isoformat())
     with client.app.state.sessions() as db:
         user = db.get(food.Ingredient, item).user_id
         food.add_recipe(db, user, RecipeInput(
             name="蛋炒饭", servings=1, minutes=15, equipment=["rice cooker"], steps=STEPS,
             source="自己记的", ingredients=[{"ingredient_id": item, "quantity": "80", "unit": "g"},
-                                          {"ingredient_id": egg, "quantity": "2", "unit": "g"}]))
+                                          {"ingredient_id": egg, "quantity": "12", "unit": "g"}]))
         food.add_recipe(db, user, RecipeInput(
             name="烤饼", servings=1, minutes=90, equipment=["烤箱"], steps=STEPS, source="自己记的",
             ingredients=[{"ingredient_id": item, "quantity": "80", "unit": "g"}]))
@@ -189,25 +193,45 @@ def test_recommendation_view_repeats_the_planners_facts_and_names_what_was_left_
     stored = step(client, h, run_id)["events"][0]["result"]
     step(client, h, run_id)
     seen = tool_results(model.inputs[-1])[0]
-    assert seen["constraints"] == stored["constraints"]
-    assert seen["advisory_only"] is True
-    for row in seen["candidates"]:
-        full = next(c for c in stored["candidates"] if c["recipe"]["id"] == row["recipe_id"])
-        assert row["name"] == full["recipe"]["name"]
-        assert row["servings"] == full["servings"] and row["can_cook_now"] is full["can_cook_now"]
-        assert row["minutes"] == full["time_estimate"]["estimated_minutes"]
-        assert {(i["name"], Decimal(i["quantity"]), i["unit"]) for i in row["required_ingredients"]} == {
-            (i["name"], Decimal(i["quantity"]), i["unit"]) for i in full["required_ingredients"]}
-        assert {(i["name"], Decimal(i["missing_quantity"])) for i in row["shopping"]} == {
-            (i["name"], Decimal(i["missing_quantity"])) for i in full["shopping"]}
-        # The recipe's own lines are for its own serving count; only the amounts for this meal go out.
-        assert "recipe" not in row and "steps" not in row and "score" not in row
-    # The rejected dish is named, so explaining it needs no second query.
-    assert seen["rejected"] == [{**stored["rejected"][0], "name": "烤饼", "minutes": 90}]
-    assert stored["rejected"][0]["reasons"] == ["TIME_LIMIT", "MISSING_EQUIPMENT"]
-    # What is about to expire is named with its date rather than hidden in a score.
-    bowl = next(c for c in seen["candidates"] if c["recipe_id"] == rid)
-    assert bowl["expiring_ingredients"] == [{"name": "rice", "expires_on": soon}]
+    limit = stored["constraints"]["max_minutes"]
+    assert seen["按这些条件算"] == {"人数": 1, "最多": f"{limit}分钟", "厨具": "rice cooker", "不吃": "没有忌口"}
+    rows = {row["菜名"]: row for row in seen["符合条件的菜"]}
+    assert set(rows) == {c["recipe"]["name"] for c in stored["candidates"]} == {"rice bowl", "蛋炒饭"}
+    due = f"明天（{soon.isoformat()[5:] if soon.year == date.today().year else soon.isoformat()}）"
+    # The amounts are for this meal, and what is about to expire is named with its day.
+    assert rows["rice bowl"] == {"菜名": "rice bowl", "用时": "20分钟", "食材": "齐了，现在就能做",
+                                 "1人份用量": ["rice80克"], "快到期": [f"rice{due}到期"]}
+    assert rows["蛋炒饭"]["食材"] == "不齐，要先买" and rows["蛋炒饭"]["1人份用量"] == ["rice80克", "鸡蛋12克"]
+    assert rows["蛋炒饭"]["要买"] == ["鸡蛋缺12克，买2包共20克，19.8元"] and rows["蛋炒饭"]["买齐共"] == "19.8元"
+    # A dish that was ruled out is named with its reasons, so explaining it needs no second query.
+    assert seen["不符合条件的菜"] == [f"烤饼：要90分钟，超过{limit}分钟的上限；缺厨具烤箱"]
+
+
+def test_no_result_shows_the_model_an_id(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="300", expires=(date.today() + timedelta(days=9)).isoformat())
+    cooked = client.post("/api/v1/cooking", headers={**h, "Idempotency-Key": "view-cook-01"}, json={
+        "recipe_id": client.get("/api/v1/recipes", headers=h).json()[0]["id"], "servings": 1})
+    assert cooked.status_code == 201, cooked.text
+    names = [("get_inventory", {}), ("list_recipes", {}), ("recommend_meal", {}), ("get_cooking_history", {}),
+             ("estimate_purchase", {"food": "rice", "amount": "50", "unit": "克"})]
+    model = Recording(*[call(*one) for one in names], {"content": "好的"})
+    client.app.state.agent_model = model
+    created = client.post("/api/v1/agent/runs", headers={**h, "Idempotency-Key": "view-ids-01"},
+                          json={"message": "还缺50克rice，要买多少"}).json()["id"]
+    for _ in range(len(names) + 1):
+        final = step(client, h, created)
+    assert final["status"] == "completed"
+    sent = json.dumps(model.inputs[-1], ensure_ascii=False)
+    assert item not in sent and not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", sent)
+    # It is told the same in the words an answer would use.
+    inventory, recipes, _, history, estimate = tool_results(model.inputs[-1])
+    assert inventory["库存"][0]["食材"] == "rice" and inventory["库存"][0]["能用的"] == "220克"
+    assert inventory["库存"][0]["到期"].endswith("（9天后）") and inventory["库存"][0]["位置"] == "冷藏"
+    assert recipes["菜谱"][0]["用料"] == ["rice80克"]
+    assert [(row["序号"], row["菜名"], row["几份"], row["状态"]) for row in history["做饭记录"]] == [
+        (1, "rice bowl", 1, "已记录")]
+    assert estimate == {"食材": "rice", "缺": "50克", "报价": "没有报价"}
 
 
 def test_a_dish_the_user_names_is_detailed_even_when_it_ranks_low(client):
@@ -220,30 +244,36 @@ def test_a_dish_the_user_names_is_detailed_even_when_it_ranks_low(client):
               step(client, h, created["id"])["events"][0]["result"]["candidates"]]
     step(client, h, created["id"])
     seen = tool_results(model.inputs[-1])[0]
-    detailed = [c["name"] for c in seen["candidates"]]
+    detailed = [c["菜名"] for c in seen["符合条件的菜"]]
     assert detailed[:model_view.DETAILED] == ranked[:model_view.DETAILED]
     assert "家常菜027" in detailed
-    rest = {c["name"] for c in seen["other_candidates"]}
-    assert not rest & set(detailed)
+    assert len(detailed) + len(seen["其他符合条件的菜"]) == 30
+    assert not any(name in line for name in detailed for line in seen["其他符合条件的菜"])
 
 
 def test_inventory_view_totals_usable_stock_and_puts_the_soonest_first(client):
     h, item, _ = setup(client)
-    egg = create_ingredient(client, h, "鸡蛋")
+    egg, milk = create_ingredient(client, h, "鸡蛋"), create_ingredient(client, h, "牛奶")
     today = date.today()
     stock(client, h, item, qty="100", key="view-batch-1")
     stock(client, h, item, qty="50.5", key="view-batch-2", expires=(today + timedelta(days=2)).isoformat())
     stock(client, h, item, qty="30", key="view-batch-3", expires=(today - timedelta(days=1)).isoformat())
+    stock(client, h, milk, qty="500", key="view-batch-4", expires=today.isoformat())
     model = Recording(call("get_inventory", {}), {"content": "好的"})
     client.app.state.agent_model = model
     rid = create(client, h)
     step(client, h, rid)
     step(client, h, rid)
     seen = tool_results(model.inputs[-1])[0]
-    assert [b["quantity"] for b in seen["batches"]] == ["30", "50.5", "100"]
-    assert [b["expiry_status"] for b in seen["batches"]] == ["expired", "expiring_soon", "unknown"]
+    assert [row["食材"] for row in seen["库存"]] == ["rice", "牛奶"]
+    rice, one = seen["库存"]
     # Expired food is listed but never counted as something to cook with.
-    assert {i["id"]: i["in_stock"] for i in seen["ingredients"]} == {item: "150.5", egg: "0"}
+    assert rice["能用的"] == "150.5克"
+    assert [row["数量"] for row in rice["分批"]] == ["30克", "50.5克", "100克"]
+    assert rice["分批"][0]["到期"].startswith("昨天") and rice["分批"][0]["到期"].endswith("，已过期")
+    assert rice["分批"][1]["到期"].startswith("后天") and rice["分批"][2]["到期"] == "没有记"
+    assert one["数量"] == "500克" and one["到期"].startswith("今天") and "分批" not in one
+    assert seen["没有库存的食材"] == ["鸡蛋"] and egg
 
 
 def test_lookup_by_name_or_alias_finds_an_ingredient_without_the_whole_directory(client):
@@ -251,7 +281,7 @@ def test_lookup_by_name_or_alias_finds_an_ingredient_without_the_whole_directory
     create_ingredient(client, h, "鸡蛋")
     assert client.post(f"/api/v1/ingredients/{item}/aliases", headers=h,
                        json={"alias": "米饭"}).status_code == 201
-    model = Recording(call("get_inventory", {"query": "米饭"}), call("get_inventory", {"query": "西红柿"}),
+    model = Recording(call("get_inventory", {"query": "米饭"}), call("get_inventory", {"query": "火龙果"}),
                       {"content": "好的"})
     client.app.state.agent_model = model
     rid = create(client, h)
@@ -262,7 +292,38 @@ def test_lookup_by_name_or_alias_finds_an_ingredient_without_the_whole_directory
     assert len(missed["ingredients"]) == 2 and missed["matched"] == 0
     step(client, h, rid)
     seen = tool_results(model.inputs[-1])
-    assert "message" not in seen[0] and "没有名称或别名" in seen[1]["message"]
+    assert seen[0] == {"库存": "没有库存", "没有库存的食材": ["rice"]}
+    assert seen[1]["说明"].startswith("没有叫「火龙果」的食材")
+    assert set(seen[1]["没有库存的食材"]) == {"rice", "鸡蛋"}
+
+
+@pytest.mark.parametrize("value,words", [
+    ("2026-12-21", "前天（12-21）"), ("2026-12-22", "昨天（12-22）"), ("2026-12-23", "今天（12-23）"),
+    ("2026-12-24", "明天（12-24）"), ("2026-12-25", "后天（12-25）"), ("2026-12-30", "12-30（7天后）"),
+    ("2026-12-18", "12-18（5天前）"), ("2027-03-01", "2027-03-01（68天后）"),
+])
+def test_a_day_is_written_so_that_nobody_has_to_count(value, words):
+    assert model_view.day(value, date(2026, 12, 23)) == words
+
+
+def test_the_context_line_repeats_only_what_was_settled():
+    today = date(2026, 12, 23)
+    empty = dict.fromkeys(("servings", "max_minutes", "equipment", "excluded_ingredients", "budget"))
+    assert model_view.situation({}, today).startswith("今天是2026-12-23，星期三。这次对话还没有定下别的条件")
+    assert model_view.settled({**empty, "include_optional": False}) == ""
+    assert model_view.situation({
+        "servings": 2, "max_minutes": 25, "equipment": ["电饭煲"], "excluded_ingredients": ["鸡蛋", "海鲜"],
+        "budget": "15.00", "include_optional": True}, today) == (
+        "今天是2026-12-23，星期三。这次对话已经定下的条件：2人份；最多25分钟；只用这些厨具：电饭煲；"
+        "这次不吃鸡蛋、海鲜；预算15元；要用可选配料。没有变化的不用再填，会自动沿用。")
+
+
+def test_an_error_reaches_the_model_as_one_sentence_it_can_act_on():
+    refused = {"error": {"code": "COOKING_RETRACTED", "message": "Already undone", "why": "这条记录已经撤销过。"}}
+    assert model_view.for_model("prepare_undo", refused) == {"error": "这条记录已经撤销过。"}
+    # A tool that was stopped from outside has no words of its own for it.
+    assert model_view.for_model("get_inventory", {"error": {"code": "TOOL_TIMEOUT", "message": "库存读取暂时超时"}}) == {
+        "error": "库存读取暂时超时"}
 
 
 def test_fit_keeps_messages_that_are_already_small():
@@ -283,6 +344,7 @@ def test_ingredient_directory_is_cut_from_the_end_and_says_so(client):
     assert step(client, h, rid)["status"] == "completed"
     seen = tool_results(model.inputs[-1])[0]
     assert size(seen) <= model_view.RESULT_LIMIT
-    assert seen["ingredients_not_listed"] == 406 - len(seen["ingredients"])
+    listed = len(seen["没有库存的食材"])
+    assert listed == 400 or seen["没有库存的食材：没列出的"] == f"{400 - listed}条"
     # Whatever is in stock is always listed; only empty entries are cut.
-    assert {"番茄", "鸡蛋", "青菜", "豆腐", "大米", "生抽"} <= {i["name"] for i in seen["ingredients"]}
+    assert {row["食材"] for row in seen["库存"]} == {"番茄", "鸡蛋", "青菜", "豆腐", "大米", "生抽"}
