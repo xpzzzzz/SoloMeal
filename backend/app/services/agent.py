@@ -484,12 +484,15 @@ def advance(db, user_id, run_id, model):
                 supplied = json.loads(raw)
             except ValueError:
                 supplied = None
-            args, pending = {}, None
+            args, pending, notice = {}, None, {}
             if not isinstance(supplied, dict):
                 result = {"error": {"code": "INVALID_TOOL_ARGUMENTS", "why": agent_tools.invalid(())}}
             else:
                 # Merge only explicitly supplied fields, so feedback preserves other constraints.
-                supplied = agent_tools.as_said(name, supplied, said)
+                heard = agent_tools.as_said(name, supplied, said)
+                # Without a word about it the model sends the same call again and again.
+                notice = {} if heard == supplied else {"提醒": agent_tools.NOT_TIMED}
+                supplied = heard
                 conditions = _conditions(run.constraints)
                 args = agent_tools.with_conditions(name, supplied, conditions)
                 probe = name == "recommend_meal" and memory_enabled
@@ -524,9 +527,9 @@ def advance(db, user_id, run_id, model):
                 {"role": "assistant", "content": text or None, "tool_calls": [
                     {"id": call_id, "type": "function", "function": {"name": name, "arguments": raw}}]},
                 # The full result is in ToolExecution; the model reads a shorter one.
-                {"role": "tool", "tool_call_id": call_id, "content": json.dumps(model_view.for_model(
-                    name, result, rejected=ruled_out(db, user_id, result),
-                    message=said[-1] if said else ""), ensure_ascii=False)},
+                {"role": "tool", "tool_call_id": call_id, "content": json.dumps({
+                    **notice, **model_view.for_model(name, result, rejected=ruled_out(db, user_id, result),
+                                                     message=said[-1] if said else "")}, ensure_ascii=False)},
             ]
             run.pending = pending or {}
             run.status = "awaiting_confirmation" if pending else "ready"

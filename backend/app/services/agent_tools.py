@@ -70,6 +70,7 @@ WORDED = ("prepare_inventory", "prepare_cooking", "prepare_undo", "propose_plan"
 # What tells one cooking from another: when it was, or its place in the list.
 WHICH = re.compile(r"刚|最[近新早后]|[上前]一?[次条个顿回]|前天|第|[早晚]|昨|今|中午|下午|周|星期|\d")
 TIMED = re.compile(r"分钟|小时|刻钟|时间|\d\s*(?:分|min)|[多不]久|[急赶快慢]|不限|限制|马上|来得?及|来不及", re.I)
+NOT_TIMED = "用户没提过时间，填的 max_minutes 没有采用，仍按原来的用时上限算。再试也一样，按这个结果回答。"
 SLOTS = {"早餐": "breakfast", "午餐": "lunch", "晚餐": "dinner", "加餐": "snack"}
 
 

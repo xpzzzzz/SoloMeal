@@ -1,6 +1,8 @@
+import json
 from decimal import Decimal
 from uuid import uuid4
 
+from app.services import agent_tools
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 from test_agent import Scripted, action, call, create, step
@@ -236,3 +238,17 @@ def test_a_dish_that_was_ruled_out_is_answered_by_its_reason(client):
     assert "没有用到" not in done["result"]["message"]
     assert done["result"]["message"].startswith("红烧rice要90分钟，超过30分钟的上限")
     assert "超过30分钟的上限" in next(m["content"] for m in done["messages"] if m["role"] == "tool")
+
+
+def test_a_time_limit_the_model_made_up_is_left_out_and_it_is_told_so(client):
+    h, item, _ = setup(client)
+    stock(client, h, item, qty="500")
+
+    def told(message):
+        done = turn(client, h, message, call("recommend_meal", {"max_minutes": 480}), {"content": "推荐rice bowl。"})
+        assert done["status"] == "completed"
+        return done["constraints"]["max_minutes"], json.loads(
+            next(m["content"] for m in done["messages"] if m["role"] == "tool")).get("提醒")
+
+    assert told("怎么没有红烧肉？") == (None, agent_tools.NOT_TIMED)
+    assert told("今天不急，吃什么？") == (480, None)
