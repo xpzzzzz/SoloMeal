@@ -69,6 +69,7 @@ WORDED = ("prepare_inventory", "prepare_cooking", "prepare_undo", "propose_plan"
           "prepare_meal_log")
 # What tells one cooking from another: when it was, or its place in the list.
 WHICH = re.compile(r"刚|最[近新早后]|[上前]一?[次条个顿回]|前天|第|[早晚]|昨|今|中午|下午|周|星期|\d")
+TIMED = re.compile(r"分钟|小时|刻钟|时间|\d\s*(?:分|min)|[多不]久|[急赶快慢]|不限|限制|马上|来得?及|来不及", re.I)
 SLOTS = {"早餐": "breakfast", "午餐": "lunch", "晚餐": "dinner", "加餐": "snack"}
 
 
@@ -221,6 +222,14 @@ def _grams(body, food, said):
 def _similar(said, foods):
     names = sorted(foods.names, key=lambda name: (-len(set(said) & set(name)), len(name)))
     return [name for name in names if set(said) & set(name)][:10]
+
+
+def as_said(name, args, said):
+    """The arguments without a time limit that the user never spoke of. The model likes to lift the
+    limit when it is asked why a dish is missing, and would then miss the very reason."""
+    if name == "recommend_meal" and args.get("max_minutes") is not None and not TIMED.search("".join(said)):
+        return {key: value for key, value in args.items() if key != "max_minutes"}
+    return args
 
 
 def with_conditions(name, args, stored):

@@ -202,6 +202,16 @@ def test_only_what_the_model_names_changes_a_condition():
     assert "budget" not in dropped and dropped["excluded_ingredients"] == ["鸡蛋"]
 
 
+@pytest.mark.parametrize("said,kept", [
+    ("怎么没有红烧肉？我记得录过。", False), ("燃气停了，只剩电饭锅能用，晚饭怎么办？", False),
+    ("20分钟内能上桌的有啥", True), ("半小时内", True), ("今天不急，慢慢做", True), ("多久都行", True), ("赶时间", True)])
+def test_a_time_limit_counts_only_when_the_user_spoke_of_time(said, kept):
+    # Asked why a dish was missing, the model lifted the limit that had ruled it out.
+    args = {"max_minutes": 480, "servings": 2}
+    assert agent_tools.as_said("recommend_meal", args, ["今晚吃什么？", said]) == (args if kept else {"servings": 2})
+    assert agent_tools.as_said("recommend_meal", args, [said, "换一个"]) == (args if kept else {"servings": 2})
+
+
 def test_wishes_for_one_answer_do_not_become_conditions():
     args = {**STORED, "uses": ["番茄"], "ready_only": True, "prefer": "快"}
     assert agent_tools.conditions("recommend_meal", args, STORED) == STORED

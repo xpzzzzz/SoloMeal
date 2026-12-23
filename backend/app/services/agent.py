@@ -489,6 +489,7 @@ def advance(db, user_id, run_id, model):
                 result = {"error": {"code": "INVALID_TOOL_ARGUMENTS", "why": agent_tools.invalid(())}}
             else:
                 # Merge only explicitly supplied fields, so feedback preserves other constraints.
+                supplied = agent_tools.as_said(name, supplied, said)
                 conditions = _conditions(run.constraints)
                 args = agent_tools.with_conditions(name, supplied, conditions)
                 probe = name == "recommend_meal" and memory_enabled

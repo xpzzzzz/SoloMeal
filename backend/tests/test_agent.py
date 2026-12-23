@@ -30,11 +30,11 @@ def call(name, args):
     }
 
 
-def create(client, h):
+def create(client, h, message="根据我的库存安排一餐"):
     result = client.post(
         "/api/v1/agent/runs",
         headers={**h, "Idempotency-Key": "agent-create-01"},
-        json={"message": "根据我的库存安排一餐"},
+        json={"message": message},
     )
     assert result.status_code == 201, result.text
     return result.json()["id"]
@@ -132,7 +132,7 @@ def test_model_can_correct_integer_types_without_losing_constraints(client):
         call("recommend_meal", {"max_minutes": "20", "servings": "1"}),
         call("recommend_meal", {"max_minutes": 20, "servings": 1}),
         {"content": "已按原条件计算"})
-    rid = create(client, h)
+    rid = create(client, h, "20分钟内安排一人餐")
     assert step(client, h, rid)["events"][0]["result"]["error"]["fields"]
     corrected = step(client, h, rid)
     assert corrected["constraints"]["max_minutes"] == 20
