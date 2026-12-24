@@ -30,7 +30,11 @@ export default function HistoryPage({
       ) : (
         newestFirst(meals).map((h) => (
           <div className="history-row" id={'meal-' + h.id} tabIndex={-1} key={h.id}>
-            <RecipeArt names={(h.recipe.ingredients || []).map((i) => i.name).join('、')} compact />
+            <RecipeArt
+              dish={h.recipe.name}
+              names={(h.recipe.ingredients || []).map((i) => i.name).join('、')}
+              compact
+            />
             <div>
               <h3>{h.recipe.name}</h3>
               <small>

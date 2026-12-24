@@ -13,7 +13,7 @@ from ..schemas.food import BatchInput, CookingInput
 from ..schemas.planning import PlanningInput
 from . import food, plans
 from .planning import recommend
-from .quantities import required_quantities
+from .quantities import required_quantities, staple_ids
 from .recommendation_reason import because
 from .spoken import NAMES, plain
 
@@ -66,7 +66,8 @@ def preview(db, user_id, name, body):
         lines = {line["ingredient_id"]: line for line in recipe["ingredients"]}
         short = [f"{lines[iid]['name']}还差{plain(qty - available.get(iid, Decimal(0)))}"
                  f"{NAMES.get(lines[iid]['unit'], lines[iid]['unit'])}"
-                 for iid, qty in needed.items() if available.get(iid, Decimal(0)) < qty]
+                 for iid, qty in needed.items()
+                 if available.get(iid, Decimal(0)) < qty and iid not in staple_ids(recipe)]
         if short:
             raise Refused("INSUFFICIENT_STOCK", "Not enough usable inventory",
                           f"库存不够做{body.servings}份{recipe['name']}：{'、'.join(short)}。"

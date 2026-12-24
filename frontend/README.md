@@ -11,7 +11,7 @@ npm ci
 npm run dev        # http://127.0.0.1:5173，/api 和 /health 代理到 8000 端口
 ```
 
-首次使用时注册账号即可；数据为空时显示真实的空状态，可以在菜谱页导入三道原创示例菜谱。
+首次使用时注册账号即可，菜谱里会有 50 道自带的家常菜，库存是空的；以前的账号可以在菜谱页把它们加进来。
 
 ## 代码结构
 
@@ -44,5 +44,7 @@ npm run e2e            # 构建后串行运行 e2e/*.test.mjs
 ```
 
 首次运行 e2e 前安装浏览器：`npx playwright install chromium`（Linux 上加 `--with-deps`）。每个 e2e 文件会在空闲端口上启动一个隔离的后端夹具（`../backend/scripts/browser_fixture.py`，临时 SQLite、脚本模型、只监听 127.0.0.1），不调用真实模型。夹具默认用 `../backend/.venv` 里的 Python，也可以用 `SOLOMEAL_PYTHON` 指定。截图写到被忽略的 `.tmp-e2e/`。
+
+README 里的截图用 `node e2e/readme-shots.mjs` 重新拍（先 `npm run build`）：它起一个临时夹具，填演示数据，写到 `../docs/images/`。
 
 `e2e/deployed-*.mjs` 和 `e2e/deployment-smoke.mjs` 不属于自动套件，是针对已部署环境手动运行的检查；`receipt-*-live` 几个用例只在提供真实部署地址时运行，否则跳过。

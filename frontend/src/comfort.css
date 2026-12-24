@@ -582,7 +582,7 @@ td small {
   margin: 0;
   max-width: none;
 }
-.recipe-filter > label:last-child {
+.recipe-filter > label:not(.search-field, .favorite-filter) {
   width: 135px;
   flex: none;
 }
@@ -624,11 +624,12 @@ td small {
 }
 .recipe .methods {
   gap: 5px;
-  margin-top: 10px;
+  margin: 0;
 }
 .recipe > p.card-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 2px 14px;
   font-size: 13px;
   color: #5d6c58;
@@ -656,6 +657,9 @@ td small {
 .recipe .recipe-contents {
   margin: 14px 0 8px;
   border-top: 1px solid #eef0e6;
+}
+.recipe > .recipe-nutrition {
+  margin: 0 0 8px;
 }
 .recipe .recipe-contents summary {
   font-size: 12px;
@@ -1342,20 +1346,66 @@ td small {
   .recipe-filter .favorite-filter {
     flex: 1;
   }
-  .recipe-filter > label:last-child {
+  .recipe-filter > label:not(.search-field, .favorite-filter) {
     width: auto;
     flex: 1;
   }
+  .recipe-filter > label > select,
+  .recipe-filter > .favorite-filter {
+    padding-left: 10px;
+    padding-right: 6px;
+  }
+  /* A library of fifty dishes: the picture sits beside the name, so a screen shows several. */
   .recipe-grid {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 12px;
   }
   .recipe {
-    padding: 20px;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 14px;
   }
-  .recipe-art {
-    height: 140px;
-    margin: -20px -20px 0;
+  .recipe > * {
+    grid-column: 1 / -1;
+  }
+  .recipe > .recipe-art {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    height: 108px;
+    margin: 0;
+    border-radius: 12px;
+  }
+  /* The plate fills the small picture; the cutlery beside it is cut off. */
+  .recipe > .recipe-art svg {
+    max-width: none;
+    margin-left: 50%;
+    transform: translateX(-50%);
+  }
+  .recipe > h2 {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 2px 0 0;
+    font-size: 18px;
+  }
+  .recipe > p.card-meta {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .recipe > .recipe-primary {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: end;
+  }
+  .recipe .recipe-contents {
+    margin: 10px 0 0;
+  }
+  .recipe > .recipe-nutrition {
+    margin: 0;
+  }
+  .recipe .feedback-row {
+    margin: 4px 0 0;
   }
   .recipe .feedback-row button {
     min-height: 44px;
@@ -1767,4 +1817,20 @@ td small {
   font-size: 13px;
   color: #5d6c58;
   margin: 4px 0 8px;
+}
+
+/* 自带菜谱 and the long list of staples a new kitchen starts with. */
+.starter-panel > h2 {
+  margin: 0;
+}
+.starter-panel > p {
+  margin: 6px 0 14px;
+}
+.staple-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 4px 12px;
+}
+.staple-choices > label {
+  margin: 0;
 }

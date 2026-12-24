@@ -23,7 +23,7 @@ from ..models.food import (
     utcnow,
 )
 from ..models.identity import User
-from .quantities import cooked_quantities
+from .quantities import cooked_quantities, staple_ids
 
 
 def owned(db, model, object_id, user_id, lock=False):
@@ -524,8 +524,9 @@ def _amounts_used(recipe, lines):
 def cook(db, user_id, key, body, *, operation=None):
     """Record a meal and take its ingredients out of stock, first expiring first.
 
-    By default a shortage refuses the whole record. Once the person says the meal is already made,
-    it is kept whatever the stock says: each batch gives what it has and none goes below zero.
+    By default a shortage of anything but a staple refuses the whole record. Once the person says
+    the meal is already made, it is kept whatever the stock says: each batch gives what it has and
+    none goes below zero.
     """
     already_cooked = getattr(body, "already_cooked", False)
 
@@ -540,7 +541,7 @@ def cook(db, user_id, key, body, *, operation=None):
         used = _amounts_used(snapshot, getattr(body, "used", ()))
         if used:
             snapshot["used"] = used
-        needed = cooked_quantities(snapshot, body.servings)
+        needed, staples = cooked_quantities(snapshot, body.servings), staple_ids(snapshot)
         today = shanghai_today()
         # Stable locking order across every write path; FEFO allocation follows after locks.
         batches = db.scalars(
@@ -572,7 +573,7 @@ def cook(db, user_id, key, body, *, operation=None):
                 if taken > 0:
                     consumption.append((batch, taken))
                     remaining -= taken
-            if remaining > 0 and not already_cooked:
+            if remaining > 0 and not already_cooked and ingredient_id not in staples:
                 raise AppError(
                     409, "INSUFFICIENT_STOCK", "Not enough usable inventory; refresh the plan"
                 )

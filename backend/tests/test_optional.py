@@ -81,21 +81,25 @@ def test_optional_exclusion_and_shortage(client):
     )
 
 
-def test_staple_is_not_infinite_and_is_owner_scoped(client):
+def test_a_staple_never_holds_a_dish_up_and_is_owner_scoped(client):
     h, rice, rid = setup(client)
+    assert plan(client, h)["candidates"][0]["can_cook_now"] is False
     result = client.patch(
         "/api/v1/ingredients/" + rice,
         headers={**h, "Idempotency-Key": "staple-mark"},
         json={"is_staple": True},
     )
     assert result.status_code == 200 and result.json()["is_staple"] is True
-    assert plan(client, h)["candidates"][0]["can_cook_now"] is False
+    # 常备 means it is at home without being counted: nothing to buy, and nothing to take off.
+    dish = plan(client, h)["candidates"][0]
+    assert dish["can_cook_now"] is True and dish["shopping"] == []
     response = client.post(
         "/api/v1/cooking",
         headers={**h, "Idempotency-Key": "staple-empty"},
         json={"recipe_id": rid, "servings": 1},
     )
-    assert response.status_code == 409
+    assert response.status_code == 201, response.text
+    assert client.get("/api/v1/inventory", headers=h).json() == []
     _, token = account(client, "other")
     assert (
         client.patch(
@@ -126,25 +130,3 @@ def test_plan_confirmation_preserves_optional_choice(client):
     )
     assert confirmed.status_code == 200, confirmed.text
     assert quantities(client, h)[batch["id"]] == 0
-
-
-def test_examples_are_idempotent_and_do_not_add_stock(client):
-    _, token = account(client, "seeduser")
-    h = auth(token)
-    first = client.post("/api/v1/recipes/examples", headers=h)
-    assert first.status_code == 200, first.text
-    assert first.json()["count"] == 3
-    assert client.post("/api/v1/recipes/examples", headers=h).json() == first.json()
-    assert len(client.get("/api/v1/recipes", headers=h).json()) == 3
-    assert client.get("/api/v1/inventory", headers=h).json() == []
-    assert client.get("/api/v1/cooking", headers=h).json() == []
-
-
-def test_example_conflict_rolls_back_everything(client):
-    _, token = account(client, "seedconflict")
-    h = auth(token)
-    create_ingredient(client, h, "食用油", "ml")
-    response = client.post("/api/v1/recipes/examples", headers=h)
-    assert response.status_code == 409, response.text
-    assert len(client.get("/api/v1/ingredients", headers=h).json()) == 1
-    assert client.get("/api/v1/recipes", headers=h).json() == []

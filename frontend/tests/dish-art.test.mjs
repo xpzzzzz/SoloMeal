@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dishKinds, kindOf, TONES } from '../.test-build/dishArt.js';
+import { brothOf, dishKinds, kindOf, TONES, vesselOf } from '../.test-build/dishArt.js';
 
 test('a dish picture shows its main foods, not its seasonings', () => {
   assert.deepEqual(dishKinds(['盐', '鸡蛋', '食用油', '葱', '番茄']), ['egg', 'tomato']);
@@ -12,16 +12,16 @@ test('names that contain another food are read as the food they are', () => {
   assert.equal(kindOf('鸡蛋'), 'egg', '不是肉');
   assert.equal(kindOf('鸡精'), null, '调味料');
   assert.equal(kindOf('牛奶'), 'dairy', '不是肉');
-  assert.equal(kindOf('土豆'), 'root', '不是豆腐');
+  assert.equal(kindOf('土豆'), 'potato', '不是豆腐');
   assert.equal(kindOf('番茄'), 'tomato');
-  assert.equal(kindOf('茄子'), 'greens');
+  assert.equal(kindOf('茄子'), 'eggplant');
   assert.equal(kindOf('米粉'), 'noodle');
-  assert.equal(kindOf('玉米'), 'root');
+  assert.equal(kindOf('玉米'), 'corn', '不是米饭');
   assert.equal(kindOf('油麦菜'), 'greens', '不是油');
-  assert.equal(kindOf('洋葱'), 'greens');
+  assert.equal(kindOf('洋葱'), 'onion', '不是葱');
   assert.equal(kindOf('豆瓣酱'), null);
-  assert.equal(kindOf('鸡胸肉'), 'meat');
-  assert.equal(kindOf('虾仁'), 'fish');
+  assert.equal(kindOf('鸡胸肉'), 'poultry');
+  assert.equal(kindOf('虾仁'), 'shrimp');
   assert.equal(kindOf('  '), null);
 });
 
@@ -47,4 +47,15 @@ test('a stock tile draws fruit as fruit and a seasoning as a jar', async () => {
   assert.deepEqual(dishKinds(['盐', '食用油']), ['generic'], '菜盘里仍不画调料');
   for (const kind of ['fruit', 'seasoning', 'oil', 'banana'])
     assert.match(TONES[kind], /^#[0-9a-f]{6}$/);
+});
+
+test('the dish name says what it is served in', () => {
+  assert.equal(vesselOf('番茄蛋花汤'), 'soup');
+  assert.equal(vesselOf('皮蛋瘦肉粥'), 'soup');
+  assert.equal(vesselOf('蒸蛋羹'), 'bowl', '蛋羹不是汤');
+  assert.equal(vesselOf('葱油拌面'), 'bowl');
+  assert.equal(vesselOf('咖喱鸡肉饭'), 'bowl');
+  assert.equal(vesselOf('土豆炖牛肉'), 'pot');
+  assert.equal(vesselOf('番茄炒蛋'), 'plate');
+  assert.notEqual(brothOf(['egg', 'tomato']), brothOf(['egg', 'seaweed']));
 });

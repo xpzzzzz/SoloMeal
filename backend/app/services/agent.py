@@ -348,7 +348,8 @@ def inventory(db, user_id, query=None, within_days=None):
         result["within_days"] = within_days
         batches = [b for b in batches if b["expires_on"] is not None and b["expires_on"] <= last]
     return {**result, "batches": batches,
-            "ingredients": [{"id": i.id, "name": i.name, "unit": i.unit} for i in items]}
+            "ingredients": [{"id": i.id, "name": i.name, "unit": i.unit,
+                             **({"is_staple": True} if i.is_staple else {})} for i in items]}
 
 
 def _foods(db, user_id, query, items):

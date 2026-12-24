@@ -89,6 +89,15 @@ export function guessLocation(name: string, isStaple = false): string {
   return '冷藏';
 }
 
+// The order foods are listed to pick from: by how the name is read, with the seasonings that are
+// always at home after the foods people shop for.
+export function inPickingOrder<T extends { name: string; is_staple?: boolean }>(items: T[]): T[] {
+  return [...items].sort(
+    (a, b) =>
+      Number(!!a.is_staple) - Number(!!b.is_staple) || a.name.localeCompare(b.name, 'zh-CN'),
+  );
+}
+
 // The place this ingredient went last time, else a guess from its name. A place typed in the
 // batch editor (冰箱上层) is not one of the form's choices, so it falls back to the guess.
 export function locationFor(

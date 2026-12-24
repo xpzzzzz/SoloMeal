@@ -60,7 +60,7 @@
 - receipt_imports/items：owner+用户内内容摘要重复提示、私有路径、解析草稿/修正/确认状态；确认入库复用operations事务幂等；原件内容不作为指令。
 - agent_sessions/runs：owner FK、消息/约束、状态、pending_action、恢复游标；工具执行前从session绑定owner，不接受模型提供owner。
 - tool_executions：run/owner、工具名、校验后参数、状态、结果/脱敏错误、时间、操作幂等键；SSE事件另有单调序号以便重放。
-- ingredients常备标记、recipe_ingredients可选标记待增；常备不是无限数量。
+- ingredients.is_staple 是常备标记，recipe_ingredients.optional 是可选标记。常备的食材没有库存或不够时不算缺，有库存时照常扣，不会扣成负数；规则见 [推荐与方案](planning.md) 最后一节。
 
 不预建没有服务和验收的空表。meal_plans与确认语义已落地；下一批为Agent与小票。
 

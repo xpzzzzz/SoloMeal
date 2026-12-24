@@ -16,6 +16,11 @@ class Credentials(BaseModel):
         return value.lower()
 
 
+class Registration(Credentials):
+    # The page asks for the built-in recipes; a script that registers an account starts empty.
+    starter_recipes: bool = Field(default=False, strict=True)
+
+
 class UserView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

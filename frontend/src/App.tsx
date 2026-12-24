@@ -30,7 +30,10 @@ import {
   type Ingredient,
   type Rating,
   type Recipe,
+  type Starter,
 } from './kitchen';
+import { inPickingOrder } from './inventoryText';
+import { inLibraryOrder, matchesRecipe } from './recipeLibrary';
 import LoginScreen from './LoginScreen';
 import { hashFor, pageFromHash, type Page } from './route';
 import PreferencesPanel from './PreferencesPanel';
@@ -39,7 +42,8 @@ import NutritionPage from './NutritionPage';
 import NutritionSettings from './NutritionSettings';
 import RecipeNutrition from './RecipeNutrition';
 import RecipeEditor from './RecipeEditor';
-import { methodName } from './cookingMethods';
+import StarterRecipes from './StarterRecipes';
+import { COOKING_METHODS, methodName } from './cookingMethods';
 // `loaded` stays false until the profile is read, so the 营养 page does not flash its intro.
 const NUTRITION_OFF = { enabled: false, hide_energy: false, loaded: false };
 
@@ -72,9 +76,11 @@ export default function App() {
     setPending(null);
     setDiscoverySeed(null);
     setSavedFeedback(null);
+    setStarter(null);
     setOnlyFavorites(false);
     setRecipeQuery('');
     setRecipeRating('all');
+    setRecipeMethod('all');
     setInventoryQuery('');
     if (!next) setTab('today', true);
     setBasket([]);
@@ -213,9 +219,27 @@ export default function App() {
     ]);
     setNotice('已加入采购组合，可继续选菜');
   }
+  const [starter, setStarter] = useState<Starter | null>(null);
+  useEffect(() => {
+    if (!token || tab !== 'recipes' || !nutrition.loaded) return;
+    // Only an offer: without an answer the page simply does not make it.
+    void api('/recipes/starter').then(setStarter, () => setStarter(null));
+  }, [token, tab, nutrition.loaded, recipes.length]);
+  // Says what happened; a dish is left out only when an amount has no counterpart in the unit the
+  // kitchen counts that food in.
+  async function installStarter() {
+    const done = await mutation('/recipes/starter');
+    await refresh();
+    const left = done.skipped.length
+      ? `；${done.skipped.join('、')}没有加，里面有食材的单位和你记的换算不了`
+      : '';
+    return `已加入 ${done.added} 道家常菜${left}`;
+  }
+  const addStarterRecipes = () => void perform(async () => setNotice(await installStarter()));
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [recipeQuery, setRecipeQuery] = useState(''),
-    [recipeRating, setRecipeRating] = useState('all');
+    [recipeRating, setRecipeRating] = useState('all'),
+    [recipeMethod, setRecipeMethod] = useState('all');
   const [inventoryQuery, setInventoryQuery] = useState('');
   const [register, setRegister] = useState(false);
   const [online, setOnline] = useState(browserOnline);
@@ -275,9 +299,9 @@ export default function App() {
       api('/nutrition/profile'),
     ]);
     if (sequence !== refreshSequence.current) return;
-    setItems(i);
+    setItems(inPickingOrder(i));
     setBatches(b);
-    setRecipes(r);
+    setRecipes(inLibraryOrder(r));
     setHistory(h);
     setPlans(p);
     setNutrition({ enabled: n.enabled, hide_energy: n.hide_energy, loaded: true });
@@ -404,7 +428,8 @@ export default function App() {
     (r) =>
       (!onlyFavorites || fbOf(r).favorite) &&
       (recipeRating === 'all' || fbOf(r).rating === recipeRating) &&
-      r.name.includes(recipeQuery.trim()),
+      (recipeMethod === 'all' || r.cooking_methods.includes(recipeMethod)) &&
+      matchesRecipe(r, recipeQuery),
   );
   // The whole state goes back every time, so switching a rating replaces it instead of stacking,
   // and a saved answer is kept in the card rather than waiting for the next list refresh.
@@ -430,7 +455,7 @@ export default function App() {
     const f = new FormData(event.currentTarget);
     void perform(async () => {
       const body = { username: f.get('username'), password: f.get('password') };
-      if (register) await api('/auth/register', 'POST', body);
+      if (register) await api('/auth/register', 'POST', { ...body, starter_recipes: true });
       const session = await api('/auth/login', 'POST', body);
       await startSession(session.access_token);
     });
@@ -703,11 +728,9 @@ export default function App() {
             api={api}
             proactiveKeys={proactiveKeys.current}
             onProactiveAction={openProactiveAction}
-            emptyAccount={!recipes.length && !batches.length}
-            onImport={async () => {
-              await api('/recipes/examples', 'POST');
-              await refresh();
-            }}
+            noStock={nutrition.loaded && !batches.length}
+            noRecipes={!recipes.length}
+            onImport={installStarter}
             goTo={(next) => {
               setTab(
                 next === 'inventory-add' ? 'inventory' : next === 'recipes-add' ? 'recipes' : next,
@@ -816,7 +839,7 @@ export default function App() {
                 <span className="sr-only">搜索菜谱</span>
                 <input
                   type="search"
-                  placeholder="搜索菜谱"
+                  placeholder="搜菜名或食材"
                   value={recipeQuery}
                   onChange={(e) => setRecipeQuery(e.target.value)}
                 />
@@ -828,6 +851,17 @@ export default function App() {
                   checked={onlyFavorites}
                   onChange={(e) => setOnlyFavorites(e.target.checked)}
                 />
+              </label>
+              <label>
+                <span className="sr-only">做法筛选</span>
+                <select value={recipeMethod} onChange={(e) => setRecipeMethod(e.target.value)}>
+                  <option value="all">全部做法</option>
+                  {COOKING_METHODS.map((m) => (
+                    <option value={m} key={m}>
+                      {methodName(m)}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label>
                 <span className="sr-only">评价筛选</span>
@@ -871,20 +905,23 @@ export default function App() {
                 onMealLogged={refresh}
               />
             </details>
+            <StarterRecipes place="above" starter={starter} busy={busy} onAdd={addStarterRecipes} />
             <div className="recipe-grid">
               {shownRecipes.length === 0 ? (
                 <section className="panel empty">
-                  <h2>{onlyFavorites ? '收藏里还没有菜谱' : '还没有菜谱'}</h2>
-                  <p>
+                  <h2>
                     {onlyFavorites
-                      ? '先在下面的菜谱上点「收藏」，它就会留在这份清单里。'
-                      : '导入基础示例，或点「添加菜谱」记录你拿手的一道。'}
-                  </p>
+                      ? '收藏里还没有菜谱'
+                      : recipes.length
+                        ? '没有找到这样的菜'
+                        : '还没有菜谱'}
+                  </h2>
+                  {onlyFavorites && <p>先在下面的菜谱上点「收藏」，它就会留在这份清单里。</p>}
                 </section>
               ) : (
                 shownRecipes.map((r) => (
                   <section className="panel recipe" key={r.id}>
-                    <RecipeArt names={r.ingredients.map((i) => i.name).join('、')} />
+                    <RecipeArt dish={r.name} names={r.ingredients.map((i) => i.name).join('、')} />
                     <h2>{r.name}</h2>
                     <p className="card-meta">
                       <span>
@@ -892,16 +929,16 @@ export default function App() {
                         {r.minutes} 分钟
                       </span>
                       {r.servings !== 1 && <span>{r.servings} 人份</span>}
+                      {r.cooking_methods.length > 0 && (
+                        <span className="methods">
+                          {r.cooking_methods.map((m, n) => (
+                            <span className="tag" key={n}>
+                              {methodName(m)}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                     </p>
-                    {r.cooking_methods.length > 0 && (
-                      <p className="methods">
-                        {r.cooking_methods.map((m, n) => (
-                          <span className="tag" key={n}>
-                            {methodName(m)}
-                          </span>
-                        ))}
-                      </p>
-                    )}
                     <details className="recipe-contents">
                       <summary>食材与做法</summary>
                       <ul>
@@ -1198,22 +1235,7 @@ export default function App() {
               busy={busy}
               refresh={refresh}
             />
-            <details className="panel examples-panel" open={!recipes.length || undefined}>
-              <summary>基础示例菜谱</summary>
-              <p>导入3道原创定量示例，仅添加食材种类和菜谱，不添加库存。重复导入不会重复创建。</p>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  void perform(async () => {
-                    await api('/recipes/examples', 'POST');
-                    await refresh();
-                    setNotice('示例菜谱已就绪，请按实际数量录入库存');
-                  })
-                }
-              >
-                导入示例菜谱
-              </button>
-            </details>
+            <StarterRecipes place="below" starter={starter} busy={busy} onAdd={addStarterRecipes} />
           </>
         )}
         {tab === 'receipts' && <ReceiptPanel api={api} items={items} onChanged={refresh} />}
