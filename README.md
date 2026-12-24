@@ -37,7 +37,7 @@
 | **菜谱与发现** | 新用户自带 50 道一人份家常菜，可以改也可以删；手工维护菜谱；用户触发模型生成候选，编辑并校验后加入个人菜谱 |
 | **推荐与选择** | 先检查忌口、厨具、时间和预算，再按库存、临期、近期重复和偏好排序；支持清库存、快速做、少采购、换口味等场景及「换一道」 |
 | **报价与采购** | 使用保存的包装报价按缺口向上取整；支持多菜合并采购、已买勾选、整单确认入库 |
-| **做饭与撤销** | 展示步骤、计时并记录实际用时；确认做完后一次性扣库存并写历史，撤销按批次消耗明细恢复 |
+| **做饭与撤销** | 展示步骤、计时并记录实际用时；开启语音后自动念步骤，说「下一步」就翻页，识别在本机完成；确认做完后一次性扣库存并写历史，撤销按批次消耗明细恢复 |
 | **反馈与个性化** | 收藏、喜欢／不喜欢、个人用时估计；可选的 Mem0 长期饮食偏好（默认关闭） |
 | **主动提醒** | 定时规则发现临期食材和滞留采购，在首页给出可一键继续的建议；不调用模型 |
 | **一人食助手** | 单 Agent 查询真实库存、菜谱、报价和历史，调用受控工具给建议；任何写入都先预览、再由用户确认 |
@@ -130,4 +130,4 @@ GitHub Actions（`.github/workflows/tests.yml`）对每个 PR 跑后端（MySQL 
 
 ## 来源与许可
 
-SoloMeal 由 [sergiparpal/meal-manager](https://github.com/sergiparpal/meal-manager)（一个 Hermes 插件）演进而来，后来重写为独立 Web 应用；原插件代码已从当前版本移除，可在 git 历史中找到，复用关系见 [上游审查](docs/upstream.md)。项目沿用 **GPL-3.0** 许可，见 [LICENSE](LICENSE)。
+SoloMeal 由 [sergiparpal/meal-manager](https://github.com/sergiparpal/meal-manager)（一个 Hermes 插件）演进而来，后来重写为独立 Web 应用；原插件代码已从当前版本移除，可在 git 历史中找到，复用关系见 [上游审查](docs/upstream.md)。项目沿用 **GPL-3.0** 许可，见 [LICENSE](LICENSE)。语音口令用的模型来自 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（Apache-2.0），见 [模型说明](frontend/src/voice/model/README.md)。

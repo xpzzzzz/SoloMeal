@@ -125,6 +125,26 @@ backend/.venv/Scripts/python.exe deploy/demo.py verify --url http://127.0.0.1:18
 
 verify使用原合成账号重新登录，比较全部演示业务快照、旧Agent状态和原图字节，并重放相同做饭/撤销幂等键确认不重复写入。恢复后先核对健康检查、数量、历史和私有图片，再考虑切换访问入口。当前工具不自动替换生产服务。
 
+## 用手机打开（家里 Wi-Fi）
+
+手机浏览器只在 HTTPS 页面上给麦克风，直接用 http 打开电脑的局域网地址连登录都用不了。叠加 `deploy/phone.compose.yaml` 会多开一个 HTTPS 入口（默认端口 18443），原来的 `127.0.0.1` 入口不变。
+
+1. 生成证书，目录必须是仓库外的新目录：
+
+   ```powershell
+   backend/.venv/Scripts/python.exe deploy/manage.py phone-cert --directory D:/SoloMeal-Private/phone
+   ```
+
+2. 在部署 env 文件里加一行 `PHONE_CERT_DIR=D:/SoloMeal-Private/phone`，再带上两个文件启动（平时已叠加其他文件的，把 `-f deploy/phone.compose.yaml` 加在后面）：
+
+   ```powershell
+   docker compose --env-file D:/SoloMeal-Private/demo.env -f compose.yaml -f deploy/phone.compose.yaml -p solomeal-demo up -d --build --wait
+   ```
+
+3. 用 `ipconfig` 查电脑的 IPv4 地址，手机连同一个 Wi-Fi，打开 `https://电脑地址:18443`。证书是自己生成的，浏览器会警告一次，点「高级」→「继续前往」。打不开时，检查 Windows 防火墙是否允许 18443 端口的专用网络访问。
+
+同一个 Wi-Fi 上的人都能打开登录页并注册账号，配了付费模型时新账号也能用助手，所以只在自己家的网络里开。不用时去掉 `-f deploy/phone.compose.yaml` 重新 `up -d` 就关掉。手机请求经过原来的入口，限流照常生效，但所有手机共用一份额度。
+
 ## 主动提醒定时器
 
 叠加 `deploy/proactivity.compose.yaml` 可启动每小时运行一次的 `proactivity-tick` 服务，详见[主动提醒](../docs/proactivity.md)。
