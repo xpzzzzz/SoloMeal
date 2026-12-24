@@ -166,6 +166,73 @@ test('跟助手说一句就排好几天的饭，确认后在今天页做、改�
   }
 });
 
+test('两个人的晚饭是两道菜配米饭，早饭像早饭，开始做时按每道菜的份数', async () => {
+  const server = await startFixture(0, { noon: true });
+  let browser;
+  try {
+    browser = await launchBrowser();
+    const page = await openPage(await mobileContext(browser), server.url);
+    await signUp(page, 'ui_schedule_two', PASSWORD, { starter: true });
+    const api = makeApi(server.url),
+      token = await api.signIn('ui_schedule_two', PASSWORD);
+    const read = async (path) => (await api.call(token, path)).data;
+    const foods = Object.fromEntries((await read('/ingredients')).map((i) => [i.name, i]));
+    // Enough for the dishes; of the rice there are 100 g, and two people eat 150 g.
+    for (const [name, quantity] of [
+      ['番茄', '900'],
+      ['鸡蛋', '10'],
+      ['西兰花', '600'],
+      ['猪里脊', '300'],
+      ['青椒', '300'],
+      ['大米', '100'],
+    ])
+      await api.call(token, '/inventory', 'POST', {
+        ingredient_id: foods[name].id,
+        quantity,
+        unit: foods[name].unit,
+        expires_on: testDate(5),
+        expiry_source: 'user',
+      });
+    const panel = page.locator('.home-schedule');
+    await panel.getByRole('button', { name: '说说想怎么吃，让助手排' }).click();
+    await page.getByLabel('想安排怎样的一餐？').fill('测试安排两个人今晚和明早');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    const draft = page.locator('.schedule-draft');
+    const rows = draft.locator('.arranged-meals > li');
+    await rows.nth(1).waitFor();
+    const [dinner, breakfast] = [rows.nth(0), rows.nth(1)];
+    assert.equal(await dinner.locator('.arranged-dish').count(), 2);
+    assert.equal(await dinner.locator('.arranged-rice').innerText(), '配米饭，大米不够');
+    assert.match(
+      await breakfast.locator('b').first().innerText(),
+      /粥|面|饼|吐司|三明治|疙瘩|蛋|玉米|红薯/,
+    );
+    assert.equal(await breakfast.locator('.arranged-rice').count(), 0);
+    await waitText(page, /配米饭/);
+    assert.equal(await horizontalOverflow(page), 0);
+    await draft.scrollIntoViewIfNeeded();
+    await shot(page, 'schedule-two-mobile.png');
+
+    await draft.getByRole('button', { name: '就这么安排', exact: true }).click();
+    await draft.getByRole('button', { name: '去「今天」看' }).click();
+    await panel.locator('.arranged-meals > li').nth(1).waitFor();
+    assert.equal(await panel.locator('.arranged-rice').innerText(), '配米饭，大米不够');
+    await shot(page, 'schedule-two-home-mobile.png');
+    const [tonight] = (await read('/schedule')).meals;
+    assert.deepEqual([tonight.servings, tonight.portion, tonight.dishes.length], [2, 1, 2]);
+
+    // Two dishes for two people: each of them is cooked as one serving.
+    await panel.getByRole('button', { name: '开始做饭' }).first().click();
+    const portions = page.locator('.cook-servings input');
+    await portions.waitFor();
+    assert.equal(await portions.inputValue(), '1');
+    assert.deepEqual(page.problems, []);
+  } finally {
+    await browser?.close();
+    await server.stop();
+  }
+});
+
 test('没有助手时，今天页不提安排几天的饭', async () => {
   const server = await startFixture(0, { noModel: true });
   let browser;

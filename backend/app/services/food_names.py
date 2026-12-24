@@ -55,6 +55,9 @@ FAMILIES = {
     **dict.fromkeys(("豆制品", "豆类"), _family(
         "soybean tofu- soymilk fermented-tofu miso mung-bean adzuki-bean edamame",
         "豆腐 豆干 豆皮 腐竹 千张 豆浆 黄豆 黑豆")),
+    **dict.fromkeys(("主食", "米面"), _family(
+        "rice- noodles- instant-noodles bread- oats-dry millet-raw wheat-flour cornmeal",
+        "米饭 面条 挂面 拉面 乌冬 馒头 包子 面包 吐司 饼 年糕 河粉 米线 饺子 馄饨")),
     "坚果": _family("walnut almond cashew pistachio peanut peanut-butter",
                   "核桃 杏仁 腰果 榛 松子 开心果 花生 夏威夷果"),
 }

@@ -1,7 +1,8 @@
 import type { Starter } from './kitchen';
 
 // The home dishes that come with the app. A kitchen from before them is offered the whole set
-// above its own recipes; one that has them can get back, from a fold below, what it deleted.
+// above its own recipes; one that has them can add, from a fold below, what it deleted and what
+// a later version brought.
 export default function StarterRecipes({
   starter,
   place,
@@ -26,10 +27,10 @@ export default function StarterRecipes({
     );
   return (
     <details className="panel starter-panel">
-      <summary>找回自带菜谱</summary>
-      <p className="muted">有 {starter.missing} 道已经不在菜谱里。</p>
+      <summary>更多自带菜谱</summary>
+      <p className="muted">有 {starter.missing} 道不在你的菜谱里。</p>
       <button className="secondary" disabled={busy} onClick={onAdd}>
-        加回来
+        加进来
       </button>
     </details>
   );

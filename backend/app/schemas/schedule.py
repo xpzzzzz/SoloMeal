@@ -25,6 +25,8 @@ class ScheduledMeal(Input):
     date: date
     slot: MealTime
     servings: int = Field(ge=1, le=10, strict=True)
+    # How many servings each dish is made for, where several dishes are shared; as many as eat if left out.
+    portion: int | None = Field(default=None, ge=1, le=10, strict=True)
     conditions: MealConditions = Field(default_factory=MealConditions)
     recipe_ids: list[UUID] = Field(min_length=1, max_length=MAX_DISHES)
 

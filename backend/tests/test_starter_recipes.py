@@ -55,9 +55,9 @@ def save_recipe(client, h, name, lines):
 def test_every_dish_could_have_been_typed_in_by_a_person():
     pack = starter_recipes.pack()
     dishes = pack["recipes"]
-    assert len(dishes) == 50
-    assert len({dish["id"] for dish in dishes}) == 50
-    assert len({canonical(dish["name"]) for dish in dishes}) == 50
+    assert len(dishes) == 60
+    assert len({dish["id"] for dish in dishes}) == 60
+    assert len({canonical(dish["name"]) for dish in dishes}) == 60
     used = set()
     for dish in dishes:
         optional = dish.get("optional", {})
@@ -89,11 +89,11 @@ def test_the_foods_have_nutrition_and_answer_to_exclusions():
 def test_a_new_kitchen_has_the_dishes_and_can_choose_one_at_once(client):
     h = newcomer(client)
     recipes = read(client, h, "recipes")
-    assert len(recipes) == 50 and all(r["servings"] == 1 for r in recipes)
+    assert len(recipes) == 60 and all(r["servings"] == 1 for r in recipes)
     assert {r["source_type"] for r in recipes} == {"starter"}
     assert read(client, h, "inventory") == [] and read(client, h, "cooking") == []
     assert read(client, h, "me/preferences")["equipment"] == ["炒锅", "煮锅", "蒸锅", "电饭锅"]
-    assert read(client, h, "recipes/starter") == {"total": 50, "missing": 0, "installed": True}
+    assert read(client, h, "recipes/starter") == {"total": 60, "missing": 0, "installed": True}
 
     shelve(client, h, 番茄=400, 鸡蛋=6)
     home = read(client, h, "home")["sections"]["recommendations"]["data"]
@@ -108,7 +108,7 @@ def test_only_the_page_asks_for_them(client):
     h = auth(token)
     assert read(client, h, "recipes") == [] and read(client, h, "ingredients") == []
     assert read(client, h, "me/preferences")["equipment"] == []
-    assert read(client, h, "recipes/starter") == {"total": 50, "missing": 50, "installed": False}
+    assert read(client, h, "recipes/starter") == {"total": 60, "missing": 60, "installed": False}
     refused = client.post("/api/v1/auth/login", json={
         "username": "scripted", "password": PASSWORD, "starter_recipes": True})
     assert refused.status_code == 422
@@ -119,7 +119,7 @@ def test_a_taken_name_leaves_the_first_kitchen_alone(client):
     again = client.post("/api/v1/auth/register", json={
         "username": "newcook", "password": PASSWORD, "starter_recipes": True})
     assert again.status_code == 409 and again.json()["error"]["code"] == "USERNAME_TAKEN"
-    assert len(read(client, h, "recipes")) == 50
+    assert len(read(client, h, "recipes")) == 60
 
 
 def test_an_existing_kitchen_keeps_its_own_dishes_foods_and_settings(client):
@@ -131,9 +131,9 @@ def test_an_existing_kitchen_keeps_its_own_dishes_foods_and_settings(client):
     soy = create_ingredient(client, h, "酱油", "ml")
     mine = save_recipe(client, h, "西红柿炒鸡蛋", [(tomato, "3", "piece"), (egg, "110", "g")])
 
-    assert add(client, h) == {"added": 49, "skipped": []}
+    assert add(client, h) == {"added": 59, "skipped": []}
     recipes = {r["name"]: r for r in read(client, h, "recipes")}
-    assert len(recipes) == 50 and "番茄炒蛋" not in recipes
+    assert len(recipes) == 60 and "番茄炒蛋" not in recipes
     kept = {k: v for k, v in recipes["西红柿炒鸡蛋"].items() if k != "feedback"}
     assert kept == mine
     # Its own foods are used, in the units it counts them in, and none is added a second time.
@@ -166,12 +166,12 @@ def test_adding_again_brings_back_only_what_is_gone(client):
     gone = client.request("DELETE", "/api/v1/recipes/" + recipes["红烧肉"]["id"],
                           headers={**h, "Idempotency-Key": "delete-01"}, json={"expected_version": 1})
     assert gone.status_code == 200, gone.text
-    assert read(client, h, "recipes/starter") == {"total": 50, "missing": 1, "installed": True}
+    assert read(client, h, "recipes/starter") == {"total": 60, "missing": 1, "installed": True}
     assert add(client, h) == {"added": 1, "skipped": []}
     assert add(client, h) == {"added": 1, "skipped": []}  # The same request, answered again.
     assert add(client, h, "starter-add-02") == {"added": 0, "skipped": []}
     names = [r["name"] for r in read(client, h, "recipes")]
-    assert len(names) == 50 and {"我的豆腐", "红烧肉"} <= set(names) and "麻婆豆腐" not in names
+    assert len(names) == 60 and {"我的豆腐", "红烧肉"} <= set(names) and "麻婆豆腐" not in names
 
 
 def test_a_dish_without_a_known_amount_is_left_out_and_named(client):
@@ -181,11 +181,11 @@ def test_a_dish_without_a_known_amount_is_left_out_and_named(client):
     create_ingredient(client, h, "葱", "piece")
     result = add(client, h)
     # Nobody knows what one 排骨 weighs. A spring onion on top is only left off.
-    assert result["skipped"] == ["宫保鸡丁", "糖醋排骨", "清蒸鲈鱼", "玉米排骨汤", "葱油拌面", "冬瓜排骨汤"]
-    assert result["added"] == 44
+    assert result["skipped"] == ["宫保鸡丁", "糖醋排骨", "清蒸鲈鱼", "玉米排骨汤", "葱油拌面", "冬瓜排骨汤", "葱花鸡蛋饼"]
+    assert result["added"] == 53
     recipes = {r["name"]: r for r in read(client, h, "recipes")}
     assert "葱" not in {line["name"] for line in recipes["番茄炒蛋"]["ingredients"]}
-    assert not {"玉米", "冬瓜", "鲈鱼"} & {item["name"] for item in read(client, h, "ingredients")}
+    assert not {"冬瓜", "鲈鱼"} & {item["name"] for item in read(client, h, "ingredients")}
 
 
 @pytest.mark.parametrize("key", ["", "short"])
@@ -255,7 +255,7 @@ def test_the_assistant_reads_the_whole_kitchen_and_does_not_send_for_salt(client
     assert {row["食材"] for row in stocked["库存"]} == {"番茄", "鸡蛋", "土豆"}
     assert {"盐", "食用油"} <= set(stocked["家里常备、没记数量的"])
     assert "盐" not in stocked["没有库存的食材"] and "五花肉" in stocked["没有库存的食材"]
-    assert recipes["共"] == "50道" and len(recipes["菜谱"]) == 50
+    assert recipes["共"] == "60道" and len(recipes["菜谱"]) == 60
     assert advice["符合条件的菜"][0]["食材"] == "齐了，现在就能做"
     assert not any("盐" in line for line in advice["其他符合条件的菜"])
     assert all(size(seen) <= model_view.RESULT_LIMIT for seen in (stocked, recipes, advice))

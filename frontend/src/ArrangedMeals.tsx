@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { dishNote, mealName, type ArrangedDish, type ArrangedMeal } from './scheduleText';
+import { dishNote, mealName, riceText, type ArrangedDish, type ArrangedMeal } from './scheduleText';
 import { RecipeArt } from './ui';
 
 // One row per meal, the same on the home page and under the assistant's answer.
@@ -44,6 +44,7 @@ export default function ArrangedMeals({
               </div>
             );
           })}
+          {meal.rice && <p className="arranged-rice">{riceText(meal)}</p>}
         </li>
       ))}
     </ul>

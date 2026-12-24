@@ -138,7 +138,7 @@ try {
   await desktop.locator('.arranged-meals > li').nth(2).waitFor();
   await save(desktop, 'home');
   await goTo(desktop, '我的菜谱');
-  await desktop.locator('.recipe').nth(49).waitFor();
+  await desktop.locator('.recipe').nth(59).waitFor();
   await save(desktop, 'recipes');
 
   const phone = await open({
@@ -157,7 +157,7 @@ try {
   await phone.getByText('番茄鸡蛋面').first().waitFor();
   await save(phone, 'phone-nutrition');
   await goTo(phone, '我的菜谱');
-  await phone.locator('.recipe').nth(49).waitFor();
+  await phone.locator('.recipe').nth(59).waitFor();
   await save(phone, 'phone-recipes');
   await phone
     .locator('.recipe')
