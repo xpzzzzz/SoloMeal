@@ -223,23 +223,24 @@ export default function InventoryEditor({
         </div>
       )}
       <h3>常备食材</h3>
-      <p>勾选后，开始做饭前不再提示缺它。</p>
-      {items.map((item) => (
-        <label key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <input
-            style={{ width: 'auto' }}
-            type="checkbox"
-            disabled={busy}
-            checked={!!item.is_staple}
-            onChange={(e) =>
-              void perform(async () => {
-                await mutate('/ingredients/' + item.id, 'PATCH', { is_staple: e.target.checked });
-              })
-            }
-          />
-          {item.name}
-        </label>
-      ))}
+      <p>勾选的当作家里一直有，推荐和采购不会算它缺。</p>
+      <div className="staple-choices">
+        {items.map((item) => (
+          <label key={item.id}>
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={!!item.is_staple}
+              onChange={(e) =>
+                void perform(async () => {
+                  await mutate('/ingredients/' + item.id, 'PATCH', { is_staple: e.target.checked });
+                })
+              }
+            />
+            {item.name}
+          </label>
+        ))}
+      </div>
       {notice && <p role="status">{notice}</p>}
     </details>
   );

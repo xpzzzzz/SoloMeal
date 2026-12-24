@@ -109,6 +109,14 @@ test('a card says how many ingredients are at home and what buying the rest cost
     stockLine(card({ shopping: [{}, {}, {}], missing_ingredient_count: 3 })),
     '3样食材家里都不够',
   );
+  const seasoned = {
+    ingredients: [...recipe.ingredients, { name: '盐', optional: false, is_staple: true }],
+  };
+  assert.equal(
+    stockLine(card({ recipe: seasoned, shopping: [{}], missing_ingredient_count: 1 })),
+    '3样食材家里有2样够用',
+    '常备的不算在里面',
+  );
   assert.equal(priceLine(card({ shopping: [] })), '');
   assert.equal(
     priceLine(card({ shopping: [{}], price_complete: true, known_purchase_cost: '6.50' })),

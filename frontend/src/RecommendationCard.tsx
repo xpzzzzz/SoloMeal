@@ -19,7 +19,10 @@ export default function RecommendationCard({
     needs = needsLine(c);
   return (
     <article className="recommendation-card">
-      <RecipeArt names={(c.recipe.ingredients || []).map((i: any) => i.name).join('、')} />
+      <RecipeArt
+        dish={c.recipe.name}
+        names={(c.recipe.ingredients || []).map((i: any) => i.name).join('、')}
+      />
       <div className="card-body">
         <h3>
           {c.recipe.name}

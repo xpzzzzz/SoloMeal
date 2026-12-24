@@ -34,7 +34,7 @@ def _family(ids, parts=""):
 MEAT = _family("meat lard", "肉 猪 五花 里脊 排骨 肠 火腿 培根 鸡 鸭 鹅 牛 羊")
 SEAFOOD = _family("aquatic oyster-sauce", "鱼 虾 蟹 贝 蛤 螺 蛏 蚝 鱿 海参 海鲜")
 DAIRY = _family("dairy butter", "奶 芝士 黄油")
-CHILI = _family("chili-", "辣 剁椒 泡椒 小米椒")
+CHILI = _family("chili-", "辣 剁椒 泡椒 小米椒 豆瓣酱")
 FAMILIES = {
     **dict.fromkeys(("肉", "肉类"), MEAT),
     **dict.fromkeys(("荤", "荤菜", "荤腥"), Family(MEAT.ids + SEAFOOD.ids, MEAT.parts + SEAFOOD.parts)),

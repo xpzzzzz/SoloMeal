@@ -30,6 +30,8 @@ export type Recipe = {
   name: string;
   version: number;
   source: string;
+  source_type?: string;
+  source_ref?: string | null;
   minutes: number;
   servings: number;
   equipment: string[];
@@ -44,6 +46,8 @@ export type Recipe = {
     optional?: boolean;
   }[];
 };
+// The built-in dishes this kitchen does not have, and whether it ever had any of them.
+export type Starter = { total: number; missing: number; installed: boolean };
 export type Cook = {
   id: string;
   recipe: Recipe;
