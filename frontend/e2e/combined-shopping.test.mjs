@@ -86,7 +86,7 @@ test('F7 two recipes, merged preview, checks and explicit inventory confirmation
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await useTab(page, '报价与采购');
-    await page.getByRole('button', { name: '刷新报价与采购', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '采购草稿与记录', exact: true }).waitFor();
     await page.getByRole('button', { name: '保存组合采购清单' }).click();
     await page.getByRole('heading', { name: '采购清单', exact: true }).waitFor();
     await page.getByLabel('已买 · 鸡蛋', { exact: true }).waitFor();
@@ -106,12 +106,12 @@ test('F7 two recipes, merged preview, checks and explicit inventory confirmation
     );
     await page.getByLabel('已买 · 鸡蛋', { exact: true }).click();
     assert.equal((await checkedResponse).status(), 200);
-    await page.getByRole('button', { name: '刷新报价与采购', exact: true }).click();
+    await page.getByRole('button', { name: '刷新库存', exact: true }).click();
     assert.equal(await page.getByLabel('已买 · 鸡蛋', { exact: true }).isChecked(), true);
     assert.equal((await call('/inventory')).length, 1);
     const quantity = page.getByLabel('实际购买量（个）', { exact: true });
     await quantity.fill('7');
-    await page.getByRole('button', { name: '刷新报价与采购', exact: true }).click();
+    await page.getByRole('button', { name: '刷新库存', exact: true }).click();
     assert.equal(await quantity.inputValue(), '7');
     await quantity.fill('6');
     await page.getByLabel('本项实际总价（元，可留空）', { exact: true }).fill('6');

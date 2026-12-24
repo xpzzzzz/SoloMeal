@@ -1520,6 +1520,16 @@ td small {
   .sidebar > .assistant-launch > span {
     display: none;
   }
+  /* It floats over the page, so it leaves while the reader scrolls down, and on its own page. */
+  .sidebar > .assistant-launch {
+    transition: transform 0.2s;
+  }
+  .sidebar > .assistant-launch.out-of-the-way:not(:focus-visible) {
+    transform: translateY(80px);
+  }
+  .sidebar > .assistant-launch.active {
+    display: none;
+  }
   .sidebar > .assistant-launch .ui-icon {
     width: 23px;
     height: 23px;

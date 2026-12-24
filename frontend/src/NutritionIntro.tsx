@@ -20,15 +20,8 @@ export default function NutritionIntro({
   return (
     <section className="panel nutrition-intro">
       <h2>营养助手还没打开</h2>
-      <p>打开以后可以：</p>
-      <ul>
-        <li>记下每天吃了什么：做过的饭、库存里直接吃的、参考食物或包装食品。</li>
-        <li>对照每日参考值，看蛋白质、蔬菜、膳食纤维还差多少，钠有没有超。</li>
-        <li>推荐时多一个「补营养」场景，按今天还差的营养给菜加分。</li>
-      </ul>
-      <p className="muted">
-        数值按参考数据估算，只作日常参考，不是医疗或营养建议。不打开的话，其他功能都不受影响。
-      </p>
+      <p>记下每天吃了什么，看还差哪些营养，推荐时帮你补上。</p>
+      <p className="muted">数值是估算，不是医疗建议。</p>
       <div className="row">
         <button
           disabled={busy}

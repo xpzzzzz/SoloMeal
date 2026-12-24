@@ -103,7 +103,7 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
       'f8race-noodle-01',
     );
     const before = requests.length;
-    await page.getByRole('button', { name: '刷新今天', exact: true }).click();
+    await page.getByRole('button', { name: '刷新库存', exact: true }).click();
     await waitText(page, /今天的数据已更新，推荐条件保持不变。/);
     assert.equal(await page.getByLabel('推荐场景').inputValue(), 'quick', '刷新不覆盖用户已选场景');
     assert.equal(
@@ -115,9 +115,9 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
     assert.equal(await page.locator('.home-attention li').count(), 2, '要处理按服务端聚合重读');
     assert.match(await page.locator('.home-todo').innerText(), /挂面 150 克\s+明天到期/);
     assert.deepEqual(
-      requests.slice(before).filter((r) => !r.startsWith('GET /home')),
+      requests.slice(before).filter((r) => !r.startsWith('GET ')),
       [],
-      '刷新今天只走聚合读取',
+      '刷新今天只读取，不重跑推荐',
     );
 
     const pending = page.waitForResponse(
@@ -127,7 +127,7 @@ test('今天首页刷新不覆盖已改的推荐场景，其余三块重读服�
     const sent = (await pending).request().postDataJSON();
     assert.equal(sent.scenario, 'quick');
     assert.equal(sent.max_minutes, 20, '快速做仍按20分钟上限');
-    await page.getByRole('button', { name: '刷新今天', exact: true }).click();
+    await page.getByRole('button', { name: '刷新库存', exact: true }).click();
     await waitText(page, /今天的数据已更新，推荐条件保持不变。/);
     assert.equal(await page.getByLabel('推荐场景').inputValue(), 'quick');
     assert.ok((await page.locator('.recommendation-card').count()) > 0, '已生成的结果留在原处');

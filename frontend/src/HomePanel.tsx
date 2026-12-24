@@ -40,6 +40,7 @@ const text = (e: unknown) =>
 
 export default function HomePanel({
   api,
+  refreshSignal,
   noStock,
   noRecipes,
   onImport,
@@ -57,6 +58,8 @@ export default function HomePanel({
   api: Api;
   noStock: boolean;
   noRecipes: boolean;
+  // Goes up when the page's refresh button is pressed.
+  refreshSignal: number;
   // Adds the built-in dishes and says how that went.
   onImport: () => Promise<string>;
   goTo: (target: Page | 'inventory-add' | 'recipes-add') => void;
@@ -164,6 +167,12 @@ export default function HomePanel({
       loadSeq.current++;
     };
   }, []);
+  const refreshed = useRef(refreshSignal);
+  useEffect(() => {
+    if (refreshed.current === refreshSignal) return;
+    refreshed.current = refreshSignal;
+    void refresh();
+  }, [refreshSignal]);
   const sections = home?.sections;
   const waiting = (
     <p role={loadError ? 'alert' : 'status'} className="muted">
@@ -236,9 +245,11 @@ export default function HomePanel({
     <div className="home">
       <div className="home-head">
         <span className="muted">今天 · {home?.display_date || '…'}</span>
-        <button className="text-button" disabled={busy} onClick={() => void refresh()}>
-          {loadError ? '重试首页' : '刷新今天'}
-        </button>
+        {loadError && (
+          <button className="text-button" disabled={busy} onClick={() => void refresh()}>
+            重试首页
+          </button>
+        )}
         {loadError && <p role="alert">{loadError}</p>}
         {notice && <p role="status">{notice}</p>}
       </div>

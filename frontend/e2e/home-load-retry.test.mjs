@@ -39,7 +39,7 @@ test('首次首页请求失败后可重试并恢复各栏', async () => {
     await page.getByRole('button', { name: '重试首页', exact: true }).click();
     await recovered;
     await waitText(page, /今天的数据已更新。/);
-    await page.getByRole('button', { name: '刷新今天', exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: '重试首页', exact: true }).count(), 0);
     assert.equal(await page.locator('.home-section').filter({ hasText: '正在读取…' }).count(), 0);
     assert.equal(
       await page.locator('.home-section').filter({ hasText: '首页读取失败' }).count(),

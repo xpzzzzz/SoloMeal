@@ -176,7 +176,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     await useTab(page, '今天');
     await page.locator('.recommendation-card').first().waitFor();
     const before = requests.length;
-    await page.getByRole('button', { name: '刷新今天', exact: true }).click();
+    await page.getByRole('button', { name: '刷新库存', exact: true }).click();
     await waitText(page, /今天的数据已更新，推荐条件保持不变。/);
     assert.deepEqual(
       requests.slice(before).filter((r) => r.startsWith('POST /recommendations')),

@@ -83,9 +83,6 @@ export default function ShoppingPanel({
   return (
     <div className="shopping-workspace">
       <p role="status">{notice}</p>
-      <button className="secondary" disabled={busy} onClick={() => void run(load)}>
-        刷新报价与采购
-      </button>
       <section className="panel">
         <h2>采购草稿与记录</h2>
         {!lists.length && <p className="muted">还没有要买的东西。</p>}
