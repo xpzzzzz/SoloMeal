@@ -176,13 +176,10 @@ for (const mobile of [false, true])
         await page.getByLabel('想安排怎样的一餐？').inputValue(),
         '推荐20分钟内能做好的菜',
       );
-      assert.equal(
-        await page
-          .locator('.technical-details')
-          .first()
-          .evaluate((el) => el.open),
-        false,
-        '技术记录保留为折叠入口',
+      assert.doesNotMatch(
+        await page.locator('main').innerText(),
+        /运行|工具|记录|上下文/,
+        '助手页只说做饭的话',
       );
       await page.evaluate(() => window.scrollTo(0, 0));
       await shot(page, `comfort-${mobile ? 'mobile' : 'desktop'}-assistant.png`);

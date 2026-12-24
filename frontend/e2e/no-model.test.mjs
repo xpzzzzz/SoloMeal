@@ -20,7 +20,7 @@ test('没有配置模型时不出现助手入口，旧链接打开也只说明�
     const page = await openPage(await desktopContext(browser), server.url);
     const known = page.waitForResponse((r) => r.url().endsWith('/agent/capabilities'));
     await signUp(page, 'no_model', 'no-model-fixture-1');
-    assert.deepEqual(await (await known).json(), { model_enabled: false });
+    assert.equal((await (await known).json()).model_enabled, false);
     await useTab(page, '食材库存');
     const launch = page.getByRole('button', { name: '一人食助手', exact: true });
     assert.equal(await launch.count(), 0);

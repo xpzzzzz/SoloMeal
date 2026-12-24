@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   launchBrowser,
   mobileContext,
+  openConversation,
   openPage,
   signIn,
   useTab,
@@ -36,7 +37,7 @@ try {
   await waitText(page, /小票/);
   await page.screenshot({ path: output + '-receipts.png', fullPage: true });
   await useTab(page, '一人食助手');
-  await page.getByRole('button', { name: '查库存 · 1 次运行', exact: true }).click();
+  await openConversation(page, '查库存');
   await waitText(page, /尚未配置模型/);
   assert.equal(await horizontalOverflow(page), 0);
   assert.deepEqual(page.problems, []);

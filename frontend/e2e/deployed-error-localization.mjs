@@ -9,6 +9,7 @@ import path from 'node:path';
 import {
   launchBrowser,
   desktopContext,
+  openConversation,
   openPage,
   signIn,
   useTab,
@@ -34,7 +35,7 @@ try {
   });
   assert.ok(asset, 'the page must load a single bundled script');
   const bundleHasCodeTable =
-    asset.body.includes('RUN_NOT_READY') && asset.body.includes('当前运行状态无法继续');
+    asset.body.includes('RUN_NOT_READY') && asset.body.includes('这个回答已经不能接着做了');
   assert.ok(bundleHasCodeTable, 'the shipped bundle must carry the RUN_NOT_READY localization');
 
   await signIn(page, credentials.username, credentials.password);
@@ -110,27 +111,26 @@ try {
   }
 
   const failedOpen = await page.evaluate(async (token) => {
-    const runs = await (
-      await fetch('/api/v1/agent/runs', { headers: { Authorization: 'Bearer ' + token } })
-    ).json();
-    const failed = runs.find((r) => r.status === 'failed');
+    const read = async (path) =>
+      (await fetch(path, { headers: { Authorization: 'Bearer ' + token } })).json();
+    // The page opens the latest run of a conversation, so only such a one can be looked at there.
+    const sessions = await read('/api/v1/agent/sessions');
+    const latest = new Map(sessions.map((s) => [s.latest_run_id, s.title]));
+    const runs = await read('/api/v1/agent/runs');
+    const failed = runs.find((r) => r.status === 'failed' && latest.has(r.id));
     if (!failed) return null;
     // The list projection carries no result body; the failure code lives in the run view.
-    const full = await (
-      await fetch('/api/v1/agent/runs/' + failed.id, {
-        headers: { Authorization: 'Bearer ' + token },
-      })
-    ).json();
-    return { id: failed.id, error: full.result?.error };
+    const full = await read('/api/v1/agent/runs/' + failed.id);
+    return { id: failed.id, title: latest.get(failed.id), error: full.result?.error };
   }, token);
   let pageShown = '';
   if (failedOpen) {
     // Keep in sync with frontend/src/errorText.ts — assert the exact table text, not a
     // generic prefix, so a missing or drifted code entry cannot pass silently.
     const chineseByCode = {
-      RUN_NOT_READY: '当前运行状态无法继续，本次没有新进展；请查看运行状态，或开始新对话',
-      STEP_LIMIT: '助手已达到单轮步数上限，继续或恢复都会立即再次超限；请开始新对话',
-      CONTEXT_LIMIT: '对话上下文已达上限，请开始新对话',
+      RUN_NOT_READY: '这个回答已经不能接着做了，可以重新问一遍',
+      STEP_LIMIT: '这个问题绕得太久，助手停下了；请换个说法，开始新对话',
+      CONTEXT_LIMIT: '这段对话太长了，请开始新对话',
       MODEL_NOT_CONFIGURED: '尚未配置模型，请按后端说明设置模型地址、名称和密钥',
       MODEL_UNAVAILABLE: '模型服务暂时不可用，请稍后重试',
       MODEL_PROTOCOL_ERROR: '模型应答异常，请稍后重试或改用页面操作',
@@ -141,16 +141,11 @@ try {
       'the failed run carries a code the page localizes: ' + JSON.stringify(failedOpen.error),
     );
     await useTab(page, '一人食助手');
-    await page.getByText('所有运行记录').click();
-    const open = page.locator('button.text-button', { hasText: failedOpen.id.slice(0, 8) });
-    if (await open.count()) {
-      await open.first().click();
-      await page.waitForTimeout(1_500);
-    }
+    await openConversation(page, failedOpen.title);
+    await waitText(page, /没有答成：/);
     pageShown = await bodyText(page);
-    assert.match(pageShown, /本次运行失败：/);
     assert.ok(
-      pageShown.includes('本次运行失败：' + expected),
+      pageShown.includes('没有答成：' + expected),
       'the page must render the exact Chinese text for ' + failedOpen.error.code,
     );
     assert.ok(

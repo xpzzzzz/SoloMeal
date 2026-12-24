@@ -27,6 +27,13 @@ class RunInput(Input):
         return self
 
 
+class FeedbackInput(Input):
+    """Whether the user finds an answer wrong, and in their own words why."""
+
+    wrong: bool
+    note: str = Field(default="", max_length=500)
+
+
 class EmptyInput(Input):
     pass
 

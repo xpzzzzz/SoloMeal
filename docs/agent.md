@@ -201,3 +201,19 @@ A026的冻结oracle（expected_action=recommend_meal、servings=3）与它保留
 - 再次对话时，系统消息里有一行说明现在安排到哪天，模型不用先查。
 
 只用脚本模型测过，v25 没有真实模型的成绩。验证见 [记录](validation/meal-schedule-1224.md)。
+
+## 页面怎么显示一次运行（2026-12-24）
+
+| 文件（`frontend/src/`） | 做什么 |
+| --- | --- |
+| `AgentPanel.tsx` | 对话、输入框、发送与停止；没确认的运行在用户接着说话时先取消 |
+| `agentSteps.ts`、`AgentSteps.tsx` | 把已存的工具结果写成一行一步的中文，加一句正在做什么 |
+| `AgentConfirm.tsx` | 入库、做饭、撤销、记一餐和保存方案前的确认卡片 |
+| `AgentFeedback.tsx` | 「答得不对」 |
+
+- **停止不等模型。** 页面立刻放弃这次运行，再请求 `cancel`；服务端换掉租约，正在进行的那一步回来也写不进去。模型那边已经发出的请求收不回，照样计费。
+- **「答得不对」** 走 `POST /api/v1/agent/runs/{id}/feedback`，写进 `agent_runs.wrong_note`（空字符串表示没写原因，`null` 表示没标），不影响运行状态。`python -m app.commands.export_wrong_answers` 导出，用来出新考题。
+- 会话列表按 `agent_sessions.updated_at` 倒序。
+- `GET /capabilities` 多返回 `memory_enabled`，没有记忆服务时页面不显示管理入口。
+
+验证见 [记录](validation/assistant-page-1224.md)。

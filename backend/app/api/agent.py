@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 
 from ..models.agent import AgentRun, AgentSession
-from ..schemas.agent import RunInput
+from ..schemas.agent import FeedbackInput, RunInput
 from ..services import agent, food
 from ..services.agent_model import ChatModel, configured
 from .food import Key
@@ -16,16 +16,19 @@ router = APIRouter(prefix="/api/v1/agent")
 
 @router.get("/capabilities")
 def capabilities(request: Request, current=Depends(get_identity)):
-    """Whether a message can be answered at all, so the page offers the assistant only then."""
+    """Whether a message can be answered at all, so the page offers the assistant only then, and
+    whether there is a memory service whose entries the user could look through."""
     state = request.app.state
     scripted = getattr(state, "agent_model", None) is not None
-    return {"model_enabled": scripted or configured(state.settings)}
+    return {"model_enabled": scripted or configured(state.settings),
+            "memory_enabled": state.memory_provider.enabled}
 
 
 @router.get("/sessions")
 def sessions(page: Page = Depends(), current=Depends(get_identity), db=Depends(get_db)):
     return [agent.session_view(db, s) for s in db.scalars(select(AgentSession).where(
-        AgentSession.user_id == current[0].id).order_by(AgentSession.id).limit(page.limit).offset(page.offset))]
+        AgentSession.user_id == current[0].id).order_by(
+            AgentSession.updated_at.desc(), AgentSession.id).limit(page.limit).offset(page.offset))]
 
 
 @router.get("/sessions/{session_id}")
@@ -57,6 +60,11 @@ def get(run_id: UUID, current=Depends(get_identity), db=Depends(get_db)):
 def advance(run_id: UUID, request: Request, current=Depends(get_identity), db=Depends(get_db)):
     model = getattr(request.app.state, "agent_model", None) or ChatModel(request.app.state.settings)
     return agent.advance(db, current[0].id, run_id, model)
+
+
+@router.post("/runs/{run_id}/feedback")
+def feedback(run_id: UUID, body: FeedbackInput, current=Depends(get_identity), db=Depends(get_db)):
+    return agent.mark(db, current[0].id, run_id, body)
 
 
 @router.post("/runs/{run_id}/{action}")

@@ -8,6 +8,7 @@ import {
   desktopContext,
   launchBrowser,
   makeApi,
+  openConversation,
   openPage,
   shot,
   signIn,
@@ -20,17 +21,9 @@ import {
 
 let server, browser, api;
 async function waitRunState(page, status, steps) {
-  await page.waitForFunction(
-    ({ status, steps }) => {
-      const state = document.querySelector('.run-state')?.textContent;
-      const diagnostic = [...document.querySelectorAll('.technical-details')].find(
-        (d) => d.querySelector('summary')?.textContent === '工具执行记录',
-      );
-      return state?.includes(status) && diagnostic?.textContent.includes(`已执行 ${steps} 轮`);
-    },
-    { status, steps },
-    { timeout: 30_000 },
-  );
+  await page
+    .locator(`.agent-panel[data-status="${status}"][data-steps="${steps}"]`)
+    .waitFor({ timeout: 30_000 });
 }
 const PASSWORD = 'offline-fixture-1';
 
@@ -63,8 +56,8 @@ test('一个运行中的助手请求遇到断网，只会在恢复后继续，�
     page.on('requestfailed', settled);
   });
   await page.getByRole('button', { name: '发送' }).click();
-  // steps already counts the in-flight model call, so the running status appears with 1 轮.
-  await waitRunState(page, '运行中', 1);
+  // steps already counts the in-flight model call, so the running status appears with 1 step.
+  await waitRunState(page, 'running', 1);
 
   await context.setOffline(true);
   await waitText(page, /浏览器已离线，恢复网络后页面会自动同步/);
@@ -83,29 +76,28 @@ test('一个运行中的助手请求遇到断网，只会在恢复后继续，�
 
   // Reconnect only once the page has dealt with that answer. Arriving while offline, the page cannot
   // ask for the next step and waits for the user; arriving after, its own loop would carry the run
-  // on before anyone pressed 继续执行, which is a timing accident, not what this test checks.
+  // on before anyone pressed 接着回答, which is a timing accident, not what this test checks.
   await firstStep;
   await page.waitForFunction(() =>
     [...document.querySelectorAll('button')].some(
-      (button) => button.textContent?.trim() === '开始新对话' && !button.disabled,
+      (button) => button.textContent?.trim() === '新对话' && !button.disabled,
     ),
   );
   await context.setOffline(false);
   await page.waitForFunction(() => navigator.onLine === true);
-  await waitRunState(page, '可继续', 1);
+  await waitRunState(page, 'ready', 1);
   assert.ok(
-    (await visibleButtons(page)).some((b) => b.text === '继续执行'),
+    (await visibleButtons(page)).some((b) => b.text === '接着回答'),
     '恢复后应可继续原运行',
   );
-  await page.getByRole('button', { name: '继续执行' }).click();
-  await waitRunState(page, '已完成', 2);
+  await page.getByRole('button', { name: '接着回答' }).click();
+  await waitRunState(page, 'completed', 2);
   await waitText(page, /脚本测试：已查询库存/);
 
-  // The record list stays collapsed, so read textContent instead of rendered text.
-  const records = page.locator('details').filter({ hasText: '工具执行记录' });
-  const toolRecords = await records.locator('h4').allTextContents();
-  assert.equal(toolRecords.length, 1, 'get_inventory 只应执行一次');
-  assert.match(toolRecords[0], /^1\. get_inventory · \d+ ms$/);
+  // The steps are folded under the finished answer, so read textContent instead of rendered text.
+  const steps = await page.locator('.agent-steps li').allTextContents();
+  assert.equal(steps.length, 1, '库存只应查一次');
+  assert.match(steps[0], /查了「|看了库存/);
   run = (await api.call(token, '/agent/runs/' + running[0].id)).data;
   assert.equal(run.status, 'completed');
   assert.equal(run.events.length, 1);
@@ -176,13 +168,12 @@ test('一个标签页离线时的取消不会生效，另一标签页确认后�
   const pageB = await openPage(contextB, server.url);
   await signIn(pageB, 'ui_off_tabs_0908', PASSWORD);
   await useTab(pageB, '一人食助手');
-  await waitText(pageB, /测试入库双标签页 · 1 次运行/);
-  await pageB.getByText('测试入库双标签页 · 1 次运行').click();
-  await waitRunState(pageB, '等待确认', 1);
+  await openConversation(pageB, '测试入库双标签页');
+  await waitRunState(pageB, 'awaiting_confirmation', 1);
 
   await contextA.setOffline(true);
   await waitText(pageA, /浏览器已离线/);
-  await pageA.getByRole('button', { name: '取消本次运行' }).click();
+  await pageA.getByRole('button', { name: '不用了' }).click();
   await waitText(pageA, /无法连接服务器|浏览器已离线/);
   const token = await api.signIn('ui_off_tabs_0908', PASSWORD);
   let listed = (await api.call(token, '/agent/runs')).data;
@@ -190,12 +181,10 @@ test('一个标签页离线时的取消不会生效，另一标签页确认后�
   assert.equal(listed[0].status, 'awaiting_confirmation');
 
   await pageB.getByRole('button', { name: '确认入库' }).click();
-  await waitText(pageB, /操作已确认/);
   await waitText(pageB, /已入库/);
 
   await contextA.setOffline(false);
-  await waitText(pageA, /操作已确认|等待确认/, 30_000);
-  await waitText(pageA, /已入库/);
+  await waitText(pageA, /已入库/, 30_000);
   assert.equal(
     await pageA.getByRole('button', { name: '确认入库' }).count(),
     0,

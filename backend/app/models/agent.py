@@ -1,4 +1,7 @@
-from sqlalchemy import JSON, ForeignKey, ForeignKeyConstraint, Integer, String, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, UniqueConstraint
+from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -13,6 +16,8 @@ class AgentSession(Base):
     title: Mapped[str] = mapped_column(String(80))
     version: Mapped[int] = mapped_column(Integer, default=1)
     latest_run_id: Mapped[str | None] = mapped_column(String(36))
+    # Ids are random, so this is what puts the conversations in order; empty for those from before it.
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime().with_variant(DATETIME(fsp=6), "mysql"))
 
 
 class AgentRun(Base):
@@ -40,6 +45,8 @@ class AgentRun(Base):
     prompt_version: Mapped[str] = mapped_column(String(40), default="", server_default="")
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Set once the user marks the answer as wrong; blank when they did not say what was wrong.
+    wrong_note: Mapped[str | None] = mapped_column(String(500))
 
 
 class ToolExecution(Base):

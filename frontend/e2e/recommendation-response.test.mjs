@@ -4,6 +4,7 @@ import {
   startFixture,
   launchBrowser,
   desktopContext,
+  openConversation,
   openPage,
   signUp,
   reloadSignedIn,
@@ -47,7 +48,7 @@ test('缺料推荐用卡片展示，错误模型建议不显示，重登可恢�
     assert.deepEqual((await api.call(token, '/inventory')).data, []);
     await reloadSignedIn(page);
     await useTab(page, '一人食助手');
-    await page.getByRole('button', { name: '测试推荐三人餐 · 1 次运行', exact: true }).click();
+    await openConversation(page, '测试推荐三人餐');
     await waitText(page, /测试煮鸡蛋还缺鸡蛋3个。/);
     text = await page.evaluate(() => document.body.innerText);
     assert.doesNotMatch(text, /错误夹具回答/);
