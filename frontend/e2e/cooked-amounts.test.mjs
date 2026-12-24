@@ -77,8 +77,8 @@ test('差一点料也能记下这顿：开始前提示缺什么，结束时改�
     await cooking.getByText(short('番茄 160 克', '干面条 200 克')).waitFor();
     await cooking.getByLabel('做饭人数').fill('1');
     await shot(page, 'cooked-amounts-start.png');
-    await cooking.getByRole('button', { name: '开始步骤与计时' }).click();
-    await cooking.getByRole('button', { name: '结束并确认做饭', exact: true }).click();
+    await cooking.getByRole('button', { name: '开始做', exact: true }).click();
+    await cooking.getByRole('button', { name: '做完了', exact: true }).click();
     await cooking.getByText('番茄只剩 140 克，会用完。库存里没有干面条，不扣。').waitFor();
     // Everything stays folded until someone wants to change an amount.
     assert.equal(await cooking.getByLabel('鸡蛋（个）').isVisible(), false);

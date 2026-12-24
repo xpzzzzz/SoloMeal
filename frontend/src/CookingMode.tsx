@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FoodBadge, Icon, RecipeArt } from './ui';
+import { dishKinds, kindOf, TONES } from './dishArt';
+import { clock, stepFoods, stepSize, type Food } from './cookingStep';
 import {
   elapsed,
   pause,
@@ -45,13 +48,33 @@ type Draft = Timer & {
   used?: Typed;
 };
 const units: Record<string, string> = { g: '克', ml: '毫升', piece: '个', kg: '千克', l: '升' };
-function shownIngredients(d: Draft) {
-  return d.recipe.ingredients
-    .filter((i) => !i.optional || d.include_optional)
+// Oil and seasonings come last: they are in every dish.
+function dishFoods(recipe: Recipe, servings: number, optional: boolean): Food[] {
+  return recipe.ingredients
+    .filter((i) => !i.optional || optional)
+    .sort((a, b) => Number(!kindOf(a.name)) - Number(!kindOf(b.name)))
     .map((i) => ({
       name: i.name,
-      amount: `${scaledQuantity(i.quantity, d.servings, d.recipe.servings, i.unit)} ${units[i.unit] ?? i.unit}`,
+      amount: `${scaledQuantity(i.quantity, servings, recipe.servings, i.unit)} ${units[i.unit] ?? i.unit}`,
     }));
+}
+// The page takes the colour of the dish's picture.
+const tone = (recipe: Recipe) => ({
+  background: TONES[dishKinds(recipe.ingredients.map((i) => i.name))[0]],
+});
+const dishNames = (recipe: Recipe) => recipe.ingredients.map((i) => i.name).join('、');
+function Foods({ foods }: { foods: Food[] }) {
+  return (
+    <ul className="cook-foods">
+      {foods.map((food, n) => (
+        <li key={n}>
+          <FoodBadge name={food.name} />
+          <span>{food.name}</span>
+          <b>{food.amount}</b>
+        </li>
+      ))}
+    </ul>
+  );
 }
 const storageKey = (d: Draft) => timerPrefix(d.user_id) + d.recipe.id + ':' + d.recipe_version;
 function drafts(user: string): Draft[] {
@@ -101,6 +124,7 @@ export default function CookingMode({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const [latest, setLatest] = useState<Recipe | null>(null);
+  const [listed, setListed] = useState(false);
   const [, tick] = useState(0);
   const alive = useRef(true);
   const inFlight = useRef(false);
@@ -138,27 +162,48 @@ export default function CookingMode({
   }
   // Reads each step as it comes up, whether it was reached by voice or by button.
   useEffect(() => {
+    setListed(false);
     if (voice.on && draft) say(stepLine(draft.recipe.steps, draft.current_step));
   }, [voice.on, draft?.recipe, draft?.current_step]);
   function onVoice(command: VoiceCommand) {
     if (!draft || busy) return;
-    const step = draft.current_step;
     if (command === 'repeat') say(lastLine.current);
-    else if (command === 'ingredients') say(ingredientLine(shownIngredients(draft)));
-    else if (command === 'previous') {
-      if (step > 0) save({ ...draft, current_step: step - 1 });
+    else if (command === 'ingredients') {
+      setListed(true);
+      say(ingredientLine(dishFoods(draft.recipe, draft.servings, draft.include_optional)));
+    } else if (command === 'previous') {
+      if (draft.current_step > 0) goBack(draft);
       else say(lastLine.current);
     } else {
-      // Asking for the next step says this one is done; there is no free hand for the checkbox.
-      const last = step === draft.recipe.steps.length - 1;
-      save({
-        ...draft,
-        completed_steps: [...new Set([...draft.completed_steps, step])],
-        current_step: last ? step : step + 1,
-      });
-      if (last) say(LAST_STEP_LINE);
+      goOn(draft);
+      if (draft.current_step === draft.recipe.steps.length - 1) say(LAST_STEP_LINE);
     }
   }
+  function goBack(d: Draft) {
+    save({ ...d, current_step: d.current_step - 1 });
+  }
+  // Going on says this step is done.
+  function goOn(d: Draft) {
+    save({
+      ...d,
+      completed_steps: [...new Set([...d.completed_steps, d.current_step])],
+      current_step: Math.min(d.current_step + 1, d.recipe.steps.length - 1),
+    });
+  }
+  function leave() {
+    setDraft(null);
+    setSetup(null);
+    setSaved(drafts(userId));
+  }
+  // On a phone cooking fills the screen, so the phone's own back gesture has to leave it.
+  useEffect(() => {
+    if (!draft && !setup) return;
+    const back = () => {
+      if (matchMedia('(max-width: 640px)').matches) leave();
+    };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, [!!draft, !!setup]);
   function save(d: Draft) {
     setDraft(d);
     try {
@@ -236,256 +281,298 @@ export default function CookingMode({
   }
   if (!draft && !setup)
     return saved.length > 0 ? (
-      <section className="panel">
-        <h2>发现未完成计时</h2>
+      <section className="panel cook-unfinished">
         {saved.map((d) => (
-          <div className="row" key={storageKey(d)}>
-            <span>
-              {d.recipe.name} · {d.state === 'paused' ? '已暂停' : '计时中'}
-            </span>
+          <div key={storageKey(d)}>
+            <RecipeArt names={dishNames(d.recipe)} compact />
+            <p>
+              <b>{d.recipe.name}</b>还没做完
+            </p>
             <button
               onClick={() => {
                 save(d);
                 setError('');
               }}
             >
-              继续未完成做饭
+              继续做
             </button>
             <button className="secondary" onClick={() => discard(d)}>
-              丢弃计时
+              不做了
             </button>
           </div>
         ))}
       </section>
     ) : null;
   if (setup && !draft) {
-    const previous = saved.find((d) => d.recipe.id === setup.recipe.id);
-    const servings = setup.servings ?? setup.recipe.servings,
+    const { recipe } = setup;
+    const previous = saved.find((d) => d.recipe.id === recipe.id);
+    const servings = setup.servings ?? recipe.servings,
       optional = setup.includeOptional ?? false;
+    const extras = recipe.ingredients.filter((i) => i.optional).map((i) => i.name);
     const valid = Number.isInteger(servings) && servings >= 1 && servings <= 10;
     const missing =
       !previous && valid && stockKnown
-        ? missingText(mealLines(setup.recipe, servings, optional, batches, items))
+        ? missingText(mealLines(recipe, servings, optional, batches, items))
         : '';
+    const setServings = (value: number) => setSetup({ ...setup, servings: value });
     return (
-      <section className="panel cooking-mode">
-        <h2>开始做饭 · {setup.recipe.name}</h2>
-        {previous ? (
-          <p>这道菜上次还没做完。</p>
-        ) : (
-          <>
-            <label>
-              做饭人数
-              <input
-                type="number"
-                min="1"
-                max="10"
-                value={servings}
-                onChange={(e) => setSetup({ ...setup, servings: Number(e.target.value) })}
-              />
-            </label>
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={optional}
-                onChange={(e) => setSetup({ ...setup, includeOptional: e.target.checked })}
-              />
-              使用可选食材
-            </label>
-            {missing && <p role="status">{missing}</p>}
-          </>
-        )}
-        <div className="row">
+      <section className="panel cooking-mode" aria-label="准备做饭" style={tone(recipe)}>
+        <header className="cook-bar">
+          <button className="cook-round" aria-label="先不做" onClick={() => setSetup(null)}>
+            <Icon name="back" />
+          </button>
+          <h2>{recipe.name}</h2>
+        </header>
+        <div className="cook-stage">
+          <RecipeArt names={dishNames(recipe)} compact />
+          {previous ? (
+            <p className="cook-say">上次还没做完</p>
+          ) : (
+            <>
+              <div className="cook-servings">
+                <button
+                  className="cook-round"
+                  aria-label="少一人"
+                  disabled={!valid || servings <= 1}
+                  onClick={() => setServings(servings - 1)}
+                >
+                  <Icon name="minus" />
+                </button>
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  aria-label="做饭人数"
+                  value={servings}
+                  onChange={(e) => setServings(Number(e.target.value))}
+                />
+                <span>人份</span>
+                <button
+                  className="cook-round"
+                  aria-label="多一人"
+                  disabled={!valid || servings >= 10}
+                  onClick={() => setServings(servings + 1)}
+                >
+                  <Icon name="plus" />
+                </button>
+              </div>
+              {valid && <Foods foods={dishFoods(recipe, servings, optional)} />}
+              {extras.length > 0 && (
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={optional}
+                    onChange={(e) => setSetup({ ...setup, includeOptional: e.target.checked })}
+                  />
+                  加上{extras.join('、')}（可选）
+                </label>
+              )}
+              {missing && <p role="status">{missing}</p>}
+            </>
+          )}
+        </div>
+        <div className="cook-actions">
           {previous ? (
             <>
+              <button className="secondary" onClick={() => discard(previous)}>
+                重新开始
+              </button>
               <button
                 onClick={() => {
                   save(previous);
                   setSetup(null);
                 }}
               >
-                继续未完成做饭
-              </button>
-              <button className="secondary" onClick={() => discard(previous)}>
-                丢弃计时
+                继续做
               </button>
             </>
           ) : (
-            <button disabled={!valid} onClick={begin}>
-              开始步骤与计时
-            </button>
+            <>
+              {missing && (
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    onShop(recipe, servings, optional);
+                    setSetup(null);
+                  }}
+                >
+                  加入采购组合
+                </button>
+              )}
+              <button disabled={!valid} onClick={begin}>
+                开始做
+              </button>
+            </>
           )}
-          {missing && (
-            <button
-              className="secondary"
-              onClick={() => {
-                onShop(setup.recipe, servings, optional);
-                setSetup(null);
-              }}
-            >
-              加入采购组合
-            </button>
-          )}
-          <button className="secondary" onClick={() => setSetup(null)}>
-            取消开始
-          </button>
         </div>
       </section>
     );
   }
   if (!draft) return null;
   const d = draft,
-    seconds = Math.floor(elapsed(d) / 1000);
+    { steps } = d.recipe,
+    last = d.current_step === steps.length - 1,
+    locked = busy || !!d.submission,
+    foods = dishFoods(d.recipe, d.servings, d.include_optional),
+    ending = !!d.ending || !!d.submission;
+  const finish = () => {
+    const stopped = pause(d);
+    save({
+      ...d,
+      ...stopped,
+      ending: true,
+      minutes: String(defaultMinutes(stopped.accumulated_ms)),
+      manual: false,
+    });
+  };
   return (
-    <section
-      className={'panel cooking-mode' + (voice.on ? ' hands-free' : '')}
-      aria-label="做饭模式"
-    >
-      <h2>{d.recipe.name} · 做饭模式</h2>
-      {(d.servings !== 1 || d.include_optional) && (
-        <p>
-          {d.servings} 人份{d.include_optional && ' · 含可选食材'}
-        </p>
-      )}
-      <ul>
-        {shownIngredients(d).map((i, n) => (
-          <li key={n}>
-            {i.name}：{i.amount}
-          </li>
-        ))}
-      </ul>
-      <p className="timer" aria-label="总计时">
-        {Math.floor(seconds / 60)} 分 {seconds % 60} 秒 ·{' '}
-        {d.state === 'paused' ? '已暂停' : '计时中'}
-      </p>
-      {!d.ending && !d.submission && (
-        <div className="voice-bar">
-          <button className="secondary" aria-pressed={voice.on} onClick={voice.toggle}>
-            {voice.on ? '关闭语音' : '开启语音'}
+    <section className="panel cooking-mode" aria-label="做饭模式" style={tone(d.recipe)}>
+      <header className="cook-bar">
+        <button className="cook-round" aria-label="退出，稍后继续" disabled={busy} onClick={leave}>
+          <Icon name="back" />
+        </button>
+        <h2>
+          {d.recipe.name}
+          {d.servings !== 1 && <small> {d.servings} 人份</small>}
+        </h2>
+        <span
+          className={'cook-clock' + (d.state === 'paused' ? ' paused' : '')}
+          role="timer"
+          aria-label="总计时"
+        >
+          {clock(elapsed(d))}
+        </span>
+        {!ending && (
+          <button
+            className="cook-round"
+            aria-label={d.state === 'running' ? '暂停计时' : '继续计时'}
+            disabled={locked}
+            onClick={() => save({ ...d, ...(d.state === 'running' ? pause(d) : resume(d)) })}
+          >
+            <Icon name={d.state === 'running' ? 'pause' : 'play'} />
           </button>
-          {voice.on && <p role="status">{voice.status}</p>}
-        </div>
-      )}
-      <p>
-        第 {d.current_step + 1} / {d.recipe.steps.length} 步
-      </p>
-      <p className="cooking-step">{d.recipe.steps[d.current_step]}</p>
-      <label>
-        当前步骤已完成
-        <input
-          type="checkbox"
-          disabled={busy || !!d.submission}
-          checked={d.completed_steps.includes(d.current_step)}
-          onChange={(e) =>
-            save({
-              ...d,
-              completed_steps: e.target.checked
-                ? [...d.completed_steps, d.current_step]
-                : d.completed_steps.filter((n) => n !== d.current_step),
-            })
-          }
-        />
-      </label>
-      <p>
-        已完成 {d.completed_steps.length} / {d.recipe.steps.length} 步
-      </p>
-      <div className="row">
-        <button
-          className="secondary"
-          disabled={busy || !!d.submission || d.current_step === 0}
-          onClick={() => save({ ...d, current_step: d.current_step - 1 })}
-        >
-          上一步
-        </button>
-        <button
-          className="secondary"
-          disabled={busy || !!d.submission || d.current_step === d.recipe.steps.length - 1}
-          onClick={() => save({ ...d, current_step: d.current_step + 1 })}
-        >
-          下一步
-        </button>
-        <button
-          disabled={busy || !!d.submission || !!d.ending}
-          onClick={() => save({ ...d, ...(d.state === 'running' ? pause(d) : resume(d)) })}
-        >
-          {d.state === 'running' ? '暂停计时' : '继续计时'}
-        </button>
-        <button
-          disabled={busy || !!d.ending}
-          onClick={() => {
-            const stopped = pause(d);
-            save({
-              ...d,
-              ...stopped,
-              ending: true,
-              minutes: String(defaultMinutes(stopped.accumulated_ms)),
-              manual: false,
-            });
-          }}
-        >
-          结束并确认做饭
-        </button>
-        <button
-          className="secondary"
-          disabled={busy}
-          onClick={() => {
-            setDraft(null);
-            setSaved(drafts(userId));
-          }}
-        >
-          退出并保留计时
-        </button>
+        )}
+      </header>
+      <div
+        className="cook-progress"
+        role="img"
+        aria-label={`已完成 ${d.completed_steps.length} / ${steps.length} 步`}
+      >
+        {steps.map((_, n) => (
+          <i
+            key={n}
+            className={
+              d.completed_steps.includes(n) ? 'done' : n === d.current_step ? 'current' : undefined
+            }
+          />
+        ))}
       </div>
-      {d.ending && (
+      {!ending && (
+        <>
+          <div className="cook-stage" key={listed ? 'foods' : d.current_step}>
+            {listed ? (
+              <Foods foods={foods} />
+            ) : (
+              <>
+                <p className="cook-count">
+                  第 {d.current_step + 1} / {steps.length} 步
+                </p>
+                <p className={'cooking-step ' + stepSize(steps[d.current_step])}>
+                  {steps[d.current_step]}
+                </p>
+                <Foods foods={stepFoods(steps, d.current_step, foods)} />
+              </>
+            )}
+          </div>
+          {voice.on && (
+            <p className="cook-listening" role="status">
+              {voice.status}
+            </p>
+          )}
+          <div className="cook-tools">
+            <button aria-pressed={listed} onClick={() => setListed(!listed)}>
+              <Icon name="list" />
+              全部用料
+            </button>
+            <button aria-pressed={voice.on} onClick={voice.toggle}>
+              <Icon name="voice" />
+              {voice.on ? '关闭语音' : '开启语音'}
+            </button>
+            {!last && (
+              <button onClick={finish}>
+                <Icon name="check" />
+                做完了
+              </button>
+            )}
+          </div>
+          <div className="cook-actions">
+            <button className="secondary" disabled={d.current_step === 0} onClick={() => goBack(d)}>
+              上一步
+            </button>
+            {last ? (
+              <button onClick={finish}>做完了</button>
+            ) : (
+              <button onClick={() => goOn(d)}>下一步</button>
+            )}
+          </div>
+        </>
+      )}
+      {ending && (
         <form
+          className="cook-end"
           onSubmit={(e) => {
             e.preventDefault();
             void confirm();
           }}
         >
-          <h3>结束确认</h3>
-          <p>确认后扣掉用到的食材，记下这一餐。</p>
-          {defaultMinutes(d.accumulated_ms) > 480 && (
-            <p role="alert">计时超过 480 分钟，请手填合法值或不记录。</p>
-          )}
-          <label>
-            实际耗时（分钟）
-            <input
-              type="number"
-              min="1"
-              max="480"
-              step="1"
-              disabled={busy || !!d.submission}
-              value={d.minutes ?? ''}
-              onChange={(e) => save({ ...d, minutes: e.target.value, manual: true })}
+          <div className="cook-stage">
+            <RecipeArt names={dishNames(d.recipe)} compact />
+            <p className="cook-say">做好了</p>
+            <p>确认后扣掉用到的食材，记下这一餐。</p>
+            {defaultMinutes(d.accumulated_ms) > 480 && (
+              <p role="alert">计时超过 480 分钟，请手填合法值或不记录。</p>
+            )}
+            <div className="cook-minutes">
+              <label>
+                实际耗时（分钟）
+                <input
+                  type="number"
+                  min="1"
+                  max="480"
+                  step="1"
+                  disabled={locked}
+                  value={d.minutes ?? ''}
+                  onChange={(e) => save({ ...d, minutes: e.target.value, manual: true })}
+                />
+              </label>
+              <button
+                type="button"
+                className="secondary"
+                disabled={locked}
+                onClick={() => save({ ...d, minutes: '', manual: true })}
+              >
+                不记录用时
+              </button>
+            </div>
+            <UsedAmounts
+              lines={lines}
+              typed={d.used ?? {}}
+              onTyped={(used) => save({ ...d, used })}
+              stockKnown={stockKnown && !d.submission}
+              disabled={locked}
             />
-          </label>
-          <UsedAmounts
-            lines={lines}
-            typed={d.used ?? {}}
-            onTyped={(used) => save({ ...d, used })}
-            stockKnown={stockKnown && !d.submission}
-            disabled={busy || !!d.submission}
-          />
-          <div className="row">
+          </div>
+          <div className="cook-actions">
             <button
               type="button"
               className="secondary"
-              disabled={busy || !!d.submission}
-              onClick={() => save({ ...d, minutes: '', manual: true })}
-            >
-              不记录用时
-            </button>
-            <button type="submit" disabled={busy || (!d.submission && !!unclear)}>
-              {busy ? '正在确认…' : d.submission ? '重试同一次确认' : '确认做饭并扣库存'}
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy || !!d.submission}
+              disabled={locked}
               onClick={() => save({ ...d, ending: false })}
             >
               返回步骤
+            </button>
+            <button type="submit" disabled={busy || (!d.submission && !!unclear)}>
+              {busy ? '正在确认…' : d.submission ? '重试同一次确认' : '确认做饭并扣库存'}
             </button>
           </div>
           {d.submission && <p>确认结果尚未取得，重试将使用同一份数据和操作键，避免重复扣库存。</p>}

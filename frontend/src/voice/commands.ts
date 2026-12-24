@@ -47,7 +47,7 @@ export function stepLine(steps: string[], index: number) {
   return `第${index + 1}步。${speakable(steps[index] ?? '')}`;
 }
 
-export const LAST_STEP_LINE = '步骤都念完了。做好以后，在屏幕上点结束。';
+export const LAST_STEP_LINE = '步骤都念完了。做好以后，在屏幕上点做完了。';
 
 export function ingredientLine(items: { name: string; amount: string }[]) {
   return `要准备：${items.map((i) => speakable(`${i.name}${i.amount}`)).join('，')}。`;

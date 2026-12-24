@@ -82,7 +82,7 @@ async function startCooking(page, api, username, steps) {
   await page.getByRole('button', { name: '刷新库存', exact: true }).click();
   await useTab(page, '我的菜谱');
   await page.getByRole('button', { name: '开始做饭', exact: true }).click();
-  await page.getByRole('button', { name: '开始步骤与计时' }).click();
+  await page.getByRole('button', { name: '开始做', exact: true }).click();
 }
 
 const lines = (page) => page.evaluate(() => window.lines);
@@ -115,7 +115,7 @@ test('spoken commands move through the steps without touching the screen', async
     await say(page, 'next');
     await waitText(page, /第 2 \/ 3 步/);
     await lastLine(page, '第2步。中火炒 5到8 分钟');
-    await waitText(page, /已完成 1 \/ 3 步/);
+    await page.getByRole('img', { name: '已完成 1 / 3 步' }).waitFor();
 
     await say(page, 'ingredients');
     await lastLine(page, '要准备：番茄200 克。');
@@ -132,14 +132,14 @@ test('spoken commands move through the steps without touching the screen', async
     await page.getByRole('button', { name: '下一步', exact: true }).click();
     await lastLine(page, '第3步。装盘');
     await say(page, 'next');
-    await lastLine(page, '步骤都念完了。做好以后，在屏幕上点结束。');
+    await lastLine(page, '步骤都念完了。做好以后，在屏幕上点做完了。');
     await waitText(page, /第 3 \/ 3 步/);
 
     // Finishing closes the microphone, and the next time cooking starts with voice on.
-    await page.getByRole('button', { name: '结束并确认做饭', exact: true }).click();
+    await page.getByRole('button', { name: '做完了', exact: true }).click();
     await page.waitForFunction(() => window.microphones.every((t) => t.readyState === 'ended'));
     await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: '继续未完成做饭', exact: true }).click();
+    await page.getByRole('button', { name: '继续做', exact: true }).click();
     await page.getByRole('button', { name: '返回步骤', exact: true }).click();
     await waitText(page, /在听：/);
     await page.getByRole('button', { name: '关闭语音', exact: true }).click();
