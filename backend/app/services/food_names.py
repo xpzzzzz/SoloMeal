@@ -4,6 +4,7 @@ Two questions with opposite mistakes. "Which one do you mean?" must never pick t
 anything short of a clear match is answered with the names the kitchen does have. "Does this
 exclusion cover that food?" must never miss one, so it errs on the side of leaving a dish out."""
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
@@ -93,6 +94,39 @@ def _contains(part, name):
 
 def _labels(food):
     return [normalize(label) for label in (food["name"], *food["aliases"])]
+
+
+# Words for a kind of dish. Its name tells, not what is in it: a dish made with flour is no 面.
+KINDS = {"汤": re.compile(r"汤(?!圆)"), "粥": re.compile("粥"), "面": re.compile(r"面(?![筋包粉])"),
+         "饭": re.compile("饭"), "饼": re.compile("饼")}
+# What people call their vegetables, and the ones that only season a dish.
+GREENS = ("蔬菜", "青菜", "素菜")
+SEASONING = ("scallion", "welsh-onion", "ginger", "garlic", "chili-dried", "chili-red", "chili-green")
+
+
+def meant(word, dish, foods):
+    """Whether the user's word is this dish or something in it. A single character such as 鱼 is
+    always a food: 鱼香肉丝 has no fish."""
+    word, dish = normalize(word), normalize(dish)
+    if word in KINDS or word[:-1] in KINDS and word[-1:] in "类食菜条水":
+        return bool(KINDS[word if word in KINDS else word[:-1]].search(dish))
+    if word in GREENS and _greens(foods) and (word != "素菜" or not any(covers("荤", food) for food in foods)):
+        return True
+    return any(covers(word, food) and not _only_seasons(word, food) for food in foods) or len(word) > 1 and (
+        word in dish or canonical(word) in canonical(dish))
+
+
+def _only_seasons(word, food):
+    """Whether the food is a sauce or an oil made of what the word names: 番茄酱 for 番茄."""
+    foods = library()
+    known, other = foods.foods.get(foods.match(word)), foods.foods.get(foods.match(normalize(food)))
+    kinds = ("condiment", "oil")
+    return bool(known and other) and other["food_group"] in kinds and known["food_group"] not in kinds
+
+
+def _greens(foods):
+    known = [library().foods.get(library().match(normalize(food))) for food in foods]
+    return any(food and food["food_group"] == "vegetable" and food["id"] not in SEASONING for food in known)
 
 
 def excluded_foods(db, user_id, words):

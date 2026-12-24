@@ -10,6 +10,7 @@ from app.models import (  # noqa: F401
     plans,
     proactivity,
     receipts,
+    schedule,
     shopping,
 )
 from sqlalchemy import create_engine, pool

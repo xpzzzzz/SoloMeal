@@ -20,6 +20,7 @@ from .api.proactivity import simulate as proactivity_simulate
 from .api.receipts import router as receipts_router
 from .api.routes import router
 from .api.run_events import router as run_events_router
+from .api.schedule import router as schedule_router
 from .api.shopping import router as shopping_router
 from .core.config import Settings
 from .core.database import build_engine, build_session_factory
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None):
     app.include_router(proactivity_router)
     if settings.demo_mode:
         app.add_api_route("/api/v1/proactivity/simulate", proactivity_simulate, methods=["POST"])
+    app.include_router(schedule_router)
     app.include_router(shopping_router)
     app.include_router(home_router)
     app.include_router(nutrition_router)

@@ -13,6 +13,7 @@ from ..core.clock import shanghai_today
 from .food_names import recipe_labels
 from .recommendation_reason import because, unmet
 from .recommendation_response import NUTRIENTS
+from .schedule_text import for_model as _schedule
 from .spoken import NAMES
 
 # Characters of conversation and tool results one model call may carry.
@@ -72,12 +73,13 @@ def settled(constraints):
         "要用可选配料" if constraints.get("include_optional") else "") if text)
 
 
-def situation(constraints, today):
-    """The day, and what this conversation has already settled."""
+def situation(constraints, today, arranged=""):
+    """The day, what this conversation has already settled, and whether coming meals are arranged."""
     known = settled(constraints)
     return (f"今天是{today.isoformat()}，星期{WEEKDAYS[today.weekday()]}。"
             + (f"这次对话已经定下的条件：{known}。没有变化的不用再填，会自动沿用。" if known
-               else "这次对话还没有定下别的条件，人数、用时、厨具和忌口按用户保存的偏好来。"))
+               else "这次对话还没有定下别的条件，人数、用时、厨具和忌口按用户保存的偏好来。")
+            + arranged)
 
 
 def transcript(excerpts):
@@ -122,6 +124,8 @@ def for_model(tool, result, *, rejected=None, message="", today=None):
     today = today or shanghai_today()
     if tool == "recommend_meal":
         return _recommendation(result, rejected or {}, message)
+    if tool in ("plan_meals", "get_meal_plan"):
+        return _schedule(result)
     view = VIEWS.get(tool)
     return view(result, today) if view else result
 

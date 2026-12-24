@@ -13,11 +13,12 @@ from ..models.agent import AgentRun, AgentSession, ToolExecution
 from ..models.food import CookingRecord, Ingredient, IngredientAlias, Recipe
 from ..models.identity import User
 from ..schemas.agent import EmptyInput, LookupInput, PurchaseEstimateInput, SearchFoodsInput, StockLookupInput
-from ..schemas.agent_tools import RecommendInput
+from ..schemas.agent_tools import PlanMealsInput, RecommendInput
 from ..schemas.memory import METHOD_WORDS, SuggestMemoryInput
 from ..schemas.planning import AgentPlanInput, AgentPlanningInput, PlanInput
 from . import (
     agent_actions,
+    agent_schedule,
     agent_tools,
     answer_gate,
     food,
@@ -27,6 +28,8 @@ from . import (
     personal_time,
     plans,
     recommendation_response,
+    schedule,
+    schedule_text,
 )
 from .agent_model import ModelCallError
 from .agent_prompt import NUTRITION_SYSTEM, PROMPT_VERSION, SYSTEM, system  # noqa: F401
@@ -43,6 +46,8 @@ SCHEMAS = {
     "list_recipes": LookupInput,
     "recommend_meal": RecommendInput,
     "propose_plan": AgentPlanInput,
+    "plan_meals": PlanMealsInput,
+    "get_meal_plan": EmptyInput,
     "estimate_purchase": PurchaseEstimateInput,
     "get_cooking_history": EmptyInput,
     "suggest_memory": SuggestMemoryInput,
@@ -223,12 +228,13 @@ def create(db, user_id, key, body):
 
 
 def dispatch(db, user_id, name, args, constraints=None, *, current_message=None, memories=(),
-             feasibility_probe=False, said=(), records=None, found=()):
+             feasibility_probe=False, said=(), records=None, found=(), draft=None, listed=False):
     """(what the tool found, the operation to confirm or None).
 
     `said` is what the user wrote in this conversation, `records` the cooking history this run has
     read and `found` what the model saw of its other queries: the words and numbers in the model's
-    arguments are held against them."""
+    arguments are held against them. `draft` is the arrangement of meals this conversation has worked
+    out last, and `listed` whether this run has shown the model the dishes that a wish can be met with."""
     if name not in SCHEMAS:
         return {"error": {"code": "UNKNOWN_TOOL", "why": "没有这个工具，只能用列出的工具。"}}, None
     if name in NUTRITION_TOOLS and not nutrition_report.enabled(db, user_id):
@@ -295,6 +301,11 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
             if result and not result.get("asked", {}).get("uses_met", True):
                 result["asked"]["refused"] = refused(db, user_id, result)
             return result, None
+        if name == "plan_meals":
+            return agent_schedule.plan(db, user_id, body, conditions=constraints or {}, said=said,
+                                       draft=draft, listed=listed), None
+        if name == "get_meal_plan":
+            return agent_schedule.report(db, user_id, draft), None
         if name == "estimate_purchase":
             return estimate_purchase(db, user_id, body), None
         constraints = freeze_quotes(db, user_id, body.constraints.as_planning())
@@ -312,6 +323,8 @@ def dispatch(db, user_id, name, args, constraints=None, *, current_message=None,
         }
     except agent_tools.Ask as exc:
         return {"question": exc.question}, None
+    except schedule.CannotArrange as exc:  # Which wish gives way is for the user to say.
+        return {"question": exc.why}, None
     except ValidationError as exc:
         shape = schema.model_json_schema()
         allowed = set(shape.get("properties", {}))
@@ -473,7 +486,9 @@ def advance(db, user_id, run_id, model):
     run.status = "running"
     run.steps += 1  # Count every model attempt, including transport/protocol failures.
     messages = list(run.messages)
-    request = _request(run, messages, _events(db, run))
+    events = _events(db, run)
+    request = _request(run, messages, events, agent_schedule.arranged(
+        db, user_id, agent_schedule.last_draft(db, run, events)))
     record(db, run)
     db.commit()  # Never hold a database lock during a network request.
     metadata = {}
@@ -517,6 +532,9 @@ def advance(db, user_id, run_id, model):
                 probe = name == "recommend_meal" and memory_enabled
                 known = {"current_message": said[-1] if said else "", "said": said, "records": _history(events),
                          "found": [m["content"] for m in messages if m.get("role") == "tool"]}
+                if name in ("plan_meals", "get_meal_plan"):
+                    known |= {"draft": agent_schedule.last_draft(db, run, events), "listed": any(
+                        event.tool == "plan_meals" and "choices" in event.result for event in events)}
                 result, pending = dispatch(db, user_id, name, args, conditions, feasibility_probe=probe, **known)
                 if probe and result is None:
                     # The first, read-only dispatch proves a candidate exists using the
@@ -556,6 +574,12 @@ def advance(db, user_id, run_id, model):
                 run.messages = [*run.messages, {"role": "assistant", "content": result["question"]}]
                 run.status = "completed"
                 run.result = {"message": result["question"], "source_step": run.steps}
+            elif name == "plan_meals" and "schedule" in result:
+                # The card shows the arrangement, and the sentence above it is written from it.
+                told = schedule_text.reply(result["schedule"], result.get("again", False))
+                run.messages = [*run.messages, {"role": "assistant", "content": told["message"]}]
+                run.status = "completed"
+                run.result = {**told, "source_step": run.steps, "response_source": schedule_text.SOURCE}
         run.lease = ""
         run.lease_until = 0
         spend(run, metadata)
@@ -636,10 +660,11 @@ def _said(run, messages):
             if m.get("role") == "user" and isinstance(m.get("content"), str)]
 
 
-def _request(run, messages, events):
+def _request(run, messages, events, arranged=""):
     """What the model reads after its rules: the day and the settled conditions, the conversation,
     this run's tool results, and what was wrong with an answer that was just held back."""
-    context = {"role": "user", "content": model_view.situation(_conditions(run.constraints), shanghai_today())}
+    context = {"role": "user", "content": model_view.situation(
+        _conditions(run.constraints), shanghai_today(), arranged)}
     if _earlier(run, messages):
         messages = [{"role": "user", "content": model_view.transcript(run.context_summary["excerpts"])},
                     *messages[1:]]

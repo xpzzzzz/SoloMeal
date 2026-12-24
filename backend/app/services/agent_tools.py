@@ -17,6 +17,7 @@ from ..schemas.agent_tools import (
     CookInput,
     EstimateInput,
     PlanChoiceInput,
+    PlanMealsInput,
     RecommendInput,
     StockUpInput,
     UndoChoiceInput,
@@ -25,7 +26,7 @@ from ..schemas.memory import SuggestMemoryInput
 from ..schemas.planning import AgentPlanningInput
 from . import stock_intake
 from .food import normalize
-from .food_names import NameNotFound, canonical, covers, find_food, find_recipe
+from .food_names import NameNotFound, canonical, find_food, find_recipe, meant
 from .model_view import moment
 from .nutrition import library
 from .spoken import base, kind, plain
@@ -43,6 +44,9 @@ TOOLS = {
     "prepare_cooking": (CookInput, "记录做了一道菜并扣减食材。"),
     "prepare_undo": (UndoChoiceInput, "撤销一条做饭记录并恢复食材。先查做饭记录，再填它的序号。"),
     "propose_plan": (PlanChoiceInput, "把一道菜存成这一餐的方案，不扣库存。"),
+    "plan_meals": (PlanMealsInput, "安排以后的一顿或几顿饭，也用来改已经排好的：换菜、加几顿、取消、改人数和预算。没提到的几顿不会动。"
+                                   "日期、库存、采购和花费由系统算。"),
+    "get_meal_plan": (EmptyInput, "查已经安排好的饭：哪天吃什么、做了没有、还要买什么。"),
     "suggest_memory": (SuggestMemoryInput, "用户明确说出长期饮食偏好时，提出一条要记住的偏好。"),
     "get_nutrition_status": (EmptyInput, "查今天吃了什么、各项营养吃了多少、还差多少，以及近 7 天的情况。"),
     "search_foods": (SearchFoodsInput, "查一种食物每 100 克的营养。"),
@@ -107,7 +111,9 @@ def _short(node, defs):
         chosen = next((option for option in choices if option.get("type") == "number"), choices[0])
         node = {**chosen, **{key: value for key, value in node.items() if key != "anyOf"}}
     if "$ref" in node:
-        return _short(defs[node["$ref"].rpartition("/")[2]], defs)
+        # Its docstring is for readers of the code; the field that uses it says what the model needs.
+        return {key: value for key, value in _short(defs[node["$ref"].rpartition("/")[2]], defs).items()
+                if key != "description"}
     short = {key: node[key] for key in ("type", "description", "enum", "minimum", "maximum", "required")
              if key in node}
     if "properties" in node:
@@ -253,14 +259,6 @@ def conditions(name, args, stored):
     if not in_words(name, args):
         return args.get("constraints", {})
     return {**stored, **({"servings": args["servings"]} if args.get("servings") else {})}
-
-
-def meant(word, dish, foods):
-    """Whether the user's word is this dish or something in it. A single character such as 鱼 is
-    always a food: 鱼香肉丝 has no fish."""
-    word, dish = normalize(word), normalize(dish)
-    return any(covers(word, food) for food in foods) or len(word) > 1 and (
-        word in dish or canonical(word) in canonical(dish))
 
 
 def narrow(result, uses, ready_only, prefer, said):
