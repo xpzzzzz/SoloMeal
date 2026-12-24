@@ -12,6 +12,7 @@ import {
   signIn,
   signOut,
   signUp,
+  startEmpty,
   startFixture,
   horizontalOverflow,
   openPreferences,
@@ -46,6 +47,7 @@ after(async () => {
 
 // No fill() in these paths: the field is tapped, typed key by key, and submitted with Enter.
 async function keyboardSignUp(page, username, password) {
+  await startEmpty(page);
   await page.getByRole('button', { name: '第一次使用？创建账号' }).tap();
   await page.locator('input[name="username"]').tap();
   await page.keyboard.type(username, { delay: 15 });

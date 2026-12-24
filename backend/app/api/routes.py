@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..core.errors import AppError
-from ..schemas.identity import Credentials, Preferences, SessionView, UserView
+from ..schemas.identity import Credentials, Preferences, Registration, SessionView, UserView
 from ..services import identity, personalization
 
 router = APIRouter()
@@ -62,7 +62,7 @@ def ready(db=Depends(get_db)):
 
 
 @router.post("/api/v1/auth/register", response_model=UserView, status_code=201)
-def register(body: Credentials, db=Depends(get_db)):
+def register(body: Registration, db=Depends(get_db)):
     return identity.register(db, body)
 
 

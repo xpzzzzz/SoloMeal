@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import InventoryEditor from './InventoryEditor';
 import { units, type Api, type Batch, type Ingredient, type Perform } from './kitchen';
 import { FoodBadge, Icon, openSection } from './ui';
@@ -31,6 +32,23 @@ export default function InventoryPage({
   const shownBatches = batches.filter(
     (b) => Number(b.quantity) > 0 && b.name.includes(query.trim()),
   );
+  const entry = useRef<HTMLFormElement>(null);
+  const [known, setKnown] = useState('');
+  // Start on where this ingredient usually goes; the person can still change it.
+  function suggestPlace(item: Ingredient) {
+    const place = entry.current?.elements.namedItem('location');
+    if (place instanceof HTMLSelectElement) place.value = locationFor(item, batches);
+  }
+  // A kitchen starts with the foods of its recipes, so the one being added is often there already.
+  function pickKnown(item: Ingredient) {
+    const fields = entry.current?.elements;
+    const food = fields?.namedItem('ingredient');
+    if (food instanceof HTMLSelectElement) food.value = item.id;
+    suggestPlace(item);
+    setKnown(`「${item.name}」已经有了，直接填数量就行。`);
+    const quantity = fields?.namedItem('quantity');
+    if (quantity instanceof HTMLInputElement) quantity.focus();
+  }
   return (
     <>
       <div className="page-toolbar">
@@ -93,6 +111,13 @@ export default function InventoryPage({
                 e.preventDefault();
                 const form = e.currentTarget;
                 const f = new FormData(form);
+                const name = String(f.get('name')).trim().toLowerCase();
+                const item = items.find((i) => i.name === name);
+                if (item) {
+                  form.reset();
+                  pickKnown(item);
+                  return;
+                }
                 void perform(async () => {
                   await api('/ingredients', 'POST', {
                     name: f.get('name'),
@@ -120,9 +145,12 @@ export default function InventoryPage({
           </section>
           <section className="panel">
             <h2>记一笔入库</h2>
+            {known && <p role="status">{known}</p>}
             <form
+              ref={entry}
               onSubmit={(e) => {
                 e.preventDefault();
+                setKnown('');
                 const form = e.currentTarget;
                 const f = new FormData(form);
                 const selected = items.find((i) => i.id === f.get('ingredient'));
@@ -148,11 +176,9 @@ export default function InventoryPage({
                   defaultValue=""
                   aria-label="入库食材"
                   onChange={(e) => {
-                    // Start on where this ingredient usually goes; the person can still change it.
+                    setKnown('');
                     const item = items.find((i) => i.id === e.target.value);
-                    const place = e.currentTarget.form?.elements.namedItem('location');
-                    if (item && place instanceof HTMLSelectElement)
-                      place.value = locationFor(item, batches);
+                    if (item) suggestPlace(item);
                   }}
                 >
                   <option value="" disabled>

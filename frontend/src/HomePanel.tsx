@@ -40,7 +40,8 @@ const text = (e: unknown) =>
 
 export default function HomePanel({
   api,
-  emptyAccount,
+  noStock,
+  noRecipes,
   onImport,
   goTo,
   preferenceText,
@@ -54,8 +55,10 @@ export default function HomePanel({
   proactiveKeys,
 }: {
   api: Api;
-  emptyAccount: boolean;
-  onImport: () => Promise<void>;
+  noStock: boolean;
+  noRecipes: boolean;
+  // Adds the built-in dishes and says how that went.
+  onImport: () => Promise<string>;
   goTo: (target: Page | 'inventory-add' | 'recipes-add') => void;
   preferenceText: (candidate: any) => string;
   onCook: (candidate: any) => void;
@@ -240,39 +243,39 @@ export default function HomePanel({
         {notice && <p role="status">{notice}</p>}
       </div>
       <ProactiveInbox api={api} onAction={onProactiveAction} keys={proactiveKeys} />
-      {emptyAccount && (
+      {noStock && (
         <section className="panel home-start">
-          <h2>先把厨房装起来</h2>
-          <p>记下手边的食材，或者先导入三道示例菜谱。</p>
+          <h2>先记下冰箱里有什么</h2>
           <div className="row">
-            <button
-              disabled={busy}
-              onClick={() =>
-                void (async () => {
-                  setBusy(true);
-                  setNotice('');
-                  try {
-                    await onImport();
-                    // The block was worked out before there were any recipes; ask again, unless
-                    // the person already changed its conditions.
-                    if (!edited.current) await retry('recommendations');
-                    say('示例菜谱已就绪：库存和用餐记录还需要你按实际填写。');
-                  } catch (e) {
-                    if (!(e instanceof SessionChangedError)) say(text(e));
-                  } finally {
-                    if (alive.current) setBusy(false);
-                  }
-                })()
-              }
-            >
-              导入示例菜谱
+            <button onClick={() => goTo('inventory-add')}>添加库存</button>
+            <button className="secondary" onClick={() => goTo('receipts')}>
+              小票录入
             </button>
-            <button className="secondary" onClick={() => goTo('inventory-add')}>
-              添加库存
-            </button>
-            <button className="secondary" onClick={() => goTo('discovery')}>
-              去发现菜谱
-            </button>
+            {noRecipes && (
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() =>
+                  void (async () => {
+                    setBusy(true);
+                    setNotice('');
+                    try {
+                      const done = await onImport();
+                      // The block was worked out before there were any recipes; ask again, unless
+                      // the person already changed its conditions.
+                      if (!edited.current) await retry('recommendations');
+                      say(done);
+                    } catch (e) {
+                      if (!(e instanceof SessionChangedError)) say(text(e));
+                    } finally {
+                      if (alive.current) setBusy(false);
+                    }
+                  })()
+                }
+              >
+                加入常见家常菜
+              </button>
+            )}
           </div>
         </section>
       )}

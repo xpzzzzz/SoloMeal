@@ -227,7 +227,21 @@ async function saveFirstLoad(page, firstLoad, error) {
   );
 }
 
-export async function signUp(page, username, password) {
+// A person who signs up on the page gets the built-in dishes. Most scenarios bring recipes of
+// their own and count them, so their kitchen starts empty, as it does for accounts from before.
+export async function startEmpty(page) {
+  await page.route(
+    '**/api/v1/auth/register',
+    (route) =>
+      route.continue({
+        postData: JSON.stringify({ ...route.request().postDataJSON(), starter_recipes: false }),
+      }),
+    { times: 1 },
+  );
+}
+
+export async function signUp(page, username, password, { starter = false } = {}) {
+  if (!starter) await startEmpty(page);
   await page.getByRole('button', { name: '第一次使用？创建账号' }).click();
   await page.getByLabel('用户名').fill(username);
   await page.getByLabel('密码').fill(password);

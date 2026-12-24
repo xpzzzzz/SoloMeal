@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..core.errors import AppError
 from ..models.identity import AuthSession, User, UserPreference
+from . import starter_recipes
 
 password_hasher = PasswordHash.recommended()
 dummy_hash = password_hasher.hash("solomeal-dummy-password-for-timing")
@@ -24,7 +25,11 @@ def register(db, credentials):
             user = User(username=credentials.username, password_hash=hashed)
             db.add(user)
             db.flush()
-            db.add(UserPreference(user_id=user.id))
+            # The common tools go with the dishes, or a new kitchen would have none to cook them in.
+            db.add(UserPreference(user_id=user.id, equipment=(
+                starter_recipes.equipment() if credentials.starter_recipes else [])))
+            if credentials.starter_recipes:
+                starter_recipes.add_missing(db, user.id)
         return user
     except IntegrityError as exc:
         raise AppError(409, "USERNAME_TAKEN", "Username is already registered") from exc

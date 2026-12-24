@@ -19,7 +19,7 @@ from .memory_operations import filter_suppressed
 from .personal_time import duration_samples, estimate
 from .personalization import _weights, score_candidate, score_memories
 from .personalization import history as preference_history
-from .quantities import required_quantities, selected_lines
+from .quantities import required_quantities, selected_lines, staple_ids
 
 
 def read_memories(db, user_id):
@@ -208,10 +208,13 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
         unknown = False
         coverage = Decimal(0)
         expiry_coverage = Decimal(0)
-        for line in sorted(lines, key=lambda x: x["ingredient_id"]):
+        staples = staple_ids(recipe)
+        # Oil and salt say nothing about how well a dish fits the kitchen, unless they are due.
+        counted = [x for x in lines if x["ingredient_id"] not in staples or x["ingredient_id"] in soonest]
+        for line in sorted(counted, key=lambda x: x["ingredient_id"]):
             iid = line["ingredient_id"]
             needed = quantities[iid]
-            have = min(available.get(iid, Decimal(0)), needed)
+            have = needed if iid in staples else min(available.get(iid, Decimal(0)), needed)
             coverage += have / needed
             expiry_coverage += min(expiring.get(iid, Decimal(0)), needed) / needed
             missing = needed - have
@@ -241,10 +244,10 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             # the optional external read, so never score this preliminary pass.
             return None
         # Normalize per ingredient, never add incompatible grams/ml/pieces.
-        count = len(lines)
+        count = len(counted)
         components = {
-            "inventory_coverage": float(coverage / count),
-            "expiry_coverage": float(expiry_coverage / count),
+            "inventory_coverage": float(coverage / count) if count else 1.0,
+            "expiry_coverage": float(expiry_coverage / count) if count else 0.0,
             "recent_repetitions": repeats.get(recipe_id, 0),
             "purchase_cost": float(cost) if not unknown else None,
         }
@@ -332,6 +335,8 @@ def recommend(db, user_id, body, *, memories=(), _feasibility_probe=False):
             -c["score"],
             not c["price_complete"],
             Decimal(c["known_purchase_cost"]) if c["price_complete"] else Decimal(0),
+            # Nothing sets these apart, as in a kitchen without stock: the best known dish first.
+            c["recipe"]["source_ref"] if c["recipe"]["source_type"] == "starter" else "",
             c["recipe"]["id"],
         )
     )

@@ -73,7 +73,7 @@ export function reasonLine(candidate: any, scenario: string): string {
 export function stockLine(candidate: any): string {
   if (candidate?.can_cook_now) return '';
   const lines = (candidate?.recipe?.ingredients || []).filter(
-    (line: any) => candidate?.include_optional || !line.optional,
+    (line: any) => !line.is_staple && (candidate?.include_optional || !line.optional),
   );
   const short = candidate?.missing_ingredient_count ?? candidate?.shopping?.length ?? 0;
   if (!lines.length) return '';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessLocation, locationFor } from '../.test-build/inventoryText.js';
+import { guessLocation, inPickingOrder, locationFor } from '../.test-build/inventoryText.js';
 
 test('a new batch starts on the usual place for that kind of food', () => {
   assert.equal(guessLocation('食用油'), '常温');
@@ -75,4 +75,19 @@ test('a stored English default place reads as the form names it', async () => {
   assert.equal(placeText('fridge'), '冷藏');
   assert.equal(placeText('Freezer'), '冷冻');
   assert.equal(placeText('冰箱上层'), '冰箱上层', '自己写的位置原样显示');
+});
+
+test('foods to pick from are listed by name, the seasonings that are always at home last', () => {
+  const foods = [
+    { name: '盐', is_staple: true },
+    { name: '土豆' },
+    { name: '白糖', is_staple: true },
+    { name: '鸡蛋', is_staple: false },
+    { name: '白菜' },
+  ];
+  assert.deepEqual(
+    inPickingOrder(foods).map((f) => f.name),
+    ['白菜', '鸡蛋', '土豆', '白糖', '盐'],
+  );
+  assert.equal(foods[0].name, '盐', '原来的列表不被改动');
 });

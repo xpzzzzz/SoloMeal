@@ -13,18 +13,19 @@ from ..models.shopping import SavedQuote, ShoppingList
 from ..schemas.shopping import PurchaseItem
 from . import food, shopping
 from .planning import purchase_fields
-from .quantities import required_quantities, selected_lines
+from .quantities import required_quantities, selected_lines, staple_ids
 
 
 def preview(db, user_id, body):
     today = shanghai_today()
-    demand, contributions, ingredients, recipes = {}, {}, {}, []
+    demand, contributions, ingredients, recipes, staples = {}, {}, {}, [], set()
     for choice in sorted(body.recipes, key=lambda r: str(r.recipe_id)):
         recipe = food.recipe_view(db, user_id, choice.recipe_id)
         if recipe["version"] != choice.version:
             raise AppError(409, "COMBINATION_STALE", "Recipe changed; refresh the combination")
         recipes.append({**choice.model_dump(mode="json"), "name": recipe["name"]})
         quantities = required_quantities(recipe, choice.servings, choice.include_optional)
+        staples |= staple_ids(recipe)
         for line in selected_lines(recipe, choice.include_optional):
             iid = line["ingredient_id"]
             ingredients[iid] = line
@@ -45,7 +46,7 @@ def preview(db, user_id, body):
     lines, cost, unknown = [], Decimal(0), False
     for iid in sorted(demand):
         have = available.get(iid, Decimal(0))
-        missing = max(Decimal(0), demand[iid] - have)
+        missing = Decimal(0) if iid in staples else max(Decimal(0), demand[iid] - have)
         fields, subtotal = purchase_fields(missing, quotes.get(iid), today)
         cost += subtotal
         unknown = unknown or (missing > 0 and fields["price_status"] != "estimate")

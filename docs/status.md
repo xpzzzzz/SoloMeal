@@ -1,6 +1,6 @@
 # 项目状态
 
-最后更新：2026-12-23。本文件是项目当前状态的唯一入口，保持简短；验证细节放在 `docs/validation/` 的报告里。
+最后更新：2026-12-24。本文件是项目当前状态的唯一入口，保持简短；验证细节放在 `docs/validation/` 的报告里。
 
 ## 总览
 
@@ -8,7 +8,7 @@
 
 | 模块 | 状态 | 说明 |
 | --- | --- | --- |
-| 核心闭环：库存、菜谱、推荐、报价采购、做饭与撤销 | 完成 | 日期统一按北京时间；做完的饭可以按实际用量记，缺料也能记；用完的食材自动收起（[记录](validation/kitchen-day-and-cooked-amounts-1223.md)）。设计见 [推荐与方案](planning.md)、[数据模型](data-model.md) |
+| 核心闭环：库存、菜谱、推荐、报价采购、做饭与撤销 | 完成 | 日期统一按北京时间；做完的饭可以按实际用量记，缺料也能记；用完的食材自动收起（[记录](validation/kitchen-day-and-cooked-amounts-1223.md)）。新用户自带 50 道一人份家常菜，常备调料不再算缺（[记录](validation/starter-recipes-1224.md)）。设计见 [推荐与方案](planning.md)、[数据模型](data-model.md) |
 | 功能扩展 F1～F8 | 完成 | 菜谱发现、收藏与口味反馈、做饭模式与计时、个人用时估计、推荐场景、合并采购、今天首页；记录见 [功能执行记录](history/feature-expansion-progress.md) |
 | 后端工程增强 M0～M5 | 完成 | 推荐与首页 SQL 批量化、PaddleOCR + 视觉模型三种识别模式、Celery/RabbitMQ 异步小票任务、联合备份恢复；见 [交付说明](history/backend-engineering-delivery-1015.md) |
 | 主动提醒 M1 | 完成 | 临期、采购滞留和营养缺口（需单独打开）信号、首页提醒与恢复、定时 tick；见 [主动提醒](proactivity.md) |

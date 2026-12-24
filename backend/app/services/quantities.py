@@ -14,6 +14,12 @@ def selected_lines(recipe, include_optional=False):
     ]
 
 
+def staple_ids(recipe):
+    """What the person marked as always at home. It is used up like any other food where the stock
+    has it, but a dish never waits for it, whatever amount is written down."""
+    return {line["ingredient_id"] for line in recipe["ingredients"] if line.get("is_staple", False)}
+
+
 def required_quantities(recipe, servings, include_optional=False):
     return {
         line["ingredient_id"]: (Decimal(line["quantity"]) * servings / recipe["servings"]).quantize(

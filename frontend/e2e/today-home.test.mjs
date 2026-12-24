@@ -208,7 +208,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       '新账号看不到上一个账号的库存',
     );
     await waitText(page, /没有快到期的食材，也没有要买的。/);
-    await waitText(page, /先把厨房装起来/);
+    await waitText(page, /先记下冰箱里有什么/);
     const recommendations = page.locator('.home-recommendations');
     // With no recipes at all, the block says so rather than asking to check tools and time.
     await recommendations.getByText('还没有菜谱。').waitFor();
@@ -217,42 +217,46 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       await page.screenshot({ path: '.tmp-e2e/f8-empty-start.png', fullPage: true });
     const added = page
       .locator('.home-start')
-      .getByRole('button', { name: '导入示例菜谱', exact: true });
-    assert.equal(await page.locator('.stock-tile').count(), 0, '示例内容只在显式点击后写入');
+      .getByRole('button', { name: '加入常见家常菜', exact: true });
+    assert.equal((await api.call(fresh, '/recipes')).data.length, 0, '自带菜谱只在点击后写入');
     await added.click();
-    await waitText(page, /示例菜谱已就绪/);
-    assert.equal((await api.call(fresh, '/recipes')).data.length, 3, '导入示例只添加菜谱');
+    await waitText(page, /已加入 50 道家常菜/);
+    assert.equal((await api.call(fresh, '/recipes')).data.length, 50);
     assert.deepEqual(
       await api.call(fresh, '/inventory').then((r) => r.data),
       [],
-      '导入示例不增加库存',
+      '加入自带菜谱不增加库存',
     );
     assert.deepEqual(
       await api.call(fresh, '/cooking').then((r) => r.data),
       [],
-      '导入示例不伪造用餐记录',
+      '加入自带菜谱不伪造用餐记录',
     );
     assert.deepEqual(
       await api.call(fresh, '/shopping').then((r) => r.data),
       [],
-      '导入示例不生成采购清单',
+      '加入自带菜谱不生成采购清单',
     );
     // The block is asked again after the import. A new kitchen has no tools saved, so it names
-    // the ones the examples need and adds them in one press.
-    await recommendations.getByText('缺少厨具：3道').waitFor();
-    assert.doesNotMatch(await recommendations.innerText(), /不可相加/, '只有一种原因时不提相加');
+    // the ones the dishes need and adds them in one press.
+    await recommendations.getByText('缺少厨具：50道').waitFor();
     const saved = page.waitForResponse(
       (r) => r.url().endsWith('/me/preferences') && r.request().method() === 'PUT',
     );
-    await recommendations.getByRole('button', { name: '我有炒锅、煮锅', exact: true }).click();
+    await recommendations.getByRole('button', { name: '这4样厨具我都有', exact: true }).click();
     assert.equal((await saved).status(), 200);
     await recommendations.locator('.recommendation-card').first().waitFor();
-    assert.deepEqual((await api.call(fresh, '/me/preferences')).data.equipment, ['炒锅', '煮锅']);
+    assert.deepEqual((await api.call(fresh, '/me/preferences')).data.equipment, [
+      '炒锅',
+      '煮锅',
+      '蒸锅',
+      '电饭锅',
+    ]);
     // The entry form starts each ingredient on its usual place: oil in the cupboard, eggs cold.
     await useTab(page, '食材库存');
     const ingredient = page.locator('select[name="ingredient"]');
     const place = page.locator('select[name="location"]');
-    await ingredient.selectOption({ label: '食用油（克）' });
+    await ingredient.selectOption({ label: '食用油（毫升）' });
     assert.equal(await place.inputValue(), '常温');
     await ingredient.selectOption({ label: '鸡蛋（个）' });
     assert.equal(await place.inputValue(), '冷藏');

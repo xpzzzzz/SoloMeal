@@ -19,7 +19,7 @@ from ..schemas.food import (
     UpdateDurationInput,
     VersionInput,
 )
-from ..services import food
+from ..services import food, starter_recipes
 from .pagination import Page
 from .routes import get_db, get_identity
 
@@ -141,6 +141,16 @@ def recipes(page: Page = Depends(), current=Depends(get_identity), db=Depends(ge
     return views
 
 
+@router.get("/recipes/starter")
+def starter_status(current=Depends(get_identity), db=Depends(get_db)):
+    return starter_recipes.status(db, current[0].id)
+
+
+@router.post("/recipes/starter")
+def install_starter(key: Key, current=Depends(get_identity), db=Depends(get_db)):
+    return starter_recipes.install(db, current[0].id, key)
+
+
 @router.get("/recipes/{recipe_id}")
 def recipe(recipe_id: UUID, current=Depends(get_identity), db=Depends(get_db)):
     view = food.recipe_view(db, current[0].id, recipe_id)
@@ -206,10 +216,3 @@ def mark_staple(
     db=Depends(get_db),
 ):
     return food.set_staple(db, current[0].id, key, ingredient_id, body)
-
-
-@router.post("/recipes/examples")
-def install_examples(current=Depends(get_identity), db=Depends(get_db)):
-    from ..services.examples import install
-
-    return install(db, current[0].id)

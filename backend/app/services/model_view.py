@@ -239,7 +239,8 @@ def _line(candidate):
 
 
 def _inventory(result, today):
-    foods = {item["id"]: {"name": item["name"], "unit": item["unit"], "rows": []} for item in result["ingredients"]}
+    foods = {item["id"]: {"name": item["name"], "unit": item["unit"], "rows": [],
+                          "staple": item.get("is_staple", False)} for item in result["ingredients"]}
     for row in result["batches"]:
         if Decimal(row["quantity"]) > 0 and row["ingredient_id"] in foods:
             foods[row["ingredient_id"]]["rows"].append(row)
@@ -257,7 +258,10 @@ def _inventory(result, today):
         view = {f"今天到{days}天后到期的" if days else "今天到期的": [_due(*pair, today) for pair in fresh] or "没有"}
         return cut({**view, **({"已经过期的": [_due(*pair, today) for pair in late]} if late else {})}, next(iter(view)))
     view = {"库存": [_stock(food, today) for food in held],
-            "没有库存的食材": [food["name"] for food in foods.values() if not food["rows"]]}
+            "没有库存的食材": [food["name"] for food in foods.values() if not food["rows"] and not food["staple"]]}
+    # A dish does not wait for these, so they must not read as something to buy.
+    if staples := [food["name"] for food in foods.values() if not food["rows"] and food["staple"]]:
+        view["家里常备、没记数量的"] = staples
     if not held:
         view["库存"] = "全都没有库存" if "query" not in result or not result["matched"] else "没有库存"
     if "query" in result and not result["matched"]:
