@@ -19,9 +19,9 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    # Two full pytest runs (MySQL, then the SQLite fallback) plus the frontend
-    # build the registration test needs. With F1-F8, the MySQL run can take
-    # over 25 minutes on CI; leave time for the full SQLite fallback suite.
+    # The full pytest run on MySQL plus the frontend build the registration test needs.
+    # The SQLite run is a job of its own: one after the other they ran into this limit
+    # on a slow runner.
     timeout-minutes: 45
     services:
       mysql:
@@ -32,7 +32,10 @@ jobs:
           MYSQL_ROOT_HOST: "%"
         ports:
           - 3306:3306
+        # In memory, because every test migrates the whole schema up and down again and
+        # on a disk much of that is waiting for writes.
         options: >-
+          --tmpfs /var/lib/mysql
           --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval=5s
           --health-timeout=5s
@@ -70,6 +73,27 @@ jobs:
         env:
           SOLOMEAL_TEST_DATABASE_URL: mysql+pymysql://root:solomeal_ci_only@127.0.0.1:3306/solomeal_test?charset=utf8mb4
         run: python -m pytest
+
+  backend-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install independent backend dependencies
+        run: pip install -r backend/requirements.lock
+      # Needed by the registration test, as in the backend job.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the frontend the registration test freezes
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
       - name: Check SQLite fallback
         working-directory: backend
         run: python -m pytest
@@ -192,7 +216,7 @@ jobs:
     # This job depends on the ones that must pass and fails unless all of them succeeded.
     # Every other job must be listed here; backend/tests/test_ci_workflow.py enforces it.
     if: always()
-    needs: [backend, frontend, browser-e2e, receipt-pipeline]
+    needs: [backend, backend-sqlite, frontend, browser-e2e, receipt-pipeline]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
