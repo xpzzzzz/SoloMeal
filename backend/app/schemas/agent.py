@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from .food import Input, Quantity
+from .food import BatchInput, Input, Label, Quantity
 from .nutrition import CookingSource, FoodSource, InventorySource, MealSlot
 from .planning import AgentPlanningInput
 
@@ -46,6 +46,33 @@ class LookupInput(Input):
 
 class StockLookupInput(LookupInput):
     within_days: int | None = Field(default=None, ge=0, le=365)
+
+
+class StockLine(BatchInput):
+    """A batch of a food of this kitchen, or of one that it does not list yet: then by `name`, and
+    `unit` is the one its stock is going to be kept in."""
+
+    ingredient_id: UUID | None = None
+    name: Label | None = None
+
+    @model_validator(mode="after")
+    def one_food(self):
+        if (self.ingredient_id is None) == (self.name is None):
+            raise ValueError("Give either the food's id or the name of a new one")
+        if self.name is not None and self.unit not in ("g", "ml", "piece"):
+            raise ValueError("Stock is kept in g, ml or pieces")
+        return self
+
+
+class StockInput(StockLine):
+    """Everything of one purchase, confirmed at once. The first food stands in the request itself,
+    where a single one has always been."""
+
+    more: list[StockLine] = Field(default=[], max_length=19)
+
+    @property
+    def lines(self):
+        return [self, *self.more]
 
 
 class UndoInput(Input):

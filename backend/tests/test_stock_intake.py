@@ -1,4 +1,4 @@
-"""What the user bought, from their words to one batch or to one question that asks for everything."""
+"""What the user bought, from their words to one list or to one question that asks for everything."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -53,7 +53,9 @@ def test_a_complete_purchase_becomes_one_batch(read, entry, text, name, quantity
     result = read([entry], text)
     assert result.question is None, result.question
     assert result.name == name and result.batch.quantity == Decimal(quantity)
-    assert result.batch.expires_on is None and result.batch.location == "fridge"
+    assert result.batch.expires_on is None and result.batch.more == []
+    # Nobody said where, so it goes where its kind keeps.
+    assert result.batch.location == ("常温" if name == "大米" else "fridge")
 
 
 @pytest.mark.parametrize("entry,text,asked", [
@@ -88,22 +90,43 @@ def test_the_answer_to_the_question_completes_the_purchase(read):
              {"food": "牛奶", "amount": "2", "unit": "盒", "each_amount": "250", "each_unit": "毫升"}]
     result = read(foods, first, "土豆是克，牛奶一盒250毫升")
     assert result.name == "土豆" and result.batch.quantity == 500
-    assert result.note == "一次确认一种；还有牛奶500毫升没记，确认后说一声「继续」。"
+    # Everything of one purchase is confirmed at once.
+    [milk] = result.batch.more
+    assert (milk.quantity, milk.unit, milk.location, result.note) == (500, "ml", "fridge", None)
     # Only half of it was answered, so only the other half is asked again.
     assert read(foods, first, "每盒250毫升").question == "土豆500的单位是什么，克还是斤？"
 
 
-def test_a_food_the_kitchen_does_not_list(read):
+def test_a_food_the_kitchen_does_not_list_comes_with_its_first_purchase(read):
+    foods = [{"food": "虾仁", "amount": "300", "unit": "克"}, {"food": "大米", "amount": "2", "unit": "斤"},
+             {"food": "气泡水", "amount": "6", "unit": "瓶", "each_amount": "330", "each_unit": "毫升"},
+             {"food": "速冻水饺", "amount": "1", "unit": "公斤"}, {"food": "柚子", "amount": "2", "unit": "斤"}]
+    both = read(foods, "买了300克虾仁、2斤大米、6瓶330毫升的气泡水、1公斤速冻水饺和两斤柚子")
+    assert both.note is None and both.batch.name == "虾仁" and both.batch.ingredient_id is None
+    assert [(line.name, line.quantity, line.unit, line.location) for line in both.batch.lines] == [
+        ("虾仁", 300, "g", "fridge"), (None, 1000, "g", "常温"), ("气泡水", 1980, "ml", "fridge"),
+        ("速冻水饺", 1000, "g", "冷冻"), ("柚子", 1000, "g", "fridge")]
+    # What is missing is asked for it as for any other. Recipes measure pomelos in grams, so a count
+    # is not enough; nobody has a rule for 灯笼果, and it is kept the way the user counts it.
+    assert read([{"food": "酸奶", "amount": "2", "unit": "盒"}], "酸奶记两盒，规格我忘了。").question == "酸奶每盒多少毫升？"
+    assert read([{"food": "柚子", "amount": "2", "unit": "个"}], "买了2个柚子").question == "柚子按克记库存，2个一共是多少克？"
+    assert read([{"food": "灯笼果", "amount": "9", "unit": "个"}], "买了9个灯笼果").batch.unit == "piece"
+
+
+def test_a_name_close_to_a_listed_food_makes_no_second_one(read):
+    # The model can look again with the kitchen's own names before anything is listed twice.
     with pytest.raises(NameNotFound) as missing:
-        read([{"food": "虾仁", "amount": "300", "unit": "克"}], "买了300克虾仁")
-    assert missing.value.said == "虾仁"
-    # With something else missing as well, both are said in one go.
-    asked = read([{"food": "酸奶", "amount": "2", "unit": "盒"}], "酸奶记两盒，规格我忘了。").question
-    assert asked.startswith("酸奶每盒多少毫升？") and "食材目录里还没有酸奶" in asked and "添加食材种类" in asked
+        read([{"food": "黄土豆", "amount": "300", "unit": "克"}], "买了300克黄土豆")
+    assert missing.value.said == "黄土豆" and "土豆" in missing.value.choices
+    # Nor does a food that the user never named.
+    with pytest.raises(NameNotFound):
+        read([{"food": "虾仁", "amount": "300", "unit": "克"}], "买了300克海鲜")
     # What can be recorded is, and the note says what was left out.
-    both = read([{"food": "虾仁", "amount": "300", "unit": "克"}, {"food": "大米", "amount": "2", "unit": "斤"}],
-                "买了300克虾仁和2斤大米")
-    assert both.name == "大米" and "还没有虾仁" in both.note
+    both = read([{"food": "黄土豆", "amount": "300", "unit": "克"}, {"food": "大米", "amount": "2", "unit": "斤"}],
+                "买了300克黄土豆和2斤大米")
+    assert both.name == "大米" and both.batch.more == [] and "还没有黄土豆" in both.note
+    asked = read([{"food": "黄土豆", "amount": "2", "unit": "袋"}], "黄土豆记两袋").question
+    assert asked.startswith("黄土豆每袋多少克？") and "食材目录里还没有黄土豆" in asked and "添加食材种类" in asked
 
 
 def test_date_and_place_are_kept_only_when_the_user_said_them(read):
@@ -111,7 +134,9 @@ def test_date_and_place_are_kept_only_when_the_user_said_them(read):
     said = read([entry], "刚买了1.5公斤大米，包装上写明年3月1号到期，放柜子里，入库。").batch
     assert said.expires_on == date(2027, 3, 1) and said.expiry_source == "package" and said.location == "常温"
     unsaid = read([entry], "刚买了1.5公斤大米，入库。").batch
-    assert unsaid.expires_on is None and unsaid.expiry_source == "unknown" and unsaid.location == "fridge"
+    assert unsaid.expires_on is None and unsaid.expiry_source == "unknown"
+    cold = read([{**entry, "food": "番茄"}], "刚买了1.5公斤番茄，入库。").batch
+    assert cold.location == "fridge", "a place that only the model names does not count"
 
 
 def test_a_date_that_has_passed_goes_back_to_the_model(read):

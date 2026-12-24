@@ -159,6 +159,29 @@ main:has(> .agent-panel) {
 .chat-card p {
   margin: 4px 0;
 }
+.chat-stock {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chat-stock li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.chat-stock b small {
+  margin-left: 8px;
+  font-weight: 400;
+  color: #a2622b;
+}
+.chat-stock li > small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
 .chat-card .row {
   gap: 8px;
   margin-top: 14px;

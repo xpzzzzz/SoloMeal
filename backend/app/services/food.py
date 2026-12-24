@@ -135,7 +135,8 @@ def add_alias(db, user_id, ingredient_id, body):
     return {"id": obj.id, "ingredient_id": item.id, "alias": label}
 
 
-def resolve(db, user_id, name):
+def listed(db, user_id, name):
+    """The food of this kitchen with this very name or alias, if there is one."""
     label = normalize(name)
     item = db.scalar(
         select(Ingredient).where(Ingredient.user_id == user_id, Ingredient.name == label)
@@ -148,6 +149,11 @@ def resolve(db, user_id, name):
         )
         if alias:
             item = owned(db, Ingredient, alias.ingredient_id, user_id)
+    return item
+
+
+def resolve(db, user_id, name):
+    item = listed(db, user_id, name)
     if not item:
         raise AppError(404, "NOT_FOUND", "Ingredient not found")
     return {"id": item.id, "name": item.name, "unit": item.unit}
@@ -188,6 +194,24 @@ def list_batches(db, user_id, include_archived=False, *, limit=None, offset=0):
         .order_by(InventoryBatch.created_at, InventoryBatch.id).limit(limit).offset(offset)
     )
     return [batch_view(b, i) for b, i in rows]
+
+
+def add_batches(db, user_id, key, lines, operation):
+    """Put several foods on the shelf in one operation. A line with a name in place of an id is a food
+    this kitchen does not list yet."""
+    listed, rows = {}, []
+    for line in lines:
+        iid = line.ingredient_id
+        if iid is None:
+            name = normalize(line.name)
+            if name not in listed:
+                item = Ingredient(user_id=user_id, name=name, unit=line.unit, is_staple=False)
+                db.add(item)
+                db.flush()
+                listed[name] = item.id
+            iid = listed[name]
+        rows.append(add_batch(db, user_id, key, line.model_copy(update={"ingredient_id": iid}), operation=operation))
+    return rows
 
 
 def add_batch(db, user_id, key, body, *, operation=None):

@@ -10,10 +10,37 @@ function amount(quantity: unknown, unit: string): string {
   return `${Number(quantity)} ${UNITS[unit] || unit}`;
 }
 
+export type StockRow = { name: string; isNew: boolean; amount: string; where: string };
+
+// A purchase of several foods, one row each. A row says a day only when there is one: eight times
+// 没有记到期日 would hide the one date that matters.
+export function stockRows(preview: Record<string, any>): StockRow[] {
+  if (!preview.more?.length) return [];
+  return [preview, ...preview.more].map((food) => ({
+    name: food.name,
+    isNew: !!food.new,
+    amount: amount(food.quantity, food.unit),
+    where: [placeText(food.location), food.expires_on && `${food.expires_on} 到期`]
+      .filter(Boolean)
+      .join(' · '),
+  }));
+}
+
+// What the foods of one message come to once they are in stock.
+export function stockedText(result: Record<string, any> | undefined): string {
+  const count = 1 + (result?.more?.length || 0);
+  return count > 1 ? `${count} 样都入库了。` : '已入库。';
+}
+
 export function confirmLines(preview: Record<string, any>, now = new Date()): string[] {
+  if (preview.more?.length) return preview.note ? [preview.note] : [];
   const cooked = cookedAtText(preview.cooked_at, now);
   const lines = [
-    [preview.name, preview.servings && `${preview.servings} 人份`, cooked && `${cooked} 做的`]
+    [
+      preview.new ? `${preview.name}（新食材）` : preview.name,
+      preview.servings && `${preview.servings} 人份`,
+      cooked && `${cooked} 做的`,
+    ]
       .filter(Boolean)
       .join(' · '),
   ];

@@ -51,7 +51,10 @@ const STEPS: Record<string, (e: Step) => [string, string?]> = {
   ],
   get_cooking_history: (e) => ['看了用餐记录', `${count(e.result.records)} 条`],
   suggest_memory: () => ['听出一条长期口味'],
-  prepare_inventory: () => ['对好了要入库的食材'],
+  prepare_inventory: (e) => [
+    '对好了要入库的食材',
+    e.result.preview?.more ? `${1 + count(e.result.preview.more)} 样` : '',
+  ],
   prepare_cooking: () => ['核对了用料和库存'],
   prepare_undo: () => ['找到了要撤销的那次'],
   prepare_meal_log: () => ['算好了这一餐的营养'],

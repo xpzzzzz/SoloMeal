@@ -8,8 +8,8 @@ from sqlalchemy import select
 
 from ..core.errors import AppError
 from ..models.food import CookingConsumption, CookingRecord, Ingredient, InventoryBatch, Recipe
-from ..schemas.agent import AgentMealInput, UndoInput
-from ..schemas.food import BatchInput, CookingInput
+from ..schemas.agent import AgentMealInput, StockInput, UndoInput
+from ..schemas.food import CookingInput
 from ..schemas.planning import PlanningInput
 from . import food, plans
 from .planning import recommend
@@ -17,7 +17,7 @@ from .quantities import required_quantities, staple_ids
 from .recommendation_reason import because
 from .spoken import NAMES, plain
 
-SCHEMAS = {"prepare_inventory": BatchInput, "prepare_cooking": CookingInput, "prepare_undo": UndoInput,
+SCHEMAS = {"prepare_inventory": StockInput, "prepare_cooking": CookingInput, "prepare_undo": UndoInput,
            "prepare_meal_log": AgentMealInput}
 
 
@@ -37,13 +37,29 @@ def infeasible(db, user_id, result, recipe_id):
     return Refused("PLAN_INFEASIBLE", "Recipe does not satisfy current constraints", f"{recipe.name}{reason}。")
 
 
+def _bought(db, user_id, line):
+    """What one food of a purchase rests on, and what the card says about it."""
+    if line.ingredient_id is not None:
+        item = food.owned(db, Ingredient, line.ingredient_id, user_id)
+        state = {"ingredient_id": item.id, "name": item.name, "unit": item.unit}
+    else:
+        state = {"ingredient_id": None, "name": food.normalize(line.name), "unit": line.unit}
+        if food.listed(db, user_id, state["name"]):  # Added on the stock page in the meantime.
+            raise AppError(409, "PLAN_STALE", "This food is listed now; prepare the action again")
+    return state, {
+        "name": state["name"], "quantity": str(food.convert(line.quantity, line.unit, state["unit"])),
+        "unit": state["unit"], "location": line.location,
+        "expires_on": line.expires_on.isoformat() if line.expires_on else None,
+        **({"new": True} if state["ingredient_id"] is None else {})}
+
+
 def preview(db, user_id, name, body):
     if name == "prepare_inventory":
-        item = food.owned(db, Ingredient, body.ingredient_id, user_id)
-        quantity = food.convert(body.quantity, body.unit, item.unit)
-        state = {"ingredient_id": item.id, "name": item.name, "unit": item.unit}
-        display = {"action": "入库", "name": item.name, "quantity": str(quantity), "unit": item.unit,
-                   "location": body.location, "expires_on": body.expires_on.isoformat() if body.expires_on else None}
+        (state, display), *more = [_bought(db, user_id, line) for line in body.lines]
+        display = {"action": "入库", **display}
+        if more:
+            state = {**state, "more": [row for row, _ in more]}
+            display["more"] = [row for _, row in more]
     elif name == "prepare_cooking":
         recipe = food.recipe_view(db, user_id, body.recipe_id)
         # Time, equipment, budget and what to leave out this once are for choosing a dish. Here the user
@@ -116,7 +132,8 @@ def approve(db, user_id, key, pending, operation):
     if current["state"] != pending["state"]:
         raise AppError(409, "PLAN_STALE", "Action targets changed; prepare the action again")
     if name == "prepare_inventory":
-        return food.add_batch(db, user_id, key, body, operation=operation)
+        first, *more = food.add_batches(db, user_id, key, body.lines, operation)
+        return {**first, "more": more} if more else first
     if name == "prepare_cooking":
         return food.cook(db, user_id, key, body, operation=operation)
     if name == "prepare_meal_log":

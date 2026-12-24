@@ -1,4 +1,4 @@
-"""What the user bought: from their own words to one batch to confirm, or to one question.
+"""What the user bought: from their own words to one list to confirm, or to one question.
 
 The assistant's model only copies the words. Units are converted here, and every number is held
 against what the user really said, so a guessed amount or unit cannot get through. Whatever is
@@ -10,9 +10,12 @@ from datetime import date
 from decimal import Decimal
 from itertools import combinations
 
+from sqlalchemy import select
+
 from ..core.errors import AppError
-from ..models.food import Ingredient
-from ..schemas.food import BatchInput
+from ..models.food import Ingredient, InventoryBatch
+from ..schemas.agent import StockInput
+from .food import normalize
 from .food_names import NameNotFound, find_food
 from .nutrition import library
 from .spoken import NAMES, bare, base, kind, number, plain, stated, unit
@@ -23,22 +26,26 @@ CHOICES = {"g": "克还是斤", "ml": "毫升还是升", "piece": "个还是盒"
 DATED = re.compile(r"[\d一二两三四五六七八九十半]\s*(?:年|月|号|日|天|周|个月)|\d{4}[-/.]\d|\d[-/]\d|到期|过期|保质"
                    r"|明天|后天|明年|[下本这]个?[周月]|[月年]底")
 LONG_GONE = re.compile(r"过期|昨天|前天|上周|上个?月")
+# Rice that is cooked, noodles that are fresh and butter do not keep in a cupboard as their kind does.
+COLD = re.compile(r"熟|饭|鲜|湿|黄油|沙拉酱")
 PLACED = {"冷藏": re.compile(r"冷藏|冰箱"), "冷冻": re.compile(r"冻"), "常温": re.compile(r"常温|室温|柜|阴凉|干货")}
 
 
 @dataclass
 class Food:
-    """One food of the list. `quantity` is in the unit its stock is kept in."""
+    """One food of the list. `quantity` is in `unit`, the one its stock is kept in."""
 
     name: str
     item: Ingredient | None
+    unit: str
     quantity: Decimal | None = None
     question: str | None = None
+    known: bool = True  # Of this kitchen, or to be listed with this purchase.
 
 
 @dataclass
 class Intake:
-    batch: BatchInput | None = None
+    batch: StockInput | None = None
     question: str | None = None
     note: str | None = None
 
@@ -90,16 +97,20 @@ def _names(word, text):
 
 
 def read(db, user_id, foods, texts, today):
-    """An Intake with one batch to confirm, or with the question that asks for all that is missing."""
+    """An Intake with everything to confirm, or with the question that asks for all that is missing."""
     said = Said(texts)
     read_foods, unknown = [], []
     for entry in foods:
+        item = missing = None
         try:
             item = find_food(db, user_id, entry.food)
-        except NameNotFound as missing:
-            item = None
-            unknown.append(missing)
-        read_foods.append(measure(entry, item, said, alone=len(foods) == 1, name=entry.food))
+        except NameNotFound as problem:
+            if not _is_new(problem, texts):
+                missing = problem
+                unknown.append(missing)
+        found = measure(entry, item, said, alone=len(foods) == 1, name=entry.food)
+        found.known = missing is None
+        read_foods.append(found)
     open_questions = [f.question for f in read_foods if f.question]
     if open_questions:
         text = "".join(open_questions)
@@ -107,17 +118,20 @@ def read(db, user_id, foods, texts, today):
             text += (f"另外，食材目录里还没有{'、'.join(u.said for u in unknown if not u.ambiguous) or unknown[0].said}，"
                      f"要先在{ADD_FOOD}里加上，才能入库。")
         return Intake(question=text)
-    ready = [(f, entry) for f, entry in zip(read_foods, foods) if f.item is not None]
+    ready = [_line(db, user_id, f, entry, said, today) for f, entry in zip(read_foods, foods) if f.known]
     if not ready:
         raise unknown[0]
-    first, entry = ready[0]
-    notes = []
-    if ready[1:]:
-        rest = "、".join(f"{f.name}{plain(f.quantity)}{NAMES[f.item.unit]}" for f, _ in ready[1:])
-        notes.append(f"一次确认一种；还有{rest}没记，确认后说一声「继续」。")
-    if unknown:
-        notes.append(f"食材目录里还没有{'、'.join(u.said for u in unknown)}，要先在{ADD_FOOD}里加上，这次没有一起记。")
-    return Intake(batch=_batch(first, entry, said, today), note="".join(notes) or None)
+    note = (f"食材目录里还没有{'、'.join(u.said for u in unknown)}，要先在{ADD_FOOD}里加上，这次没有一起记。"
+            if unknown else None)
+    return Intake(batch=StockInput(**ready[0], more=ready[1:]), note=note)
+
+
+def _is_new(problem, texts):
+    """Whether this is a food to list with its first purchase. Not when the name is close to one that is
+    there: 猪里脊肉 next to 猪里脊 would be a second shelf for the same meat."""
+    name = normalize(problem.said)
+    return not problem.ambiguous and any(name in normalize(text) for text in texts) and not any(
+        other in name or name in other for other in problem.choices)
 
 
 def amount(entry, said, alone=False):
@@ -139,9 +153,9 @@ def amount(entry, said, alone=False):
 def measure(entry, item, said, *, alone=False, ask="要记多少", name=None):
     """A Food with its quantity in the unit stock is kept in, or with the question to ask first."""
     name = item.name if item else name
-    kept = item.unit if item else _usual(name)
-    result = Food(name, item)
     value, word = amount(entry, said, alone)
+    kept = item.unit if item else _usual(name, word, unit(getattr(entry, "each_unit", None)))
+    result = Food(name, item, kept)
     if value is None:
         result.question = f"{name}{ask}？请带上单位，比如{EXAMPLES[kept]}。"
         return result
@@ -181,24 +195,40 @@ def _per_package(said, word):
     return any(re.search(rf"每(?:一)?{word}|[一1]{word}(?:装|是|有)?\s*\d|/\s*{word}", text) for text in said.texts)
 
 
-def _usual(name):
-    """How a food this kitchen does not list yet is probably measured."""
+def _usual(name, *words):
+    """How a food this kitchen does not list yet is measured: as recipes do, or else as the user did."""
     food = library().foods.get(library().match(name))
     if food is None:
-        return "g"
+        return next((kind(word) for word in words if word and kind(word) != "package"), "g")
     return "ml" if food.get("g_per_ml") and food["food_group"] != "sugar" else (
         "piece" if food["food_group"] == "egg" else "g")
 
 
-def _batch(food, entry, said, today):
+def _line(db, user_id, food, entry, said, today):
     text = " ".join(said.texts)
     expires = entry.expires_on if entry.expires_on and DATED.search(text) else None
     if expires and expires < today and not LONG_GONE.search(text):
         raise PastDate(expires, today)
     placed = entry.location and PLACED[entry.location].search(text)
     source = "unknown" if expires is None else "package" if re.search(r"包装|标签|写着|印着|保质期", text) else "user"
-    return BatchInput(ingredient_id=food.item.id, quantity=food.quantity, unit=food.item.unit,
-                      expires_on=expires, expiry_source=source, **({"location": entry.location} if placed else {}))
+    which = {"ingredient_id": food.item.id} if food.item else {"name": food.name}
+    place = entry.location if placed else _usual_place(db, user_id, food)
+    return {**which, "quantity": food.quantity, "unit": food.unit, "expires_on": expires, "expiry_source": source,
+            **({"location": place} if place else {})}
+
+
+def _usual_place(db, user_id, food):
+    """Where this food was put the last time, or where its kind keeps; None for the fridge."""
+    last = food.item and db.scalar(select(InventoryBatch.location).where(
+        InventoryBatch.user_id == user_id, InventoryBatch.ingredient_id == food.item.id,
+    ).order_by(InventoryBatch.created_at.desc(), InventoryBatch.id.desc()).limit(1))
+    if last:
+        return last
+    if "冻" in food.name:
+        return "冷冻"
+    known = library().foods.get(library().match(food.name))
+    dry = known and known["food_group"] in ("grain", "tuber", "oil", "salt", "sugar") and not COLD.search(food.name)
+    return "常温" if dry else None
 
 
 class PastDate(AppError):
