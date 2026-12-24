@@ -7,7 +7,7 @@ import os
 import re
 import secrets
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +27,30 @@ def initialize(path, port):
                      f"BIND_ADDRESS=127.0.0.1\nHTTP_PORT={port}\nIMAGE_TAG=local\n"
                      "SOLOMEAL_AGENT_ENABLED=false\nSOLOMEAL_RECEIPT_VISION_ENABLED=false\n"
                      "SOLOMEAL_RECEIPT_OCR_ENABLED=false\nSOLOMEAL_RECEIPT_RECOGNITION_MODE=vlm_only\n")
+
+
+def phone_certificate(folder):
+    """A certificate only this deployment uses. Phones warn about it once and then go on."""
+    # Only this action needs the package; backup and restore run on plain Python.
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SoloMeal")])
+    now = datetime.now(timezone.utc)
+    certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                   .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                   .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=3650))
+                   .add_extension(x509.SubjectAlternativeName([x509.DNSName("solomeal.local")]), critical=False)
+                   .sign(key, hashes.SHA256()))
+    folder.mkdir(parents=True, exist_ok=False)
+    fd = os.open(folder / "key.pem", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                       serialization.NoEncryption()))
+    (folder / "certificate.pem").write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
 
 
 class Deployment:
@@ -120,13 +144,19 @@ class Deployment:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("init", "backup", "restore"))
-    parser.add_argument("--env-file", type=Path, required=True)
+    parser.add_argument("action", choices=("init", "backup", "restore", "phone-cert"))
+    parser.add_argument("--env-file", type=Path)
     parser.add_argument("--project")
     parser.add_argument("--directory", type=Path)
     parser.add_argument("--port", type=int, default=18080)
     args = parser.parse_args()
-    if args.action == "init":
+    if args.action == "phone-cert":
+        if not args.directory:
+            parser.error("phone-cert requires --directory, a new folder outside the repository")
+        phone_certificate(args.directory.resolve())
+    elif not args.env_file:
+        parser.error("--env-file is required")
+    elif args.action == "init":
         if not 1024 <= args.port <= 65535:
             parser.error("Port must be between 1024 and 65535")
         initialize(args.env_file, args.port)

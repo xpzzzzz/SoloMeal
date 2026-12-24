@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import ssl
 import tarfile
 from pathlib import Path
 from uuid import uuid4
@@ -75,6 +76,18 @@ def test_env_creation_is_exclusive_and_project_boundary(tmp_path):
     for project in ("mindbridge", "solomeal-dev", "solomeal-test", "solomeal-x;echo"):
         with pytest.raises(ValueError):
             manage.Deployment(project, path)
+
+
+def test_phone_certificate_is_a_usable_pair_and_never_overwritten(tmp_path):
+    folder = tmp_path / "phone"
+    manage.phone_certificate(folder)
+    # Loading refuses a certificate that does not belong to the key.
+    ssl.create_default_context(ssl.Purpose.CLIENT_AUTH).load_cert_chain(
+        folder / "certificate.pem", folder / "key.pem")
+    before = (folder / "key.pem").read_bytes()
+    with pytest.raises(FileExistsError):
+        manage.phone_certificate(folder)
+    assert (folder / "key.pem").read_bytes() == before
 
 
 class FakeDeployment(manage.Deployment):
