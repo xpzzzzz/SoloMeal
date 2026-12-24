@@ -109,7 +109,9 @@ class State:
 def option(recipe, servings, minutes, score, wishes=()):
     staples = staple_ids(recipe)
     quantities = required_quantities(recipe, servings)
-    lines = [line for line in selected_lines(recipe) if line["ingredient_id"] not in staples]
+    # What makes the dish comes first, as in the recipe library: 缺鸡胸肉、花生, not 缺葱.
+    lines = sorted((line for line in selected_lines(recipe) if line["ingredient_id"] not in staples),
+                   key=lambda line: (line["unit"] != "piece", -quantities[line["ingredient_id"]]))
     names = [line["name"] for line in lines]
     meat = any(covers("荤", name) for name in names)
     return Option(recipe, servings, minutes, score,

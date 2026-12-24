@@ -85,7 +85,8 @@ def test_the_answer_needs_one_model_call(chat):
     assert when(draft) == expected(chat, 1, slot="lunch")
     dish = draft["meals"][0]["dishes"][0]
     assert dish["name"] in ("清蒸鲈鱼", "红烧鱼块") and dish["minutes"] <= 30
-    assert run["result"]["reason"].startswith(f"排好了明天午饭：{dish['name']}。要买")
+    assert run["result"]["reason"] == f"排好了明天午饭：{dish['name']}。" + schedule_text.CONFIRM
+    assert run["result"]["message"].startswith(f"排好了明天午饭：{dish['name']}。要买")
 
 
 @pytest.mark.parametrize("message,wanted,days,slots", [
@@ -132,7 +133,7 @@ def test_food_about_to_expire_decides_how_many_meals_there_are(chat):
     draft, result = chat.plan("冰箱里的菜快坏了，帮我排几顿用掉", prefer="先用掉快到期的")
     used = {line["name"] for meal in draft["meals"] for dish in meal["dishes"] for line in dish["due"]}
     assert used == {"番茄", "鸡蛋", "西兰花"} and len(draft["meals"]) == 2
-    assert result["reason"].startswith("排好了2顿。家里的食材就够，不用买菜。")
+    assert result["message"].startswith("排好了2顿。家里的食材就够，不用买菜。")
 
 
 def test_what_no_dish_can_use_is_said(chat):
@@ -170,7 +171,7 @@ def test_a_lower_budget_changes_as_little_as_it_has_to(chat):
         {"days": ["今天"], "meals": ["晚餐"], "uses": ["醋溜白菜"]}, {"days": ["明天"], "meals": ["晚餐"], "uses": ["青椒肉丝"]}])
     assert names(first) == ["醋溜白菜", "青椒肉丝"]
     second, result = chat.plan("预算降到10块", budget=10)
-    assert names(second) == ["醋溜白菜", "拍黄瓜"] and "约6元，在10元预算内" in result["reason"]
+    assert names(second) == ["醋溜白菜", "拍黄瓜"] and "约6元，在10元预算内" in result["message"]
     run = chat.say("预算降到1块", call("plan_meals", {"budget": 1}))
     assert run["result"]["message"].startswith("1元排不下这2顿，最省的排法也要买3元的菜")
     # A refusal leaves the draft as it was, and the limit can be dropped again.
@@ -296,8 +297,9 @@ def test_every_fact_in_the_reply_is_the_planners(chat):
     draft, result = chat.plan("今晚白菜豆腐汤，明晚醋溜白菜", wanted=[
         {"days": ["今晚"], "uses": ["白菜豆腐汤"]}, {"days": ["明晚"], "uses": ["醋溜白菜"]}])
     assert names(draft) == ["白菜豆腐汤", "醋溜白菜"]
-    assert result["reason"] == "排好了2顿。要买1样菜，约3.5元。" + schedule_text.CONFIRM
-    assert "今天晚饭（1人份）：白菜豆腐汤" in result["message"] and "还没有保存" in result["message"]
+    assert result["message"].splitlines() == [
+        "排好了2顿。要买1样菜，约3.5元。", "今天晚饭（1人份）：白菜豆腐汤", "明天晚饭（1人份）：醋溜白菜",
+        "还没有保存，点「就这么安排」才生效。"]
 
 
 def test_a_stale_run_is_not_needed_to_read_the_arrangement(chat):

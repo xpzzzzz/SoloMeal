@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './ui';
 import AgentDishes from './AgentDishes';
+import ScheduleDraft from './ScheduleDraft';
 import { displayMessages } from './agentMessages';
 import { confirmLines } from './confirmText';
 import { errorText } from './errorText';
 import { mealPreviewText } from './nutritionText';
+import { runDraft } from './scheduleText';
 import { watchRun, type ConnectionState } from './sse';
 type API = (path: string, method?: string, body?: unknown, key?: string) => Promise<any>;
 const methodLabels: Record<string, string> = {
@@ -31,6 +33,7 @@ export default function AgentPanel({
   onChanged,
   onCook,
   onAdd,
+  onSchedule,
   hideEnergy = false,
 }: {
   api: API;
@@ -38,6 +41,8 @@ export default function AgentPanel({
   onChanged: () => Promise<void>;
   onCook: (candidate: any) => void;
   onAdd: (candidate: any) => void;
+  // Opens the page that shows the arranged meals.
+  onSchedule: () => void;
   hideEnergy?: boolean;
 }) {
   const [sessions, setSessions] = useState<any[]>([]);
@@ -178,6 +183,8 @@ export default function AgentPanel({
   useEffect(() => {
     void perform(refresh);
   }, []);
+  // Kept while the run stays the same, so that a redraw does not ask for the arrangement again.
+  const draft = useMemo(() => runDraft(run), [run?.id, run?.event_seq]);
   return (
     <section className="panel agent-panel">
       <div className="panel-heading">
@@ -186,7 +193,7 @@ export default function AgentPanel({
             <Icon name="agent" />
             一人食助手
           </h2>
-          <p className="muted">查询食材、安排一餐。涉及入库、做饭或撤销时，会先请你确认。</p>
+          <p className="muted">查食材、想一顿、排好几天的饭都行。会改动数据的，都先请你确认。</p>
         </div>
         <button type="button" className="secondary" disabled={busy} onClick={() => setRun(null)}>
           开始新对话
@@ -198,13 +205,15 @@ export default function AgentPanel({
             <div className="assistant-orb">
               <Icon name="spark" />
             </div>
-            <h3>这顿想吃点什么？</h3>
-            <p className="muted">从冰箱里的食材开始，或直接说说你的想法。</p>
+            <h3>想怎么吃？</h3>
+            <p className="muted">哪几天、几个人、多少预算、想吃什么，直接说。</p>
             <div className="prompt-chips">
               {[
                 '用现有食材推荐一顿简单的饭',
                 '推荐20分钟内能做好的菜',
-                '看看哪些食材需要优先用掉',
+                '接下来三天的晚饭帮我排，预算60元',
+                '冰箱里快坏的菜，帮我排几顿用掉',
+                '明天中午两个人吃，要有鱼',
               ].map((prompt) => (
                 <button
                   type="button"
@@ -303,6 +312,28 @@ export default function AgentPanel({
               onCook={onCook}
               onAdd={onAdd}
             />
+            {draft && (
+              <ScheduleDraft
+                key={'draft:' + run.id}
+                draft={draft}
+                busy={busy}
+                latest={run.id === run.latest_run_id}
+                api={api}
+                onSave={async (body) => {
+                  let failure: unknown;
+                  await perform(async () => {
+                    try {
+                      await mutate('/schedule', body);
+                    } catch (e) {
+                      failure = e;
+                      throw e;
+                    }
+                  });
+                  if (failure) throw failure;
+                }}
+                onOpen={onSchedule}
+              />
+            )}
             {run.events
               .filter((e: any) => e.result?.memory_suggestion)
               .map((e: any) => {
@@ -482,7 +513,7 @@ export default function AgentPanel({
             required
             maxLength={4000}
             rows={3}
-            placeholder="看看冰箱里的食材，推荐一道20分钟内能做好的菜"
+            placeholder="比如：这周工作日的晚饭帮我排，两个人吃，预算80元，周三不在家"
           />
         </label>
         <button

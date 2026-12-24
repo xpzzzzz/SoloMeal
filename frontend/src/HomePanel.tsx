@@ -40,6 +40,7 @@ const text = (e: unknown) =>
 
 export default function HomePanel({
   api,
+  schedule,
   refreshSignal,
   noStock,
   noRecipes,
@@ -56,6 +57,8 @@ export default function HomePanel({
   proactiveKeys,
 }: {
   api: Api;
+  // The arranged meals of the coming days, which load by themselves.
+  schedule: React.ReactNode;
   noStock: boolean;
   noRecipes: boolean;
   // Goes up when the page's refresh button is pressed.
@@ -290,6 +293,7 @@ export default function HomePanel({
           </div>
         </section>
       )}
+      {schedule}
       {block(
         'recommendations',
         <RecommendationPanel

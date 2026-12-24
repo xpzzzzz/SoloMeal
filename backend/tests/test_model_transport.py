@@ -73,6 +73,8 @@ def test_model_request_contract():
             "prepare_inventory",
             "prepare_cooking",
             "prepare_undo",
+            "plan_meals",
+            "get_meal_plan",
         }
         return httpx.Response(
             200, json={"choices": [{"message": {"role": "assistant", "content": "你好"}}]}

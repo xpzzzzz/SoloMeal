@@ -166,6 +166,12 @@ def test_every_wish_is_met_or_explained(home):
     assert home.arrange(Want(home.dinners(0), uses=("快坏的菜",)), said=("把要坏的吃掉",))["notes"] == []
 
 
+def test_what_makes_the_dish_is_the_first_thing_said_to_be_missing(home):
+    draft = home.arrange(Want(home.dinners(0), uses=("宫保鸡丁",)))
+    short = [line["name"] for line in draft["meals"][0]["dishes"][0]["short"]]
+    assert short[0] == "鸡胸肉" and short.index("葱") > short.index("花生"), short
+
+
 def test_a_table_for_three_gets_dishes_with_and_without_meat(home):
     draft = home.arrange(Want(home.dinners(1), servings=3, dishes=3))
     meal = draft["meals"][0]

@@ -1844,3 +1844,140 @@ td small {
 .staple-choices > label {
   margin: 0;
 }
+
+/* The arranged meals: a row for each, with its picture, what is missing and what to do */
+.home-schedule > h2 {
+  margin: 0 0 12px;
+}
+.home-section .arranged-meals,
+.arranged-meals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  gap: 0 28px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-section .arranged-meals > li,
+.arranged-meals > li {
+  display: block;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.arranged-meals h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.arranged-meals h3 small {
+  font-weight: 400;
+}
+.arranged-dish {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.arranged-dish + .arranged-dish {
+  margin-top: 10px;
+}
+.arranged-dish .recipe-art {
+  height: 48px;
+  border-radius: 10px;
+}
+.arranged-dish b {
+  font-size: 15px;
+}
+.arranged-dish p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 3px 0 0;
+  font-size: 12px;
+  /* Names of foods stay whole; the line breaks between them. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.arranged-dish .ready {
+  color: #3f7350;
+}
+.arranged-dish .missing {
+  color: #a2622b;
+}
+.arranged-dish[data-state='done'] {
+  opacity: 0.6;
+}
+.arranged-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.home-section .arranged-actions > button {
+  width: auto;
+  padding: 10px 14px;
+  background: var(--accent);
+  color: #fff;
+}
+.home-section .arranged-actions .more-actions-content button {
+  padding: 10px 12px;
+  background: #f6f8f0;
+}
+.schedule-bill {
+  margin: 0;
+  font-weight: 600;
+}
+.schedule-buy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.schedule-buy > button,
+.home-schedule .row > button {
+  flex: 0 1 auto;
+  width: auto;
+}
+.home-schedule > .schedule-bill {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.schedule-draft .arranged-meals > li:first-child {
+  border-top: 0;
+}
+.schedule-draft > .schedule-bill {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.schedule-ask {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fbf3e2;
+}
+.schedule-ask p {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.schedule-draft {
+  margin: 12px 0;
+  padding: 6px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.schedule-draft > button {
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .schedule-draft > button,
+  .schedule-buy > button {
+    width: 100%;
+  }
+}

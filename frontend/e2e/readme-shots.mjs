@@ -32,6 +32,13 @@ const STOCK = [
   ['干面条', '500', 'g', 90, '常温'],
 ];
 
+// today, tomorrow and the day after, and for how many people
+const DINNERS = [
+  ['青椒肉丝', 1],
+  ['西兰花炒虾仁', 2],
+  ['可乐鸡翅', 1],
+];
+
 async function fill(call) {
   const foods = Object.fromEntries((await call('/ingredients')).map((f) => [f.name, f.id]));
   for (const [name, quantity, unit, days, location] of STOCK) {
@@ -65,6 +72,30 @@ async function fill(call) {
     already_cooked: true,
   });
   await eat('lunch', { type: 'cooking', cooking_id: cooked.id, portion: '1' });
+  for (const [name, package_quantity, package_price] of [
+    ['西兰花', '500', '6.5'],
+    ['可乐', '500', '3'],
+  ])
+    await call('/quotes', 'POST', {
+      ingredient_id: foods[name],
+      package_quantity,
+      package_price,
+      source: '超市',
+      observed_on: testDate(),
+      expected_version: 0,
+    });
+  // The dinners of the next days, kept the way 就这么安排 keeps them.
+  await call('/schedule', 'POST', {
+    expected_version: 0,
+    budget: '40',
+    budget_from_now: true,
+    meals: DINNERS.map(([name, servings], days) => ({
+      date: testDate(days),
+      slot: 'dinner',
+      servings,
+      recipe_ids: [recipes.find((r) => r.name === name).id],
+    })),
+  });
 }
 
 // Straight to the page: the helper the tests use also opens the folds on it.
@@ -104,6 +135,7 @@ try {
   });
   await desktop.reload();
   await desktop.locator('.home-recommendations .recommendation-card').nth(2).waitFor();
+  await desktop.locator('.arranged-meals > li').nth(2).waitFor();
   await save(desktop, 'home');
   await goTo(desktop, '我的菜谱');
   await desktop.locator('.recipe').nth(49).waitFor();
@@ -116,6 +148,8 @@ try {
     hasTouch: true,
   });
   await phone.locator('.home-recommendations .recommendation-card').first().waitFor();
+  await phone.locator('.arranged-meals > li').nth(2).waitFor();
+  await save(phone, 'phone-home');
   await goTo(phone, '食材库存');
   await phone.locator('.stock-tile').first().waitFor();
   await save(phone, 'phone-stock');

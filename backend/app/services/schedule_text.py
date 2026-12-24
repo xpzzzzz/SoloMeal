@@ -13,13 +13,14 @@ STATES = {"done": "做过了", "missed": "那天没做", "ready": "食材齐了"
 
 
 def reply(schedule, again=False):
-    """{"message": for the conversation, "reason": for the page, which shows the rest as a card}."""
+    """{"message": for the conversation, "reason": for the page, whose card shows the meals and the cost}."""
     today = date.fromisoformat(schedule["as_of"])
-    sentence = "".join((_what(schedule, today, again), _shopping(schedule),
-                        *(f"{note}。" for note in schedule["notes"]),
-                        *(f"{_when(row, today)}没排上：{row['why']}。" for row in schedule["unfilled"])))
+    what = _what(schedule, today, again)
+    notes = "".join((*(f"{note}。" for note in schedule["notes"]),
+                     *(f"{_when(row, today)}没排上：{row['why']}。" for row in schedule["unfilled"])))
     lines = [f"{_when(meal, today)}（{meal['servings']}人份）：{_dishes(meal)}" for meal in schedule["meals"]]
-    return {"reason": sentence + CONFIRM, "message": "\n".join([sentence, *lines, "还没有保存，点「就这么安排」才生效。"])}
+    return {"reason": what + notes + CONFIRM, "message": "\n".join([
+        what + _shopping(schedule) + notes, *lines, "还没有保存，点「就这么安排」才生效。"])}
 
 
 def _when(row, today):

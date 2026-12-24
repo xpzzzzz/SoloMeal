@@ -1,6 +1,6 @@
 # 数据模型
 
-当前共 30 张业务表（另有 `alembic_version`），迁移 head 为 `e7b3d9a52c41`。表定义在 `backend/app/models/`，这里按领域列出用途。业务数据按用户隔离，关键关系用「对象 + owner」复合外键防止跨用户写入。
+当前共 31 张业务表（另有 `alembic_version`），迁移 head 为 `d2f8b6a41c73`。表定义在 `backend/app/models/`，这里按领域列出用途。业务数据按用户隔离，关键关系用「对象 + owner」复合外键防止跨用户写入。
 
 | 领域 | 表 | 用途 |
 | --- | --- | --- |
@@ -10,6 +10,7 @@
 | 菜谱 | `recipes`、`recipe_ingredients`、`recipe_feedback` | 菜谱与版本、定量配料（必需/可选）、收藏与喜欢/不喜欢 |
 | 做饭 | `cooking_records`、`cooking_consumptions` | 不可变的菜谱快照、份数、实际用时；按批次记录实际消耗，撤销据此恢复 |
 | 方案 | `meal_plans`、`plan_revisions` | 版本化的用餐方案与约束/数据快照 |
+| 多顿安排 | `meal_schedules` | 每个用户一份接下来几天的安排（餐次、人数、条件、菜、预算），整份按版本替换；做没做从做饭记录推出，不另存 |
 | 采购 | `price_quotes`、`shopping_lists` | 包装报价；采购清单（含多菜合并采购） |
 | 小票 | `receipt_imports`、`receipt_parse_tasks` | 私有图片与可编辑草稿；异步解析任务状态，同时充当 outbox |
 | 菜谱发现 | `recipe_discovery_batches`、`recipe_drafts` | 模型生成的候选批次与待用户编辑确认的草稿 |
