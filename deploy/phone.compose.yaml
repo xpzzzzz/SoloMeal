@@ -1,0 +1,9 @@
+# Opens the site to phones on the same Wi-Fi over HTTPS. Create the certificate first:
+# python deploy/manage.py phone-cert --directory <PHONE_CERT_DIR>
+services:
+  web:
+    ports:
+      - "${PHONE_PORT:-18443}:8443"
+    volumes:
+      - ./deploy/phone.conf:/etc/nginx/conf.d/phone.conf:ro
+      - ${PHONE_CERT_DIR:?Set the folder that manage.py phone-cert created}:/etc/nginx/phone:ro

@@ -12,6 +12,8 @@ import UsedAmounts from './UsedAmounts';
 import { mealLines, missingText, usedAmounts, type Typed } from './cookingStock';
 import type { Batch, Ingredient } from './kitchen';
 import { SessionChangedError } from './session';
+import { ingredientLine, LAST_STEP_LINE, stepLine, type VoiceCommand } from './voice/commands';
+import { useVoice } from './voice/useVoice';
 type Recipe = {
   id: string;
   version: number;
@@ -43,6 +45,14 @@ type Draft = Timer & {
   used?: Typed;
 };
 const units: Record<string, string> = { g: '克', ml: '毫升', piece: '个', kg: '千克', l: '升' };
+function shownIngredients(d: Draft) {
+  return d.recipe.ingredients
+    .filter((i) => !i.optional || d.include_optional)
+    .map((i) => ({
+      name: i.name,
+      amount: `${scaledQuantity(i.quantity, d.servings, d.recipe.servings, i.unit)} ${units[i.unit] ?? i.unit}`,
+    }));
+}
 const storageKey = (d: Draft) => timerPrefix(d.user_id) + d.recipe.id + ':' + d.recipe_version;
 function drafts(user: string): Draft[] {
   try {
@@ -120,6 +130,35 @@ export default function CookingMode({
     const id = setInterval(() => tick((n) => n + 1), 500);
     return () => clearInterval(id);
   }, [draft?.state]);
+  const voice = useVoice(!!draft && !draft.ending && !draft.submission, onVoice);
+  const lastLine = useRef('');
+  function say(line: string) {
+    lastLine.current = line;
+    voice.say(line);
+  }
+  // Reads each step as it comes up, whether it was reached by voice or by button.
+  useEffect(() => {
+    if (voice.on && draft) say(stepLine(draft.recipe.steps, draft.current_step));
+  }, [voice.on, draft?.recipe, draft?.current_step]);
+  function onVoice(command: VoiceCommand) {
+    if (!draft || busy) return;
+    const step = draft.current_step;
+    if (command === 'repeat') say(lastLine.current);
+    else if (command === 'ingredients') say(ingredientLine(shownIngredients(draft)));
+    else if (command === 'previous') {
+      if (step > 0) save({ ...draft, current_step: step - 1 });
+      else say(lastLine.current);
+    } else {
+      // Asking for the next step says this one is done; there is no free hand for the checkbox.
+      const last = step === draft.recipe.steps.length - 1;
+      save({
+        ...draft,
+        completed_steps: [...new Set([...draft.completed_steps, step])],
+        current_step: last ? step : step + 1,
+      });
+      if (last) say(LAST_STEP_LINE);
+    }
+  }
   function save(d: Draft) {
     setDraft(d);
     try {
@@ -298,7 +337,10 @@ export default function CookingMode({
   const d = draft,
     seconds = Math.floor(elapsed(d) / 1000);
   return (
-    <section className="panel cooking-mode" aria-label="做饭模式">
+    <section
+      className={'panel cooking-mode' + (voice.on ? ' hands-free' : '')}
+      aria-label="做饭模式"
+    >
       <h2>{d.recipe.name} · 做饭模式</h2>
       {(d.servings !== 1 || d.include_optional) && (
         <p>
@@ -306,19 +348,24 @@ export default function CookingMode({
         </p>
       )}
       <ul>
-        {d.recipe.ingredients
-          .filter((i) => !i.optional || d.include_optional)
-          .map((i, n) => (
-            <li key={n}>
-              {i.name}：{scaledQuantity(i.quantity, d.servings, d.recipe.servings, i.unit)}{' '}
-              {units[i.unit] ?? i.unit}
-            </li>
-          ))}
+        {shownIngredients(d).map((i, n) => (
+          <li key={n}>
+            {i.name}：{i.amount}
+          </li>
+        ))}
       </ul>
       <p className="timer" aria-label="总计时">
         {Math.floor(seconds / 60)} 分 {seconds % 60} 秒 ·{' '}
         {d.state === 'paused' ? '已暂停' : '计时中'}
       </p>
+      {!d.ending && !d.submission && (
+        <div className="voice-bar">
+          <button className="secondary" aria-pressed={voice.on} onClick={voice.toggle}>
+            {voice.on ? '关闭语音' : '开启语音'}
+          </button>
+          {voice.on && <p role="status">{voice.status}</p>}
+        </div>
+      )}
       <p>
         第 {d.current_step + 1} / {d.recipe.steps.length} 步
       </p>

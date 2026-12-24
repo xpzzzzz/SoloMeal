@@ -627,6 +627,24 @@ input[type='checkbox'] {
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+/* Read from the stove, not from the hand. */
+.cooking-mode.hands-free .cooking-step {
+  font-size: 1.8rem;
+  line-height: 1.6;
+}
+.voice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.voice-bar button {
+  flex: none;
+  width: auto;
+}
+.voice-bar p {
+  margin: 0;
+}
 .cooking-mode .row {
   flex-wrap: wrap;
 }
