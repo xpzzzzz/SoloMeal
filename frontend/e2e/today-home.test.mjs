@@ -220,8 +220,8 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       .getByRole('button', { name: '加入常见家常菜', exact: true });
     assert.equal((await api.call(fresh, '/recipes')).data.length, 0, '自带菜谱只在点击后写入');
     await added.click();
-    await waitText(page, /已加入 50 道家常菜/);
-    assert.equal((await api.call(fresh, '/recipes')).data.length, 50);
+    await waitText(page, /已加入 60 道家常菜/);
+    assert.equal((await api.call(fresh, '/recipes')).data.length, 60);
     assert.deepEqual(
       await api.call(fresh, '/inventory').then((r) => r.data),
       [],
@@ -239,7 +239,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     );
     // The block is asked again after the import. A new kitchen has no tools saved, so it names
     // the ones the dishes need and adds them in one press.
-    await recommendations.getByText('缺少厨具：50道').waitFor();
+    await recommendations.getByText('缺少厨具：60道').waitFor();
     const saved = page.waitForResponse(
       (r) => r.url().endsWith('/me/preferences') && r.request().method() === 'PUT',
     );

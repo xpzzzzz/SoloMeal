@@ -72,7 +72,8 @@ class Home:
     def body(self, draft, version=0, **more):
         return {"expected_version": version, "budget": draft.get("budget"), "prefer": draft.get("prefer"), "meals": [
             {"date": meal["date"], "slot": meal["slot"], "servings": meal["servings"], "conditions": meal["conditions"],
-             "recipe_ids": [dish["recipe_id"] for dish in meal["dishes"]]} for meal in draft["meals"]], **more}
+             "portion": meal["portion"], "recipe_ids": [dish["recipe_id"] for dish in meal["dishes"]]}
+            for meal in draft["meals"]], **more}
 
     def plain(self, *names, start=0, version=0, **more):
         """Keep exactly these dinners."""
@@ -182,9 +183,145 @@ def test_a_table_for_three_gets_dishes_with_and_without_meat(home):
     assert sum(dish["minutes"] for dish in limited["meals"][0]["dishes"]) <= 30
 
 
-def test_breakfast_looks_like_breakfast(home):
-    draft = home.arrange(Want([(home.day(n), "breakfast") for n in (1, 2, 3)]))
-    assert all(any(word in name for word in ("粥", "蛋", "面", "饼")) for name in names(draft))
+BREAKFASTS = {"葱花鸡蛋饼", "煎蛋吐司", "番茄鸡蛋三明治", "青菜鸡蛋面", "番茄疙瘩汤", "小米粥", "南瓜粥", "牛奶燕麦粥",
+              "蒸玉米和鸡蛋", "蒸红薯配牛奶", "蒸蛋羹", "番茄鸡蛋面", "葱油拌面", "炸酱面", "皮蛋瘦肉粥"}
+
+
+def test_breakfast_is_breakfast_and_stays_in_the_morning(home):
+    # Greens that are about to go bad are used up, but not at eight in the morning.
+    home.stock("西兰花", 300, days=2)
+    for name in ("牛奶", "燕麦片", "吐司", "鸡蛋"):
+        home.stock(name, 1000 if name != "鸡蛋" else 10)
+    draft = home.arrange(Want([(home.day(n), slot) for n in (1, 2, 3) for slot in ("breakfast", "lunch", "dinner")]))
+    morning = [dish for meal in draft["meals"] if meal["slot"] == "breakfast" for dish in meal["dishes"]]
+    later = {dish["name"] for meal in draft["meals"] if meal["slot"] != "breakfast" for dish in meal["dishes"]}
+    assert len(morning) == 3 and {dish["name"] for dish in morning} <= BREAKFASTS
+    assert all(dish["minutes"] <= 20 for dish in morning)
+    assert not later & {"煎蛋吐司", "牛奶燕麦粥", "番茄鸡蛋三明治", "葱花鸡蛋饼"}
+    assert any("西兰花" in name for name in later)
+    assert all(meal["rice"] is None for meal in draft["meals"] if meal["slot"] == "breakfast")
+
+
+def test_a_kitchen_without_breakfast_dishes_is_told_so(home):
+    for name in BREAKFASTS:
+        home.delete(name)
+    draft = home.arrange(Want([(home.day(1), "breakfast")]))
+    assert len(names(draft)) == 1 and draft["notes"] == ["菜谱里没有适合早饭的菜，先按库存排的"]
+
+
+def test_toast_is_no_dinner_unless_someone_wants_it(home):
+    assert names(home.arrange(Want(home.dinners(0), uses=("煎蛋吐司",)))) == ["煎蛋吐司"]
+
+
+# --- a whole meal, not just a dish
+
+
+def test_dishes_come_with_rice_and_noodles_do_not(home):
+    rice = {name: home.arrange(Want(home.dinners(0), uses=(name,)))["meals"][0]["rice"]
+            for name in ("青椒肉丝", "番茄鸡蛋面", "鸡蛋炒饭", "蚂蚁上树")}
+    # Nobody has counted any rice here, so nobody is sent to buy it.
+    assert rice == {"青椒肉丝": {"short": False}, "番茄鸡蛋面": None, "鸡蛋炒饭": None, "蚂蚁上树": {"short": False}}
+
+
+def test_rice_that_is_counted_is_shared_and_bought_like_any_food(home):
+    home.stock("大米", 200)
+    home.quote("大米", 1000, 8)
+    draft = home.arrange(Want(home.dinners(0, 1), servings=2, uses=("青椒肉丝", "番茄炒蛋")))
+    assert [meal["rice"] for meal in draft["meals"]] == [{"short": False}, {"short": True}]
+    line = next(line for line in draft["shopping"]["lines"] if line["name"] == "大米")
+    assert (Decimal(line["required_quantity"]), Decimal(line["missing_quantity"])) == (300, 100)
+    assert (line["packages"], Decimal(line["estimated_cost"])) == (1, 8)
+    kept = home.post("schedule", home.body(draft))
+    assert [meal["rice"] for meal in kept["meals"]] == [meal["rice"] for meal in draft["meals"]]
+    made = home.post("schedule/shopping", {"expected_version": 1})
+    assert "大米" in {item["name"] for item in made["items"]}
+    # And it counts against the budget like everything else.
+    for name in set(home.dishes) - {"青椒肉丝", "番茄炒蛋"}:
+        home.delete(name)
+    with pytest.raises(CannotArrange):
+        home.arrange(Want(home.dinners(0, 1), servings=2), budget=Decimal(5))
+
+
+@pytest.mark.parametrize("word", ["米饭", "大米", "主食"])
+def test_who_does_not_eat_rice_is_not_served_any(home, word):
+    draft = home.arrange(Want(home.dinners(0, 1, 2), excluded=(word,)))
+    assert all(meal["rice"] is None for meal in draft["meals"])
+    assert "鸡蛋炒饭" not in names(draft)
+    if word == "主食":
+        assert not {"番茄鸡蛋面", "葱油拌面", "炸酱面"} & set(names(draft))
+
+
+def test_two_people_share_two_dishes_made_for_one_each(home):
+    draft = home.arrange(Want(home.dinners(0, 1), servings=2))
+    for meal in draft["meals"]:
+        assert (meal["servings"], meal["portion"], len(meal["dishes"])) == (2, 1, 2)
+        meat = [any(schedule.meant("荤", "", [food]) for food in dish["foods"]) for dish in meal["dishes"]]
+        assert meat == [True, False], "one with meat, named first, and one without"
+        assert meal["rice"] is not None
+    kept = home.post("schedule", home.body(draft))
+    assert [meal["portion"] for meal in kept["meals"]] == [1, 1]
+    # What is bought is one portion of each dish.
+    pork = home.arrange(Want(home.dinners(0), servings=2, uses=("青椒肉丝",)))
+    needed = {line["name"]: Decimal(line["required_quantity"]) for line in pork["shopping"]["lines"]}
+    assert needed["青椒"] == 150
+
+
+def test_noodles_for_two_are_two_bowls(home):
+    draft = home.arrange(Want(home.dinners(0, 1, 2), servings=2, uses=("面",)))
+    bowls = [meal for meal in draft["meals"] if any("面" in dish["name"] for dish in meal["dishes"])]
+    assert len(bowls) == 1 and (bowls[0]["portion"], len(bowls[0]["dishes"]), bowls[0]["rice"]) == (2, 1, None)
+    assert all(len(meal["dishes"]) == 2 for meal in draft["meals"] if meal is not bowls[0])
+    every = home.arrange(Want(home.dinners(0, 1), servings=2, uses=("面",), every=True))
+    assert all(len(meal["dishes"]) == 1 and "面" in meal["dishes"][0]["name"] for meal in every["meals"])
+
+
+def test_a_number_of_dishes_that_was_asked_for_is_kept(home):
+    draft = home.arrange(Want(home.dinners(0), servings=2, dishes=1), Want(home.dinners(1), servings=4, dishes=2))
+    assert [(len(meal["dishes"]), meal["portion"]) for meal in draft["meals"]] == [(1, 2), (2, 2)]
+
+
+def test_a_tight_budget_or_little_time_means_one_dish_instead_of_none(home):
+    for name in set(home.dishes) - {"醋溜白菜", "红烧鱼块"}:
+        home.delete(name)
+    home.quote("大白菜", 600, 4)
+    home.quote("草鱼", 600, 30)
+    assert len(names(home.arrange(Want(home.dinners(0), servings=2)))) == 2
+    cheap = home.arrange(Want(home.dinners(0), servings=2), budget=Decimal(5))
+    assert names(cheap) == ["醋溜白菜"] and cheap["meals"][0]["portion"] == 2
+    quick = home.arrange(Want(home.dinners(0), servings=2, max_minutes=15))
+    assert names(quick) == ["醋溜白菜"] and not quick["unfilled"]
+
+
+def test_one_more_at_the_table_brings_one_more_dish(home):
+    first = home.arrange(Want(home.dinners(0, 1)))
+    more = home.arrange(Want(home.dinners(1), servings=2), base=schedule.from_draft(first))
+    assert [len(meal["dishes"]) for meal in more["meals"]] == [1, 2]
+    assert names(first)[1] in [dish["name"] for dish in more["meals"][1]["dishes"]]
+
+
+def test_greens_alone_get_something_with_them_when_it_is_there(home):
+    home.stock("西兰花", 300, days=1)
+    alone = home.arrange(Want(home.dinners(0), uses=("西兰花",), excluded=("虾仁",)))
+    assert names(alone) == ["蒜蓉西兰花"] and Decimal(alone["shopping"]["known_purchase_cost"]) == 0
+    home.stock("鸡蛋", 2)
+    together = home.arrange(Want(home.dinners(0), uses=("西兰花",), excluded=("虾仁",)))
+    assert names(together) == ["蒜蓉西兰花", "蒸蛋羹"], "nothing has to be bought for it"
+    # Not when the dish itself was asked for, there is no time, or the eggs are needed later.
+    assert names(home.arrange(Want(home.dinners(0), uses=("蒜蓉西兰花",)))) == ["蒜蓉西兰花"]
+    assert len(names(home.arrange(Want(home.dinners(0), uses=("西兰花",), excluded=("虾仁",), max_minutes=20)))) == 1
+    later = home.arrange(Want(home.dinners(0), uses=("西兰花",), excluded=("虾仁",)),
+                         Want(home.dinners(1), uses=("番茄炒蛋",)))
+    assert names(later) == ["蒜蓉西兰花", "番茄炒蛋"]
+
+
+def test_an_arrangement_from_before_portions_reads_as_it_was(home):
+    kept = home.plain("番茄炒蛋")
+    with home.client.app.state.sessions() as db:
+        row = schedule.load(db, home.user)
+        row.meals = [{key: value for key, value in meal.items() if key != "portion"} | {"servings": 2} for meal in row.meals]
+        db.commit()
+    meal = home.get("schedule")["meals"][0]
+    assert kept["meals"][0]["portion"] == 1 and (meal["servings"], meal["portion"]) == (2, 2)
 
 
 def test_saved_exclusions_hold_for_every_meal(home):

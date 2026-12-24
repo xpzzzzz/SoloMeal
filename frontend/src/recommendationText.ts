@@ -8,6 +8,19 @@ export const REJECTION_LABELS: Record<string, string> = {
   BUDGET_EXCEEDED: '已知补购费用超预算',
 };
 
+// Dishes people have in the morning only, as far as a name tells.
+const MORNING_ONLY =
+  /馒头|包子|三明治|吐司|燕麦|豆浆|牛奶|油条|早餐|早饭|蛋饼|小米粥|南瓜粥|白粥|煎蛋$|煮蛋$|蒸玉米|蒸红薯/;
+
+// The score knows the stock and not the time of day: from 10:00 to 4:00 the breakfast dishes go
+// after the rest, in the order they had.
+export function forThisTime<T extends { recipe: { name: string } }>(dishes: T[], now: Date): T[] {
+  const hour = now.getHours();
+  if (hour >= 4 && hour < 10) return dishes;
+  const morning = (dish: T) => MORNING_ONLY.test(dish.recipe.name);
+  return [...dishes.filter((dish) => !morning(dish)), ...dishes.filter(morning)];
+}
+
 export type EmptyView = {
   // No recipe was even looked at: the kitchen has none yet.
   noRecipes: boolean;

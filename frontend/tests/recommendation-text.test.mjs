@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emptyView,
+  forThisTime,
   equipmentButton,
   priceLine,
   reasonLine,
@@ -15,6 +16,17 @@ import {
   recommendedDishes,
   oldResultText,
 } from '../.test-build/recommendationText.js';
+
+test('a breakfast dish does not lead at dinner time, and keeps its place in the morning', () => {
+  const dishes = ['煎蛋吐司', '番茄炒蛋', '小米粥', '牛奶燕麦粥', '皮蛋瘦肉粥'].map((name) => ({
+    recipe: { name },
+  }));
+  const names = (hour) =>
+    forThisTime(dishes, new Date(2026, 11, 24, hour)).map((dish) => dish.recipe.name);
+  const later = ['番茄炒蛋', '皮蛋瘦肉粥', '煎蛋吐司', '小米粥', '牛奶燕麦粥'];
+  for (const hour of [4, 9]) assert.equal(names(hour)[0], '煎蛋吐司');
+  for (const hour of [10, 18, 23, 3]) assert.deepEqual(names(hour), later);
+});
 
 test('an empty kitchen is told it has no recipes, not to check its settings', () => {
   const view = emptyView({ candidates: [], rejected: [], rejection_counts: {} });

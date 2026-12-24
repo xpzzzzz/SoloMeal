@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from ..models.food import InventoryBatch
 from ..models.shopping import SavedQuote
+from .food import normalize
 from .food_names import covers
 from .planning import purchase_fields
 from .quantities import required_quantities, selected_lines, staple_ids
@@ -22,13 +23,24 @@ ZERO = Decimal(0)
 # How many half-made plans stay in the race, how many dishes are tried for one place in them, and
 # how often a finished plan is looked over again.
 BEAM, TRIED, ROUNDS = 24, 40, 3
+# From this many places on, fewer are tried for each: a week of three meals for a family is still an
+# answer of a few seconds.
+MANY = 21
 DUE_DAYS = 3
 # Points, on the scale of the single-meal score, where a dish that is all in stock gets 60.
 WISHED, FITTING, KEPT, REPEATED = 300, 200, 80, 120
 ALIKE, SAME_KIND, UNPRICED, SATISFIED = 60, 25, 15, 20
-LIGHT, MORNING = 15, 30
-# What people have in the morning, as far as a name tells.
-BREAKFAST = re.compile(r"粥|面(?!筋)|蛋|饼|馒头|包子|馄饨|三明治|吐司|燕麦|豆浆|早餐")
+LIGHT = 40
+# Breakfast is a small circle of dishes, so one that comes back is no harm; a long wait for it is.
+AGAIN_IN_THE_MORNING, QUICK = 40, 20
+# What people have in the morning, and what they have only then, as far as a name tells.
+BREAKFAST = re.compile(r"粥|(?<!炸酱)面(?!筋)|饼|馒头|包子|饺|馄饨|疙瘩|三明治|吐司|燕麦|豆浆|牛奶|油条|早餐|早饭"
+                       r"|蒸蛋|蛋羹|煎蛋|煮蛋|煮鸡蛋|蒸玉米|蒸红薯")
+MORNING_ONLY = re.compile(r"馒头|包子|三明治|吐司|燕麦|豆浆|牛奶|油条|早餐|早饭|蛋饼|小米粥|南瓜粥|白粥"
+                          r"|煎蛋$|煮蛋$|蒸玉米|蒸红薯")
+# A dish that is a meal with its own rice, noodles or bread. Flour alone does not tell: it also coats.
+GRAIN = re.compile(r"饭|粥|面(?!筋)|饼|馒头|包子|饺|馄饨|疙瘩|三明治|吐司|年糕|河粉|米粉|米线")
+SOUP = re.compile(r"汤(?!圆)")
 
 
 @dataclass(frozen=True)
@@ -43,6 +55,7 @@ class Option:
     foods: frozenset
     meat: bool
     filling: bool  # Has meat, fish, egg or tofu in it, so it makes a meal with a bowl of rice.
+    grain: bool = False  # Brings its own rice, noodles or bread.
     wishes: frozenset = frozenset()
     fits: bool = False  # Someone looked at it and found it right for a wish that no food can tell.
 
@@ -60,6 +73,8 @@ class Place:
     options: list
     minutes: int | None = None  # For the whole meal, when the user set a limit.
     keep: str | None = None  # The dish that is there now; it stays unless something is better by far.
+    last: bool = True  # The meal is complete with this dish.
+    rice: Option | None = None  # What is eaten with the meal if no dish of it brings its own.
 
 
 @dataclass
@@ -114,11 +129,27 @@ def option(recipe, servings, minutes, score, wishes=()):
                    key=lambda line: (line["unit"] != "piece", -quantities[line["ingredient_id"]]))
     names = [line["name"] for line in lines]
     meat = any(covers("荤", name) for name in names)
+    # An egg makes a dish of its own, but a soup with an egg in it is still a soup.
+    sides = ("豆制品",) if SOUP.search(recipe["name"]) else ("蛋", "豆制品")
     return Option(recipe, servings, minutes, score,
                   tuple((line["ingredient_id"], quantities[line["ingredient_id"]]) for line in lines),
                   frozenset(line["ingredient_id"] for line in lines),
-                  meat, meat or any(covers(word, name) for word in ("蛋", "豆制品") for name in names),
+                  meat, meat or any(covers(word, name) for word in sides for name in names),
+                  bool(GRAIN.search(recipe["name"])) or any(
+                      covers("主食", name) and not normalize(name).endswith(("面粉", "全麦粉")) for name in names),
                   frozenset(wishes))
+
+
+def rice(ingredient, quantity):
+    """Plain rice beside the dishes. Without an ingredient nobody counts the rice in this kitchen."""
+    recipe = {"id": None, "name": "米饭", "ingredients": [
+        {"ingredient_id": ingredient.id, "name": ingredient.name, "unit": ingredient.unit}] if ingredient else []}
+    return Option(recipe, 1, 0, 0.0, ((ingredient.id, quantity),) if ingredient else (), frozenset(), False, False, True)
+
+
+def beside(dishes, plain):
+    """`plain` rice for a meal of these dishes, or None when one of them is rice or noodles already."""
+    return None if plain is None or any(dish.grain for dish in dishes) else plain
 
 
 def take(rows, needed, day):
@@ -140,6 +171,7 @@ def step(kitchen, state, place, dish, earlier, budget=None):
     """The plan with this dish in the next place, or None when that cannot be. `earlier` are the
     places the plan already fills."""
     together = [n for n, other in enumerate(earlier) if (other.day, other.slot) == (place.day, place.slot)]
+    table = [*(state.chosen[n] for n in together), dish]
     minutes = dish.minutes + (state.minutes if together else 0)
     if any(state.chosen[n].id == dish.id for n in together):
         return None
@@ -148,11 +180,11 @@ def step(kitchen, state, place, dish, earlier, budget=None):
     stock, short, cost, unpriced = state.stock, state.short, state.cost, state.unpriced
     stocked, expiring = 0.0, 0.0
     changed, missing = {}, {}
-    for iid, needed in dish.needs:
+    plain = beside(table, place.rice) if place.last else None
+    for iid, needed in dish.needs + plain.needs if plain else dish.needs:
         left, had, due = take(stock.get(iid, ()), needed, place.day)
         if had:
             changed[iid] = left
-        expiring += float(due / needed)
         if had < needed:
             before = short.get(iid, ZERO)
             paid, spare = kitchen.price(iid, before) if before else (ZERO, ZERO)
@@ -164,25 +196,30 @@ def step(kitchen, state, place, dish, earlier, budget=None):
                 cost += price - paid
                 had += min(spare, needed - had)  # The rest of a pack that is bought anyway.
             missing[iid] = total
-        stocked += float(had / needed)
+        if iid in dish.foods:  # Rice comes with any of them, so it says nothing about this dish.
+            stocked += float(had / needed)
+            expiring += float(due / needed)
     if budget is not None and cost > budget:
         return None
     count = len(dish.needs) or 1
     score = dish.score + kitchen.weights[0] * stocked / count + kitchen.weights[1] * expiring / count
     if budget is not None:
         score -= UNPRICED * (unpriced - state.unpriced)
-    score -= REPEATED * sum(other.id == dish.id for other in state.chosen)
+    morning = place.slot == "breakfast"
+    score -= (AGAIN_IN_THE_MORNING if morning else REPEATED) * sum(other.id == dish.id for other in state.chosen)
     if place.keep == dish.id:
         score += KEPT
     if dish.fits:
         score += FITTING
-    if place.slot == "breakfast":
-        score += MORNING if BREAKFAST.search(dish.recipe["name"]) else 0
-    elif not dish.filling and not together:
+    if morning:
+        score -= max(0, dish.minutes - QUICK)
+    elif place.last and not any(one.filling for one in table):
         score -= LIGHT
     for n, other in enumerate(state.chosen):
         # Not the same foods again right away; two or three meals later nobody minds.
         distance = 0 if n in together else (place.day - earlier[n].day).days
+        if morning != (earlier[n].slot == "breakfast"):
+            continue  # An egg in the morning is no reason against one in the evening.
         if distance <= 1 and dish.foods and other.foods:
             shared = len(dish.foods & other.foods) / min(len(dish.foods), len(other.foods))
             score -= ALIKE * shared * (2 if n in together else 1)
@@ -203,7 +240,7 @@ def solve(kitchen, places, budget=None):
     start = State(kitchen.stock, {})
     race = [start]
     for index, place in enumerate(places):
-        tried = shortlist(kitchen, place)
+        tried = shortlist(kitchen, place, _tried(places))
         following = {}
         for state in race:
             for dish in tried:
@@ -223,14 +260,18 @@ def solve(kitchen, places, budget=None):
     return improve(kitchen, places, max(race, key=lambda state: state.score), budget)
 
 
-def shortlist(kitchen, place):
+def _tried(places):
+    return max(10, TRIED * MANY // max(len(places), MANY))
+
+
+def shortlist(kitchen, place, count):
     """The dishes worth trying here: the best few, those the user wished for, the one that is there now."""
     start = State(kitchen.stock, {})
     scored = [(step(kitchen, start, replace(place, minutes=None), dish, []).score, n)
               for n, dish in enumerate(place.options)]
     order = [n for _, n in sorted(scored, key=lambda pair: (-pair[0], pair[1]))]
     first = [n for n in order if place.options[n].wishes or place.options[n].fits or place.options[n].id == place.keep]
-    return [place.options[n] for n in dict.fromkeys([*first, *order[:TRIED]])]
+    return [place.options[n] for n in dict.fromkeys([*first, *order[:count]])]
 
 
 def total(kitchen, places, dishes, budget=None):
@@ -243,9 +284,9 @@ def total(kitchen, places, dishes, budget=None):
 
 
 def improve(kitchen, places, state, budget):
-    lists = [shortlist(kitchen, place)[:TRIED] for place in places]
+    lists = [shortlist(kitchen, place, _tried(places))[:_tried(places)] for place in places]
     possible = [{dish.id: dish for dish in place.options} for place in places]
-    for _ in range(ROUNDS):
+    for _ in range(ROUNDS if len(places) <= MANY else 1):
         best = state
         for index, choices in enumerate(lists):
             for dish in choices:

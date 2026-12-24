@@ -28,7 +28,7 @@ def _when(row, today):
 
 
 def _dishes(meal):
-    return "、".join(dish["name"] for dish in meal["dishes"])
+    return "、".join(dish["name"] for dish in meal["dishes"]) + ("，配米饭" if meal.get("rice") else "")
 
 
 def _what(schedule, today, again):
@@ -110,4 +110,6 @@ def _rows(schedule):
                 state = f"缺{'、'.join(line['name'] for line in dish['short'])}"
             minutes = f"{dish['minutes']}分钟，" if dish["minutes"] else ""
             rows.append(f"{_when(meal, today)}（{meal['servings']}人份）：{dish['name']}，{minutes}{state}")
+        if meal.get("rice"):
+            rows[-1] += "；配米饭" + ("，大米不够" if meal["rice"]["short"] else "")
     return rows
