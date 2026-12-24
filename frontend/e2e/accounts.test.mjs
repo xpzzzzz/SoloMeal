@@ -8,6 +8,7 @@ import {
   waitForRows,
   launchBrowser,
   makeApi,
+  openConversation,
   openPage,
   reloadSignedIn,
   shot,
@@ -40,7 +41,7 @@ async function assistantStockIn(page, text) {
   await page.getByRole('button', { name: '发送' }).click();
   await waitText(page, /入库 [\d.]+ (克|个|毫升) · 放冷藏/);
   await page.getByRole('button', { name: '确认入库' }).click();
-  await waitText(page, /操作已确认/);
+  await waitText(page, /已入库。/);
 }
 
 test('第二个账号看不到第一个账号的厨房，换账号后页面缓存也会清空', async () => {
@@ -107,10 +108,11 @@ test('第二个账号看不到第一个账号的厨房，换账号后页面缓�
   await pageB.waitForSelector('.login-card');
   await signIn(pageB, A, PASSWORD);
   await useTab(pageB, '一人食助手');
-  await waitText(pageB, new RegExp('测试入库甲账号 · 1 次运行'));
-  assert.doesNotMatch(
-    await pageB.evaluate(() => document.body.innerText),
-    /测试入库乙账号/,
+  await openConversation(pageB, '测试入库甲账号');
+  await waitText(pageB, /已入库。/);
+  assert.deepEqual(
+    await pageB.locator('.conversation-history button').allTextContents(),
+    ['测试入库甲账号'],
     '换账号后不应残留上一个账号的对话',
   );
   // The saved login now belongs to 甲 and survives a reload.

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from ..core.clock import shanghai_today
 from ..core.errors import AppError
 from ..models.agent import AgentRun, AgentSession, ToolExecution
-from ..models.food import CookingRecord, Ingredient, IngredientAlias, Recipe
+from ..models.food import CookingRecord, Ingredient, IngredientAlias, Recipe, utcnow
 from ..models.identity import User
 from ..schemas.agent import EmptyInput, LookupInput, PurchaseEstimateInput, SearchFoodsInput, StockLookupInput
 from ..schemas.agent_tools import PlanMealsInput, RecommendInput
@@ -98,6 +98,7 @@ def view(db, run):
         "pending": run.pending,
         "result": run.result,
         "messages": run.messages,
+        "wrong_note": run.wrong_note,
         "usage": {"model": run.model_name, "prompt_version": run.prompt_version,
                   "prompt_tokens": run.prompt_tokens, "completion_tokens": run.completion_tokens},
         "events": [
@@ -213,6 +214,7 @@ def create(db, user_id, key, body):
             db.flush()
         else:
             session.version += 1
+        session.updated_at = utcnow()
         messages.append({"role": "user", "content": body.message})
         if model_view.size(messages) > model_view.MESSAGE_LIMIT:
             raise AppError(422, "CONTEXT_LIMIT", "Start a new conversation")
@@ -723,6 +725,18 @@ def _finish(db, run, messages, events, said, text):
     run.messages = [*messages, {"role": "assistant", "content": final["message"]}]
     run.status = "completed"
     run.result = final
+
+
+def mark(db, user_id, run_id, body):
+    """Remember that the user found an answer wrong, or that they took it back.
+
+    Nothing else changes: the mark is read later, to turn real mistakes into exam questions."""
+    run = food.owned(db, AgentRun, run_id, user_id, lock=True)
+    if run.status in ("ready", "running"):
+        raise AppError(409, "RUN_BUSY", "Wait for the answer before marking it")
+    run.wrong_note = body.note.strip() if body.wrong else None
+    db.commit()
+    return view(db, run)
 
 
 def transition(db, user_id, key, run_id, action_name):

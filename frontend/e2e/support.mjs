@@ -304,7 +304,6 @@ export async function useTab(page, name) {
     我的菜谱: '#recipe-recommendations',
     报价与采购: '#quote-settings',
     发现菜谱: '.condition-details',
-    一人食助手: '.conversation-history',
   };
   const detail = page.locator(selectors[name] || 'details[data-unused]');
   if ((await detail.count()) && !(await detail.first().evaluate((el) => el.open)))
@@ -338,6 +337,15 @@ export async function reveal(locator) {
   const closed = locator.first().locator('xpath=ancestor-or-self::details[not(@open)]/summary');
   while (await closed.count()) await closed.first().click();
   return locator;
+}
+
+// Goes back to an earlier conversation with the assistant; the list comes from the server and is folded.
+export async function openConversation(page, title) {
+  const row = page
+    .locator('.conversation-history')
+    .getByRole('button', { name: title, exact: true, includeHidden: true })
+    .first();
+  await (await reveal(row)).click();
 }
 
 // The panel re-reads preferences on every mount and the field is controlled, so a

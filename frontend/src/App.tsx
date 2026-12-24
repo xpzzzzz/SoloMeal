@@ -410,10 +410,14 @@ export default function App() {
   }, [token]);
   // Without a model nothing can answer, so the assistant is offered only once the server has one.
   const [assistant, setAssistant] = useState<'unknown' | 'on' | 'off'>('unknown');
+  const [assistantMemory, setAssistantMemory] = useState(false);
   useEffect(() => {
     if (!token) return;
     void api('/agent/capabilities').then(
-      (c) => setAssistant(c.model_enabled ? 'on' : 'off'),
+      (c) => {
+        setAssistant(c.model_enabled ? 'on' : 'off');
+        setAssistantMemory(!!c.memory_enabled);
+      },
       (e) => {
         // Not knowing is not "off": the assistant itself then says what went wrong.
         if (!(e instanceof SessionChangedError)) setAssistant('on');
@@ -601,39 +605,42 @@ export default function App() {
         </div>
       </aside>
       <main>
-        <header className="app-header">
-          <div>
-            <p className="eyebrow">我的日常厨房</p>
-            <h1>
-              {
-                (
-                  {
-                    today: '今天做点什么',
-                    agent: '一起安排下一餐',
-                    inventory: '食材库存',
-                    recipes: '我的菜谱',
-                    discovery: '我的菜谱',
-                    shopping: '采购清单',
-                    receipts: '食材库存',
-                    history: '用餐记录',
-                    nutrition: '营养',
-                    settings: '厨房偏好',
-                  } as Record<string, string>
-                )[tab]
-              }
-            </h1>
-          </div>
-          <button
-            className="secondary icon-button"
-            aria-label="刷新库存"
-            title="刷新厨房数据"
-            disabled={busy}
-            onClick={() => void perform(refreshPage)}
-          >
-            <Icon name="refresh" />
-            <span className="sr-only">刷新库存</span>
-          </button>
-        </header>
+        {/* The assistant is a conversation with a heading of its own. */}
+        {!(tab === 'agent' && assistant === 'on') && (
+          <header className="app-header">
+            <div>
+              <p className="eyebrow">我的日常厨房</p>
+              <h1>
+                {
+                  (
+                    {
+                      today: '今天做点什么',
+                      agent: '助手',
+                      inventory: '食材库存',
+                      recipes: '我的菜谱',
+                      discovery: '我的菜谱',
+                      shopping: '采购清单',
+                      receipts: '食材库存',
+                      history: '用餐记录',
+                      nutrition: '营养',
+                      settings: '厨房偏好',
+                    } as Record<string, string>
+                  )[tab]
+                }
+              </h1>
+            </div>
+            <button
+              className="secondary icon-button"
+              aria-label="刷新库存"
+              title="刷新厨房数据"
+              disabled={busy}
+              onClick={() => void perform(refreshPage)}
+            >
+              <Icon name="refresh" />
+              <span className="sr-only">刷新库存</span>
+            </button>
+          </header>
+        )}
         {(tab === 'inventory' || tab === 'receipts') && (
           <div className="workspace-tabs" role="navigation" aria-label="库存功能">
             <button
@@ -817,6 +824,7 @@ export default function App() {
             }}
             hideEnergy={nutrition.enabled && nutrition.hide_energy}
             onSchedule={() => openPage('today')}
+            memory={assistantMemory}
           />
         )}
         {tab === 'inventory' && (

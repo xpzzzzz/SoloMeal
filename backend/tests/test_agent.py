@@ -36,18 +36,18 @@ def test_capabilities_say_whether_a_model_can_answer(client):
     h, *_ = setup(client)
 
     def enabled():
-        return client.get("/api/v1/agent/capabilities", headers=h).json()
+        return client.get("/api/v1/agent/capabilities", headers=h).json()["model_enabled"]
 
-    assert enabled() == {"model_enabled": False}
+    assert enabled() is False
     settings = client.app.state.settings
     settings.model_name, settings.model_api_key = "configured-in-tests", SecretStr("not-a-real-key")
-    assert enabled() == {"model_enabled": False}, "the switch itself is still off"
+    assert enabled() is False, "the switch itself is still off"
     settings.agent_enabled = True
-    assert enabled() == {"model_enabled": True}
+    assert enabled() is True
     settings.model_api_key = SecretStr("")
-    assert enabled() == {"model_enabled": False}
+    assert enabled() is False
     client.app.state.agent_model = Scripted()
-    assert enabled() == {"model_enabled": True}
+    assert enabled() is True
     assert client.get("/api/v1/agent/capabilities").status_code == 401
 
 

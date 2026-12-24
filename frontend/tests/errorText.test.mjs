@@ -4,7 +4,7 @@ import { errorText } from '../.test-build/errorText.js';
 
 test('a 409 RUN_NOT_READY is shown in Chinese without the server English text', () => {
   const text = errorText({ code: 'RUN_NOT_READY', message: 'Run is not ready to advance' });
-  assert.match(text, /当前运行状态无法继续/);
+  assert.match(text, /已经不能接着做了/);
   assert.ok(!text.includes('Run is not ready'));
 });
 
@@ -19,7 +19,7 @@ test('run-level failures render by code even when the server sends no message', 
 test('STEP_LIMIT recommends a new conversation instead of continuing or retrying', () => {
   const text = errorText({ code: 'STEP_LIMIT' });
   assert.match(text, /开始新对话/);
-  assert.ok(!text.includes('继续执行') && !text.includes('恢复执行'), text);
+  assert.ok(!text.includes('接着回答') && !text.includes('重试'), text);
 });
 
 test('line-numbered receipt messages keep their row number while localizing', () => {

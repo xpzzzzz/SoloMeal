@@ -1,0 +1,269 @@
+/* The assistant: a conversation, with the place to type held at the bottom of the screen. */
+.agent-panel {
+  max-width: 760px;
+  margin-inline: auto;
+  min-height: calc(100dvh - 34px);
+  display: flex;
+  flex-direction: column;
+}
+main:has(> .agent-panel) {
+  padding-bottom: 0;
+}
+.chat-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+.agent-panel > details {
+  margin-top: 6px;
+  color: #71806a;
+  font-size: 13px;
+}
+.agent-panel > details > summary {
+  font-size: 13px;
+  font-weight: 400;
+  padding: 6px 0;
+}
+.conversation-history button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 14px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-conversation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 0 26px;
+  min-width: 0;
+}
+.chat-conversation > * {
+  margin: 0;
+}
+.assistant-intro {
+  margin-block: auto;
+  text-align: center;
+}
+.assistant-intro h2 {
+  font-size: 23px;
+  font-weight: 600;
+}
+.prompt-chips {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.prompt-chips button {
+  font-size: 13px;
+  font-weight: 400;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.chat-message {
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 16px;
+}
+.chat-message.from-user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 16px;
+  border-radius: 18px 18px 4px 18px;
+  background: #e3ecd8;
+}
+
+/* What it is doing: finished steps stay, the current one moves. */
+.agent-work {
+  font-size: 13px;
+  color: #71806a;
+}
+.agent-work summary {
+  font-size: 13px;
+  font-weight: 400;
+}
+.agent-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agent-steps li {
+  position: relative;
+  padding: 4px 0 4px 24px;
+  line-height: 1.6;
+}
+.agent-steps li::before {
+  content: '✓';
+  position: absolute;
+  left: 3px;
+  color: #6b9360;
+}
+.agent-steps li[data-ok='false']::before {
+  content: '↻';
+  color: #a8784f;
+}
+.agent-steps small {
+  margin-left: 8px;
+  font-size: inherit;
+  color: #96a18c;
+}
+.agent-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 0;
+  color: #40634c;
+}
+.agent-now::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #cfdcc3;
+  border-top-color: #56805a;
+  border-radius: 50%;
+  animation: agent-turn 0.9s linear infinite;
+}
+@keyframes agent-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-now::before {
+    animation-duration: 4s;
+  }
+}
+
+.chat-card {
+  padding: 16px 18px;
+  border: 1px solid #dbe4cf;
+  border-radius: 14px;
+  background: #fbfcf8;
+}
+.chat-card h3 {
+  margin: 0 0 8px;
+}
+.chat-card p {
+  margin: 4px 0;
+}
+.chat-card .row {
+  gap: 8px;
+  margin-top: 14px;
+}
+.chat-done {
+  color: #5d7a58;
+  font-size: 14px;
+}
+.chat-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: #8a9681;
+}
+.chat-feedback .text-button {
+  padding: 0;
+  color: inherit;
+}
+.chat-feedback span .text-button {
+  margin-left: 10px;
+  text-decoration: underline;
+}
+.chat-feedback form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.chat-feedback button {
+  flex: none;
+}
+.chat-feedback input {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: block;
+  padding: 10px 0 calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #f7f7f2 14px);
+}
+.chat-composer p {
+  margin: 0 0 8px;
+}
+.chat-conditions {
+  font-size: 12px;
+  color: #8a9681;
+}
+.chat-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 7px 7px 7px 16px;
+  border: 1px solid #d3ddc7;
+  border-radius: 24px;
+  background: #fff;
+}
+.chat-input:focus-within {
+  border-color: #86a37c;
+}
+.chat-input textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: 34vh;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: none;
+}
+.chat-input textarea:focus {
+  outline: none;
+}
+.chat-input button {
+  flex: none;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 20px;
+}
+.chat-input button .ui-icon {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+@media (max-width: 640px) {
+  .agent-panel {
+    min-height: calc(100dvh - 155px);
+  }
+  .assistant-intro h2 {
+    font-size: 21px;
+  }
+  .prompt-chips button {
+    flex: 1 1 100%;
+  }
+  .chat-card .row > button {
+    flex: 1;
+  }
+}

@@ -27,7 +27,7 @@ npm run dev        # http://127.0.0.1:5173，/api 和 /health 代理到 8000 端
 | `src/RecommendationPanel.tsx`、`src/CookingMode.tsx` | 推荐与做饭模式（步骤、计时、实际用时） |
 | `src/ShoppingPanel.tsx`、`src/CombinedShoppingPanel.tsx` | 报价与采购清单 |
 | `src/ReceiptPanel.tsx`、`src/DiscoveryPanel.tsx` | 小票草稿核对、菜谱候选生成 |
-| `src/AgentPanel.tsx`、`src/sse.ts`、`src/agentMessages.ts` | 一人食助手与运行状态的 SSE 同步 |
+| `src/AgentPanel.tsx`、`src/AgentSteps.tsx`、`src/AgentConfirm.tsx`、`src/AgentFeedback.tsx`、`src/AgentMemory.tsx`、`src/agentSteps.ts`、`src/agentMessages.ts`、`src/sse.ts`、`src/agent.css` | 一人食助手：对话、每一步在做什么、确认、标记答错、长期口味，以及运行状态的 SSE 同步 |
 | `src/session.ts` | 请求边界：登录代次隔离、离线识别、分页读取完整列表 |
 | `src/errorText.ts` | 服务端错误码到中文提示的映射 |
 
