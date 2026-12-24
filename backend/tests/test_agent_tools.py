@@ -40,7 +40,8 @@ def test_no_tool_asks_the_model_for_an_id_a_price_or_a_nutrient():
 
 
 def test_the_offer_stays_short_and_every_field_is_explained():
-    assert len(json.dumps(agent.tools(), ensure_ascii=False)) < 4200
+    # plan_meals takes about a third of it: one call has to carry several days with different wishes.
+    assert len(json.dumps(agent.tools(), ensure_ascii=False)) < 6300
     assert len(agent.SYSTEM) < 1400
     for tool in ALL_TOOLS:
         properties = tool["function"]["parameters"].get("properties", {})

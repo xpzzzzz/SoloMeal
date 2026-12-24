@@ -45,7 +45,8 @@ test('首次首页请求失败后可重试并恢复各栏', async () => {
       await page.locator('.home-section').filter({ hasText: '首页读取失败' }).count(),
       0,
     );
-    assert.equal(await page.locator('.home-section').count(), 2);
+    // The two above and 这几天吃什么, which reads its own data.
+    assert.equal(await page.locator('.home-section').count(), 3);
     assert.match(await page.locator('.home-recommendations').textContent(), /生成本餐推荐/);
     assert.deepEqual(requests, ['GET', 'GET'], '恢复只需重新读取聚合');
     const api = makeApi(server.url),

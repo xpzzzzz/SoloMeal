@@ -83,6 +83,52 @@ class RecommendInput(AgentPlanningInput):
         return PlanningInput(**conditions, **({"scenario": scenario} if scenario else {}))
 
 
+def _several(value):
+    """One word instead of a list of one is what a model writes now and then."""
+    value = [value] if isinstance(value, str) else value
+    return [] if value is None else value
+
+
+def _meal_names(value):
+    return [re.sub(r"^中", "午", str(one)).replace("饭", "餐") for one in _several(value)]
+
+
+Several = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], BeforeValidator(_several),
+                    Field(max_length=20)]
+
+
+class MealsWanted(Input):
+    """Some of the coming meals, and what the user wants of them."""
+
+    days: Several = Field(default_factory=list, description="哪几天，照抄原话，如 周三、三天、这周工作日；没说不填")
+    meals: Annotated[list[Literal["早餐", "午餐", "晚餐"]], BeforeValidator(_meal_names)] = Field(
+        default_factory=list, max_length=3, description="哪几餐；没说不填")
+    count: int | None = Field(default=None, ge=1, le=21, strict=True, description="一共几顿；没说不填")
+    people: int | None = Field(default=None, ge=1, le=10, strict=True, description="几个人吃")
+    dishes: int | None = Field(default=None, ge=1, le=4, strict=True, description="每顿几道菜")
+    uses: Several = Field(default_factory=list, description="想吃的菜、想用掉的食材")
+    every_meal: bool = Field(default=False, strict=True, description="每顿都要有 uses 时填 true")
+    excluded: Several = Field(default_factory=list, description="不吃的食材")
+    max_minutes: int | None = Field(default=None, ge=1, le=480, strict=True, description="每顿最多几分钟")
+    wish: Words = Field(default=None, description="用食材说不清的要求，如 清淡、招待客人")
+    fitting: Several = Field(default_factory=list, description="先不填；系统列出候选后，填其中符合 wish 的菜名")
+    another: bool = Field(default=False, strict=True, description="要换一道时填 true")
+
+
+class PlanMealsInput(Input):
+    """What becomes of the coming meals. Everything that is not mentioned stays as it is."""
+
+    wanted: list[MealsWanted] = Field(default_factory=list, max_length=8,
+                                      description="要安排或要改的几顿；要求不同的分开写")
+    skip: Several = Field(default_factory=list, description="不做饭或要取消的，如 周三、周五晚饭")
+    budget: Decimal | None = Field(default=None, ge=0, max_digits=8, decimal_places=2, description="预算，元")
+    budget_for: Literal["一共", "每顿", "每天"] = Field(default="一共", description="这个预算管多少")
+    no_budget: bool = Field(default=False, strict=True, description="用户说不限预算了填 true")
+    equipment: Several | None = Field(default=None, description="用户说只能用某些厨具时，列出这些厨具")
+    prefer: Literal[(QUICKEST, *PREFERENCES)] | None = Field(default=None, description="用户最看重的一点")
+    start_over: bool = Field(default=False, strict=True, description="用户要全部重排时填 true")
+
+
 class CookInput(Input):
     recipe: Label = Field(description="菜名")
     servings: int | None = Field(default=None, ge=1, le=10, strict=True, description="几份；没说就不填")

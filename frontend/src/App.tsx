@@ -9,6 +9,7 @@ import ReceiptPanel from './ReceiptPanel';
 import DiscoveryPanel from './DiscoveryPanel';
 import RecommendationPanel from './RecommendationPanel';
 import HomePanel from './HomePanel';
+import SchedulePanel from './SchedulePanel';
 import { useScrollingDown } from './useScrollingDown';
 import type { Action as ProactiveAction } from './features/proactivity/api';
 import CookingMode, { CookingStart } from './CookingMode';
@@ -740,6 +741,21 @@ export default function App() {
             key={'home:' + token}
             refreshSignal={homeRefresh}
             api={api}
+            schedule={
+              <SchedulePanel
+                api={api}
+                mutation={mutation}
+                recipes={recipes}
+                refreshSignal={homeRefresh}
+                assistant={assistant === 'on'}
+                onCook={(recipe, servings) => setCookingStart({ recipe, servings })}
+                onAsk={() => openPage('agent')}
+                onShop={(id) => {
+                  setShoppingFocus(id);
+                  setTab('shopping');
+                }}
+              />
+            }
             proactiveKeys={proactiveKeys.current}
             onProactiveAction={openProactiveAction}
             noStock={nutrition.loaded && !batches.length}
@@ -800,6 +816,7 @@ export default function App() {
               setTab('shopping');
             }}
             hideEnergy={nutrition.enabled && nutrition.hide_energy}
+            onSchedule={() => openPage('today')}
           />
         )}
         {tab === 'inventory' && (
