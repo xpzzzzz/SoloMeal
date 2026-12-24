@@ -9,6 +9,7 @@ Use --model-delay 10 to interrupt the browser while a model step is still in fli
 Add --receipt-parser or --recipe-discovery to script receipt vision or recipe candidates;
 both are clearly-labelled scripted responses and neither reaches a model.
 Use --no-model to see the app the way a deployment without a configured model shows it.
+Use --noon to keep the kitchen at 12:00 of its real day, for flows that depend on the hour.
 """
 
 import argparse
@@ -27,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from alembic import command
 from alembic.config import Config
+from app.core import clock
 from app.core.clock import shanghai_now
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -54,6 +56,7 @@ def main():
                         help="Enable a scripted recipe candidate generator, never a real model")
     parser.add_argument("--proactivity-demo", action="store_true", help="Enable isolated proactive UI fixtures")
     parser.add_argument("--no-model", action="store_true", help="Leave the assistant without a model")
+    parser.add_argument("--noon", action="store_true", help="Keep the kitchen's clock at 12:00 of the current day")
     options = parser.parse_args()
     if not 0 <= options.model_delay <= 30:
         parser.error("model-delay must be between 0 and 30")
@@ -71,6 +74,13 @@ def main():
         command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
         app = create_app(Settings(_env_file=None, database_url=url, agent_enabled=False, demo_mode=options.proactivity_demo,
                                   receipt_storage_dir=Path(folder) / "uploads"))
+
+        if options.noon:
+            # Only the hour is held still. The day stays the real one, which the page and the tests read
+            # themselves; without this, dinner today is over for a run after 21:00 in China.
+            read_clock = clock.utc_now
+            clock.utc_now = lambda: read_clock().astimezone(clock.SHANGHAI).replace(
+                hour=12, minute=0, second=0, microsecond=0).astimezone(clock.timezone.utc)
 
         if options.proactivity_demo:
             from pydantic import SecretStr

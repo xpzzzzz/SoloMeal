@@ -20,7 +20,8 @@ import {
 const PASSWORD = 'schedule-fixture-1';
 
 test('跟助手说一句就排好几天的饭，确认后在今天页做、改、买', async () => {
-  const server = await startFixture(0);
+  // Three dinners start with today's only while there is still time to cook it.
+  const server = await startFixture(0, { noon: true });
   let browser;
   try {
     browser = await launchBrowser();
