@@ -1,6 +1,7 @@
 type Payload = { code?: unknown; message?: unknown };
 
 const messages: Record<string, string> = {
+  REGISTRATION_CLOSED: '手机上不能注册，请先在电脑上建好账号，再来这里登录',
   RECEIPT_CONFLICT: '小票已变化，请刷新记录后重新核对',
   RECEIPT_SIZE: '请选择不超过 5 MiB 的非空图片',
   RECEIPT_TYPE: '仅支持 PNG 或 JPEG 图片',

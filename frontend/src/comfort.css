@@ -1057,13 +1057,6 @@ td small {
 .time-estimate {
   font-size: 12px;
 }
-.cooking-mode {
-  background: #f0f5e8;
-  border-color: #97ae82;
-}
-.cooking-mode h2 {
-  font-size: 22px;
-}
 /* The amounts of a meal just cooked: small fields side by side, so a long recipe stays short. */
 .used-amounts > div {
   display: grid;
@@ -1237,7 +1230,8 @@ td small {
   }
   .sidebar .aside-bottom {
     position: absolute;
-    top: 12px;
+    top: 9px;
+    margin: 0;
     right: 13px;
     display: flex;
     flex-direction: row;
@@ -1524,6 +1518,16 @@ td small {
     border-radius: 17px;
   }
   .sidebar > .assistant-launch > span {
+    display: none;
+  }
+  /* It floats over the page, so it leaves while the reader scrolls down, and on its own page. */
+  .sidebar > .assistant-launch {
+    transition: transform 0.2s;
+  }
+  .sidebar > .assistant-launch.out-of-the-way:not(:focus-visible) {
+    transform: translateY(80px);
+  }
+  .sidebar > .assistant-launch.active {
     display: none;
   }
   .sidebar > .assistant-launch .ui-icon {

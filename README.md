@@ -12,9 +12,9 @@
 
 手机上也能用：
 
-| 菜谱 | 库存 | 营养 |
-| --- | --- | --- |
-| ![手机上的菜谱库](docs/images/phone-recipes.png) | ![手机上的食材库存](docs/images/phone-stock.png) | ![手机上的今日营养](docs/images/phone-nutrition.png) |
+| 做饭 | 菜谱 | 库存 | 营养 |
+| --- | --- | --- | --- |
+| ![手机上的做饭步骤，大字加这一步的用料](docs/images/phone-cooking.png) | ![手机上的菜谱库](docs/images/phone-recipes.png) | ![手机上的食材库存](docs/images/phone-stock.png) | ![手机上的今日营养](docs/images/phone-nutrition.png) |
 
 截图里都是演示数据，配图由程序按食材画出，不是照片。
 

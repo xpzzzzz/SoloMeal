@@ -10,7 +10,7 @@ const titles: Record<string, string> = {
   nutrition: '今日营养',
   todo: '要处理',
 };
-// 刷新今天 re-reads these; recommendations keep whatever conditions the user set.
+// The refresh button re-reads these; recommendations keep whatever conditions the user set.
 export const READ_ONLY_SECTIONS = ['attention', 'shopping'] as const;
 export const sectionTitle = (name: string): string => titles[name] || '这一栏';
 const count = (value: unknown): number => {

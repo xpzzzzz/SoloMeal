@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import re
 import ssl
 import tarfile
 from pathlib import Path
@@ -88,6 +89,13 @@ def test_phone_certificate_is_a_usable_pair_and_never_overwritten(tmp_path):
     with pytest.raises(FileExistsError):
         manage.phone_certificate(folder)
     assert (folder / "key.pem").read_bytes() == before
+
+
+def test_phone_entry_refuses_sign_up_but_not_sign_in():
+    conf = (Path(manage.__file__).parent / "phone.conf").read_text(encoding="utf-8")
+    [pattern] = re.findall(r"location ~ (\S+) \{[^}]*return 403", conf)
+    assert re.search(pattern, "/api/v1/auth/register") and re.search(pattern, "/api/v1/auth/register/")
+    assert not re.search(pattern, "/api/v1/auth/login")
 
 
 class FakeDeployment(manage.Deployment):

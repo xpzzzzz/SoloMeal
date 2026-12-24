@@ -188,8 +188,8 @@ test('补营养推荐、再加一样和助手记一餐', async () => {
 
     // Cooking the recommended dish offers to log the serving, so the next gap knows about it.
     await chicken.getByRole('button', { name: '开始做饭', exact: true }).click();
-    await page.getByRole('button', { name: '开始步骤与计时', exact: true }).click();
-    await page.getByRole('button', { name: '结束并确认做饭', exact: true }).click();
+    await page.getByRole('button', { name: '开始做', exact: true }).click();
+    await page.getByRole('button', { name: '做完了', exact: true }).click();
     await page.getByLabel('实际耗时（分钟）', { exact: true }).fill('10');
     await page.getByRole('button', { name: '确认做饭并扣库存', exact: true }).click();
     const prompt = page.getByRole('region', { name: '记下这一餐' });

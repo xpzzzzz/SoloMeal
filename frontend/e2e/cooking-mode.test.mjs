@@ -47,26 +47,32 @@ export async function cookingFlow(url, context, username, { clock = true } = {})
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
   }
-  await page.getByRole('button', { name: '开始步骤与计时' }).click();
+  await page.getByRole('button', { name: '开始做', exact: true }).click();
   // Amounts read like the inventory list: 80 g, not 80.000 g.
-  await page.locator('.cooking-mode').getByText('做饭测试米：80 克').waitFor();
+  await page.getByRole('button', { name: '全部用料', exact: true }).click();
+  await page
+    .locator('.cook-foods li')
+    .filter({ hasText: '做饭测试米' })
+    .getByText('80 克')
+    .waitFor();
   if (clock) await page.clock.runFor(120000);
   await page.getByRole('button', { name: '暂停计时', exact: true }).click();
   if (clock) {
     await page.clock.runFor(300000);
-    assert.match(await page.getByLabel('总计时').innerText(), /^2 分/);
+    assert.match(await page.getByLabel('总计时').innerText(), /^02:/);
   }
-  await page.getByLabel('当前步骤已完成').check();
   await page.getByRole('button', { name: '下一步', exact: true }).click();
   assert.equal((await api.call(token, '/cooking')).data.length, 0);
   assert.equal((await api.call(token, '/inventory')).data[0].quantity, '300.000');
   await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: '继续未完成做饭', exact: true }).click();
-  assert.match(await page.getByLabel('总计时').innerText(), /已暂停/);
-  await waitText(page, /已完成 1 \/ 3 步/);
+  await page.getByRole('button', { name: '继续做', exact: true }).click();
+  // Still paused, and still on the step it was left at.
+  await page.getByRole('button', { name: '继续计时', exact: true }).waitFor();
+  await page.getByRole('img', { name: '已完成 1 / 3 步' }).waitFor();
+  await waitText(page, /第 2 \/ 3 步/);
   await page.getByRole('button', { name: '继续计时', exact: true }).click();
   if (clock) await page.clock.runFor(180000);
-  await page.getByRole('button', { name: '结束并确认做饭', exact: true }).click();
+  await page.getByRole('button', { name: '做完了', exact: true }).click();
   if (clock)
     assert.equal(await page.getByLabel('实际耗时（分钟）', { exact: true }).inputValue(), '5');
   // Simulate a lost success response. The second request must replay the same operation.
@@ -122,7 +128,7 @@ export async function cookingFlow(url, context, username, { clock = true } = {})
     .filter({ hasText: 'F3步骤米饭' })
     .getByRole('button', { name: '开始做饭', exact: true })
     .click();
-  await page.getByRole('button', { name: '开始步骤与计时' }).click();
+  await page.getByRole('button', { name: '开始做', exact: true }).click();
   assert.ok(
     (
       await page.evaluate(() =>
@@ -130,6 +136,8 @@ export async function cookingFlow(url, context, username, { clock = true } = {})
       )
     ).length,
   );
+  // Cooking fills a phone's screen, so signing out means stepping out of it first.
+  await page.getByRole('button', { name: '退出，稍后继续', exact: true }).click();
   await signOut(page);
   assert.equal(
     (
@@ -140,7 +148,7 @@ export async function cookingFlow(url, context, username, { clock = true } = {})
     0,
   );
   await signIn(page, username, PASSWORD);
-  assert.equal(await page.getByText('发现未完成计时', { exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: '继续做', exact: true }).count(), 0);
   assert.deepEqual(page.problems, []);
   return { page, recipe, token };
 }
@@ -200,14 +208,14 @@ if (!process.env.F3_PREVIEW_IMPORT)
       await page.getByRole('button', { name: '开始做饭', exact: true }).click();
       await page.clock.install();
       await page.clock.pauseAt(new Date(Date.now() + 1000));
-      await page.getByRole('button', { name: '开始步骤与计时' }).click();
-      await page.getByLabel('当前步骤已完成').check();
+      await page.getByRole('button', { name: '开始做', exact: true }).click();
+      await page.getByRole('button', { name: '下一步', exact: true }).click();
       await page.clock.runFor(60000);
       await reloadSignedIn(page, { waitUntil: 'domcontentloaded' });
       await page.clock.runFor(60000);
-      await page.getByRole('button', { name: '继续未完成做饭', exact: true }).click();
-      assert.match(await page.getByLabel('总计时').innerText(), /^2 分/);
-      await page.getByRole('button', { name: '结束并确认做饭', exact: true }).click();
+      await page.getByRole('button', { name: '继续做', exact: true }).click();
+      assert.match(await page.getByLabel('总计时').innerText(), /^02:/);
+      await page.getByRole('button', { name: '做完了', exact: true }).click();
       await page.getByRole('button', { name: '不记录用时', exact: true }).click();
       await waitText(page, /库存里没有测试面，不扣。/);
       await api.call(token, '/inventory', 'POST', {
@@ -223,12 +231,12 @@ if (!process.env.F3_PREVIEW_IMPORT)
       await page.getByRole('button', { name: '确认做饭并扣库存', exact: true }).click();
       await waitText(page, /记录已变化/);
       assert.equal((await api.call(token, '/cooking')).data.length, 0);
-      assert.equal(await page.getByLabel('当前步骤已完成').isChecked(), true);
+      await page.getByRole('img', { name: '已完成 1 / 2 步' }).waitFor();
       await page.getByRole('button', { name: '读取最新版菜谱供核对' }).click();
       await page
         .getByRole('button', { name: '已核对，使用新版继续（保留计时，重置步骤）' })
         .click();
-      assert.match(await page.getByLabel('总计时').innerText(), /^2 分/);
+      assert.match(await page.getByLabel('总计时').innerText(), /^02:/);
       await page.getByRole('button', { name: '确认做饭并扣库存', exact: true }).click();
       await waitText(page, /填写用时/);
       const rows = (await api.call(token, '/cooking')).data;
@@ -236,6 +244,79 @@ if (!process.env.F3_PREVIEW_IMPORT)
       assert.equal(rows[0].recipe.version, 2);
       assert.equal(rows[0].actual_minutes, null);
       assert.equal((await api.call(token, '/inventory')).data[0].quantity, '220.000');
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await browser?.close();
+      await server.stop();
+    }
+  });
+if (!process.env.F3_PREVIEW_IMPORT)
+  test('F3 a small phone keeps the buttons in reach, and its back gesture leaves cooking', async () => {
+    const server = await startFixture(0);
+    let browser;
+    try {
+      browser = await launchBrowser();
+      const context = await mobileContext(browser),
+        page = await openPage(context, server.url),
+        api = makeApi(server.url);
+      await page.setViewportSize({ width: 320, height: 568 });
+      await signUp(page, 'f3_small', PASSWORD);
+      const token = await api.signIn('f3_small', PASSWORD);
+      const names = [
+        '牛腩',
+        '番茄',
+        '土豆',
+        '胡萝卜',
+        '洋葱',
+        '生抽',
+        '料酒',
+        '食用油',
+        '盐',
+        '姜',
+      ];
+      const ingredients = [];
+      for (const name of names)
+        ingredients.push({
+          ingredient_id: (await api.call(token, '/ingredients', 'POST', { name, unit: 'g' })).data
+            .id,
+          quantity: '10',
+          unit: 'g',
+        });
+      await api.call(token, '/recipes', 'POST', {
+        name: '番茄土豆胡萝卜洋葱炖牛腩',
+        servings: 1,
+        minutes: 90,
+        equipment: ['砂锅'],
+        steps: ['牛腩切块，冷水下锅，加姜和料酒，大火煮开后撇去浮沫，'.repeat(6) + '捞出', '装盘'],
+        source: 'F3测试',
+        ingredients,
+      });
+      await page.getByRole('button', { name: '刷新库存', exact: true }).click();
+      await useTab(page, '我的菜谱');
+      await page.getByRole('button', { name: '开始做饭', exact: true }).click();
+      const inReach = async (name) => {
+        const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+        assert.ok(box.y >= 0 && box.y + box.height <= 568, `${name} 在屏幕内`);
+      };
+      await inReach('先不做');
+      await inReach('开始做');
+      await page.getByRole('button', { name: '开始做', exact: true }).click();
+      const stage = page.locator('.cook-stage');
+      for (const listed of [false, true]) {
+        if (listed) await page.getByRole('button', { name: '全部用料', exact: true }).click();
+        assert.ok(await stage.evaluate((el) => el.scrollHeight > el.clientHeight));
+        for (const name of ['退出，稍后继续', '暂停计时', '开启语音', '下一步'])
+          await inReach(name);
+        // The next view starts at its top, however far this one was scrolled.
+        assert.equal(await stage.evaluate((el) => el.scrollTop), 0);
+        await stage.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      }
+      assert.ok((await horizontalOverflow(page)) <= 1);
+      await page.goBack();
+      await page.getByRole('button', { name: '继续做', exact: true }).click();
+      await page.getByRole('button', { name: '做完了', exact: true }).click();
+      await inReach('返回步骤');
+      await inReach('确认做饭并扣库存');
       assert.deepEqual(page.problems, []);
     } finally {
       await browser?.close();

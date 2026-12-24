@@ -614,47 +614,6 @@ input[type='checkbox'] {
   color: #9b5347;
 }
 
-.cooking-mode {
-  border: 2px solid var(--accent, #486347);
-  scroll-margin-top: 20px;
-}
-.cooking-mode .timer {
-  font-size: 1.6rem;
-  font-weight: 700;
-}
-.cooking-step {
-  font-size: 1.2rem;
-  line-height: 1.8;
-  overflow-wrap: anywhere;
-}
-/* Read from the stove, not from the hand. */
-.cooking-mode.hands-free .cooking-step {
-  font-size: 1.8rem;
-  line-height: 1.6;
-}
-.voice-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-}
-.voice-bar button {
-  flex: none;
-  width: auto;
-}
-.voice-bar p {
-  margin: 0;
-}
-.cooking-mode .row {
-  flex-wrap: wrap;
-}
-.cooking-mode form {
-  margin-top: 1.5rem;
-}
-
-.cooking-mode .row > button {
-  flex: 1 1 145px;
-}
 .recipe > .row:not(.feedback-row) {
   flex-wrap: wrap;
 }

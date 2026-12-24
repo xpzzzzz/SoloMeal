@@ -153,9 +153,9 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
       .getByRole('button', { name: '开始做饭', exact: true })
       .click();
 
-    await page.getByRole('heading', { name: '开始做饭 · 首页煮蛋', exact: true }).waitFor();
-    await page.getByRole('button', { name: '开始步骤与计时', exact: true }).click();
-    await page.getByRole('button', { name: '结束并确认做饭', exact: true }).click();
+    await page.getByRole('heading', { name: '首页煮蛋', exact: true, level: 2 }).waitFor();
+    await page.getByRole('button', { name: '开始做', exact: true }).click();
+    await page.getByRole('button', { name: '做完了', exact: true }).click();
     await page.getByLabel('实际耗时（分钟）', { exact: true }).fill('12');
     await page.getByRole('button', { name: '确认做饭并扣库存', exact: true }).click();
     await page.getByRole('heading', { name: '用餐记录', exact: true }).waitFor();
@@ -176,7 +176,7 @@ test('F8 今天首页聚合、收藏、做饭、改用时与切换账号', async
     await useTab(page, '今天');
     await page.locator('.recommendation-card').first().waitFor();
     const before = requests.length;
-    await page.getByRole('button', { name: '刷新今天', exact: true }).click();
+    await page.getByRole('button', { name: '刷新库存', exact: true }).click();
     await waitText(page, /今天的数据已更新，推荐条件保持不变。/);
     assert.deepEqual(
       requests.slice(before).filter((r) => r.startsWith('POST /recommendations')),

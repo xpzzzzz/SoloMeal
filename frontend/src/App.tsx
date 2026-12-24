@@ -9,6 +9,7 @@ import ReceiptPanel from './ReceiptPanel';
 import DiscoveryPanel from './DiscoveryPanel';
 import RecommendationPanel from './RecommendationPanel';
 import HomePanel from './HomePanel';
+import { useScrollingDown } from './useScrollingDown';
 import type { Action as ProactiveAction } from './features/proactivity/api';
 import CookingMode, { CookingStart } from './CookingMode';
 import CookedDialog, { type CookedBody, type CookedMeal } from './CookedDialog';
@@ -145,6 +146,8 @@ export default function App() {
   const [pending, setPending] = useState<CookedMeal | null>(null);
   const [savedFeedback, setSavedFeedback] = useState<{ id: string; text: string } | null>(null);
   const [shoppingRefresh, setShoppingRefresh] = useState(0);
+  const [homeRefresh, setHomeRefresh] = useState(0);
+  const scrollingDown = useScrollingDown();
   const [shoppingFocus, setShoppingFocus] = useState('');
   const [combinationBudget, setCombinationBudget] = useState('');
   const [combinationOperation, setCombinationOperation] = useState<any>(null);
@@ -305,6 +308,12 @@ export default function App() {
     setHistory(h);
     setPlans(p);
     setNutrition({ enabled: n.enabled, hide_energy: n.hide_energy, loaded: true });
+  }
+  // The home and shopping pages also read lists of their own.
+  async function refreshPage() {
+    setHomeRefresh((n) => n + 1);
+    setShoppingRefresh((n) => n + 1);
+    await refresh();
   }
   async function openProactiveAction(action: ProactiveAction, itemId: string) {
     if (action.type === 'open_plan_flow') {
@@ -543,7 +552,11 @@ export default function App() {
         {assistant === 'on' && (
           <button
             aria-label="一人食助手"
-            className={'assistant-launch ' + (tab === 'agent' ? 'active' : '')}
+            className={
+              'assistant-launch' +
+              (tab === 'agent' ? ' active' : '') +
+              (scrollingDown ? ' out-of-the-way' : '')
+            }
             onClick={() => openPage('agent')}
           >
             <Icon name="agent" />
@@ -614,7 +627,7 @@ export default function App() {
             aria-label="刷新库存"
             title="刷新厨房数据"
             disabled={busy}
-            onClick={() => void perform(refresh)}
+            onClick={() => void perform(refreshPage)}
           >
             <Icon name="refresh" />
             <span className="sr-only">刷新库存</span>
@@ -725,6 +738,7 @@ export default function App() {
         {tab === 'today' && (
           <HomePanel
             key={'home:' + token}
+            refreshSignal={homeRefresh}
             api={api}
             proactiveKeys={proactiveKeys.current}
             onProactiveAction={openProactiveAction}

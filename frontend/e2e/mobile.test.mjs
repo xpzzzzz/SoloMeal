@@ -255,3 +255,46 @@ test('手机上可以从报价走到采购入库、做饭与撤销', async () =>
   await shot(page, 'mobile-final.png');
   await context.close();
 });
+
+test('手机上往下滑时助手按钮让开，往上滑就回来，顶部按钮刷新今天的列表', async () => {
+  const context = await mobileContext(browser);
+  try {
+    const page = await openPage(context, server.url);
+    await signUp(page, 'mobile_float', PASSWORD);
+    const token = await api.signIn('mobile_float', PASSWORD);
+    const launch = page.getByRole('button', { name: '一人食助手', exact: true });
+    const onScreen = async () => (await launch.boundingBox()).y < 844;
+    assert.ok(await onScreen());
+
+    for (let n = 0; n < 12; n++) {
+      const { data } = await api.call(token, '/ingredients', 'POST', {
+        name: '滑动测试' + n,
+        unit: 'g',
+      });
+      await api.call(token, '/inventory', 'POST', {
+        ingredient_id: data.id,
+        quantity: '10',
+        unit: 'g',
+        expires_on: testDate(1),
+        expiry_source: 'user',
+      });
+    }
+    await page.getByRole('button', { name: '刷新库存', exact: true }).tap();
+    await page.locator('.home-attention li').first().waitFor();
+
+    await page.getByRole('navigation').getByRole('button', { name: '食材库存', exact: true }).tap();
+    await page.locator('.stock-tile').nth(11).waitFor();
+    await page.evaluate(() => scrollTo(0, 400));
+    await page.waitForFunction(
+      () => document.querySelector('.assistant-launch').getBoundingClientRect().top >= innerHeight,
+    );
+    await page.evaluate(() => scrollTo(0, 300));
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.assistant-launch').getBoundingClientRect().bottom < innerHeight,
+    );
+    assert.deepEqual(page.problems, []);
+  } finally {
+    await context.close();
+  }
+});

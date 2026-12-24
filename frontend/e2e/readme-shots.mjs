@@ -125,6 +125,14 @@ try {
   await goTo(phone, '我的菜谱');
   await phone.locator('.recipe').nth(49).waitFor();
   await save(phone, 'phone-recipes');
+  await phone
+    .locator('.recipe')
+    .filter({ hasText: '番茄炒蛋' })
+    .getByRole('button', { name: '开始做饭', exact: true })
+    .click();
+  await phone.getByRole('button', { name: '开始做', exact: true }).click();
+  await phone.getByRole('button', { name: '下一步', exact: true }).click();
+  await save(phone, 'phone-cooking');
 } finally {
   await browser?.close();
   await server.stop();

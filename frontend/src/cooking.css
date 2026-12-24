@@ -1,0 +1,346 @@
+/* Cooking is read from a step away with busy hands: one step at a time in large letters, what it
+   needs as pictures, and one big button within reach of a thumb. */
+.panel.cooking-mode {
+  --ink: #1f3a2b;
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  padding: 18px 20px 20px;
+  border: 0;
+  border-radius: 24px;
+  color: var(--ink);
+  scroll-margin-top: 20px;
+}
+.cooking-mode button {
+  min-height: 48px;
+  border: 0;
+}
+.cook-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cook-bar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cook-bar small {
+  color: inherit;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.cooking-mode .cook-round {
+  flex: none;
+  width: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: #ffffffb3;
+  color: var(--ink);
+}
+.cook-clock {
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.cook-clock.paused {
+  opacity: 0.45;
+}
+.cook-progress {
+  display: flex;
+  gap: 5px;
+  margin: 16px 2px 0;
+}
+.cook-progress i {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background: #1f3a2b24;
+}
+.cook-progress .done {
+  background: #1f3a2b;
+}
+.cook-progress .current {
+  background: #d9793f;
+}
+.cook-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 22px 2px;
+}
+.cook-stage p {
+  margin: 0;
+}
+.cook-count {
+  font-size: 17px;
+  opacity: 0.75;
+}
+.cooking-step {
+  font-weight: 700;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.cooking-step.huge {
+  font-size: 48px;
+}
+.cooking-step.large {
+  font-size: 37px;
+}
+.cooking-step.medium {
+  font-size: 28px;
+}
+.cooking-step.small {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.cook-foods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cook-foods:empty {
+  display: none;
+}
+.cook-foods li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 6px;
+  border-radius: 18px;
+  background: #ffffffb3;
+  text-align: center;
+}
+.cook-foods .food-badge {
+  background: none !important;
+  width: 60px;
+  height: 56px;
+}
+.cook-foods .food-badge svg {
+  width: 56px;
+  height: 56px;
+}
+.cook-foods span:not(.food-badge) {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.cook-foods b {
+  font-size: 17px;
+  font-weight: 700;
+}
+.cook-listening {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 2px 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.cook-listening::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d9793f;
+  animation: cook-listening 1.6s ease-in-out infinite;
+}
+@keyframes cook-listening {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cook-listening::before {
+    animation: none;
+  }
+}
+.cook-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cooking-mode .cook-tools button {
+  flex: 1;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: #ffffff80;
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.cooking-mode .cook-tools [aria-pressed='true'] {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.cook-actions {
+  display: flex;
+  gap: 10px;
+}
+.cooking-mode .cook-actions button {
+  flex: 2;
+  min-height: 68px;
+  border-radius: 20px;
+  background: #1f3a2b;
+  color: #fffdf4;
+  font-size: 21px;
+}
+.cooking-mode .cook-actions .secondary {
+  flex: 1;
+  background: #ffffffb3;
+  color: var(--ink);
+  font-size: 16px;
+}
+.cooking-mode .recipe-art {
+  height: 170px;
+  background: none !important;
+}
+.cook-end .cook-say + p {
+  text-align: center;
+}
+.cook-say {
+  font-size: 30px;
+  font-weight: 650;
+  text-align: center;
+}
+.cook-servings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 20px;
+}
+.cook-servings input {
+  width: 58px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  font-size: 34px;
+  font-weight: 700;
+  text-align: center;
+  appearance: textfield;
+}
+.cook-servings input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.cooking-mode .check-label {
+  font-size: 15px;
+}
+.cook-end {
+  flex: 1;
+  gap: 0;
+}
+.cook-end p:not(.cook-say) {
+  font-size: 15px;
+}
+.cook-minutes {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.cook-minutes label {
+  flex: 1;
+  font-size: 14px;
+}
+.cook-minutes input {
+  min-height: 48px;
+  font-size: 18px;
+}
+.cook-end .cook-actions button[type='submit'] {
+  font-size: 18px;
+}
+
+.cook-unfinished > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.cook-unfinished > div + div {
+  margin-top: 12px;
+}
+.cook-unfinished .recipe-art {
+  width: 84px;
+  height: 56px;
+  border-radius: 12px;
+}
+.cook-unfinished p {
+  flex: 1 1 120px;
+  margin: 0;
+}
+
+/* On a phone cooking takes the whole screen; the way out is the arrow or the phone's own back. */
+@media (max-width: 640px) {
+  .panel.cooking-mode {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    height: 100dvh;
+    min-height: 0;
+    margin: 0;
+    padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    border-radius: 0;
+  }
+  /* A long step scrolls in the middle, so the buttons never leave the thumb. */
+  .cook-end {
+    min-height: 0;
+  }
+  .cook-stage {
+    justify-content: flex-start;
+    min-height: 0;
+    margin: 10px 0;
+    padding: 0 2px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .cook-stage > * {
+    flex: none;
+  }
+  .cook-stage::before,
+  .cook-stage::after {
+    content: '';
+    margin: auto;
+  }
+  body:has(.cooking-mode) {
+    overflow: hidden;
+  }
+}
+@media (max-width: 640px) and (max-height: 640px) {
+  .cook-progress {
+    margin-top: 10px;
+  }
+  .cook-stage {
+    gap: 10px;
+  }
+  .cooking-step.huge {
+    font-size: 38px;
+  }
+  .cooking-step.large {
+    font-size: 30px;
+  }
+  .cooking-step.medium {
+    font-size: 24px;
+  }
+  .cooking-step.small {
+    font-size: 20px;
+  }
+  .cooking-mode .recipe-art {
+    height: 110px;
+  }
+  .cooking-mode .cook-actions button {
+    min-height: 58px;
+  }
+}
