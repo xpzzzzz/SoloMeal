@@ -20,11 +20,14 @@ from ..models.schedule import MealSchedule
 from ..models.shopping import ShoppingList
 from ..schemas.agent_tools import PREFERENCES, QUICKEST
 from ..schemas.planning import PlanningInput
+from ..schemas.schedule import MAX_DISHES
 from ..schemas.shopping import PurchaseItem
 from . import food, shopping
 from .day_words import HORIZON, NAMES, SLOTS, is_open
-from .food_names import canonical, excluded_foods, meant
-from .meal_planner import DUE_DAYS, Kitchen, Place, account, cheapest, option, solve
+from .food_names import canonical, covers, excluded_foods, meant
+from .meal_planner import (
+    BREAKFAST, DUE_DAYS, MORNING_ONLY, Kitchen, Place, account, beside, cheapest, option, rice, solve, take)
+from .nutrition import library
 from .personal_time import duration_samples, estimate
 from .planning import recommend
 from .recommendation_reason import because
@@ -33,6 +36,9 @@ from .spoken import plain
 # A meal that was not cooked is brought up for this long and then forgotten.
 MISSED_DAYS = 2
 CONDITIONS = {"max_minutes": None, "equipment": None, "excluded_ingredients": []}
+# Dry rice for one person. Food that is there already is worth a second dish; a trip to the shop is not.
+RICE = 75
+NO_RICE = ("米", "大米", "米饭")
 
 
 class CannotArrange(AppError):
@@ -50,6 +56,10 @@ class Meal:
     servings: int
     conditions: dict = field(default_factory=lambda: dict(CONDITIONS))
     dishes: list = field(default_factory=list)  # recipe ids
+    portion: int = 0  # How many servings each dish is made for; two dishes for two are one of each.
+
+    def __post_init__(self):
+        self.portion = self.portion or self.servings
 
     @property
     def key(self):
@@ -86,6 +96,7 @@ class Entry:
 
     meal: Meal
     count: int
+    auto: bool = False  # Nobody said how many dishes, so `count` may give way.
     settled: tuple = ()  # Dishes that must stay, by their index.
     open: bool = False
     avoid: frozenset = frozenset()
@@ -98,6 +109,15 @@ class Entry:
 
 def order(key):
     return key[0], SLOTS.index(key[1])
+
+
+def usual(servings, slot):
+    """How many dishes a table of this size has when nobody says."""
+    return 1 if slot == "breakfast" else min(servings, MAX_DISHES)
+
+
+def share(servings, count):
+    return -(-servings // count)
 
 
 def when(key, today):
@@ -119,6 +139,7 @@ class Dishes:
         self.db, self.user_id, self.prefer = db, user_id, prefer
         self.preferences = db.get(UserPreference, user_id)
         self._results, self._options, self._samples, self._views = {}, {}, {}, None
+        self._rice = self._counted_rice()
 
     def result(self, servings, conditions):
         key = (servings, repr(sorted(conditions.items())))
@@ -161,6 +182,22 @@ class Dishes:
             return None
         return option(view, servings, self.minutes(view, servings), 0.0)
 
+    def _counted_rice(self):
+        """The rice of a kitchen that keeps count of it. Most do not, and then it is simply there."""
+        rows = self.db.scalars(select(Ingredient).where(
+            Ingredient.user_id == self.user_id, Ingredient.unit == "g", Ingredient.is_staple.is_(False),
+            select(InventoryBatch.id).where(InventoryBatch.ingredient_id == Ingredient.id).exists(),
+        ).order_by(Ingredient.name, Ingredient.id))
+        return next((row for row in rows if library().match(row.name) == "rice-white-raw"
+                     or food.normalize(row.name).endswith(("大米", "香米"))), None)
+
+    def rice(self, meal):
+        """What goes with the dishes of this meal; None for a breakfast and for who does not eat rice."""
+        words = [*self.preferences.excluded_ingredients, *meal.conditions["excluded_ingredients"]]
+        if meal.slot == "breakfast" or any(food.normalize(word) in NO_RICE or covers(word, "大米") for word in words):
+            return None
+        return rice(self._rice, Decimal(RICE * meal.servings))
+
     def refused(self, view):
         return [line["name"] for line in view["ingredients"]
                 if line["ingredient_id"] in self._refused and not line.get("optional")]
@@ -178,7 +215,7 @@ class Dishes:
 
     def blocked(self, meal, allowed=None):
         """Why no dish is possible for this meal, in the terms of its conditions."""
-        result = self.result(meal.servings, meal.conditions)
+        result = self.result(meal.portion, meal.conditions)
         if not result["rejected"] and not result["candidates"]:
             return "还没有菜谱"
         counts = {code: n for code, n in result["rejection_counts"].items() if n}
@@ -198,7 +235,7 @@ def arrange(db, user_id, now, *, base=(), wants=(), cancelled=(), budget=None, p
     `defaults` the conditions that hold for a meal that was not there yet."""
     today = now.date()
     dishes = Dishes(db, user_id, prefer)
-    entries = {meal.key: Entry(meal, len(meal.dishes), tuple(range(len(meal.dishes)))) for meal in base}
+    entries = {meal.key: Entry(meal, len(meal.dishes), settled=tuple(range(len(meal.dishes)))) for meal in base}
     before = {meal.key: meal for meal in (base if before is None else before)}
     for key in cancelled:
         entries.pop(key, None)
@@ -207,30 +244,39 @@ def arrange(db, user_id, now, *, base=(), wants=(), cancelled=(), budget=None, p
     if len(entries) > 21:
         raise CannotArrange(f"一次最多安排21顿，现在有{len(entries)}顿。先排近的几天？")
     kitchen = Kitchen.read(db, user_id, today)
-    notes, unfilled = [], []
+    notes, unfilled, given = [], [], set()
     heard = canonical(food.normalize("".join(said)))
     for key in sorted(entries, key=order):
-        problem = _places(entries[key], dishes, kitchen, heard, notes, today)
+        problem = _fill(entries[key], dishes, kitchen, heard, notes, today, given)
         if problem:
             unfilled.append({"date": key[0].isoformat(), "slot": key[1], "why": problem})
             old = before.get(key)
             if old is None or any(dishes.planned(one, old.servings) is None for one in old.dishes):
                 del entries[key]
             else:  # Nothing fits the new wish, so what was there stays.
-                entries[key] = Entry(old, len(old.dishes), tuple(range(len(old.dishes))))
-                _places(entries[key], dishes, kitchen, heard, [], today)
+                entries[key] = Entry(old, len(old.dishes), settled=tuple(range(len(old.dishes))))
+                _fill(entries[key], dishes, kitchen, heard, [], today, given)
     if unfilled and all(key not in entries for want in wants for key in want.meals):
         raise CannotArrange(_nothing_fits(unfilled, today))
     kitchen = replace(kitchen, weights=dishes.weights())
     ordered = [entries[key] for key in sorted(entries, key=order)]
     places = [place for entry in ordered for place in entry.places]
     state = solve(kitchen, places, budget)
+    while state is None:  # Fewer dishes on every table before anybody goes without.
+        large = [entry for entry in ordered if entry.auto and entry.count > max(1, len(entry.settled))]
+        if not large:
+            break
+        for entry in large:
+            entry.count -= 1
+            _fill(entry, dishes, kitchen, heard, [], today, given)
+        places = [place for entry in ordered for place in entry.places]
+        state = solve(kitchen, places, budget)
     if state is None and budget is not None:
         for entry in ordered:  # Give up what nobody mentioned, as little of it as possible.
             for place in entry.places:
                 if len(place.options) == 1:
                     kept = place.options[0]
-                    others = [one for one in dishes.options(entry.meal.servings, entry.meal.conditions)
+                    others = [one for one in dishes.options(entry.meal.portion, entry.meal.conditions)
                               if one.id != kept.id]
                     place.options, place.keep = [kept, *others], kept.id
         state = solve(kitchen, places, budget)
@@ -242,21 +288,29 @@ def arrange(db, user_id, now, *, base=(), wants=(), cancelled=(), budget=None, p
             + "。要加一点预算，还是少排几顿？")
     chosen = iter(state.chosen)
     planned = [[next(chosen) for _ in entry.places] for entry in ordered]
-    details, bill = account(kitchen, [(entry.meal.day, meal) for entry, meal in zip(ordered, planned)], budget)
+    for entry, meal in zip(ordered, planned):
+        if entry.open and not entry.settled:  # What was asked for first, and meat before greens.
+            meal.sort(key=lambda one: (not (one.wishes or one.fits), not one.meat, not one.filling))
+    if prefer != QUICKEST:
+        _round_off(ordered, planned, state.stock)
+    plain_rice = [beside(meal, dishes.rice(entry.meal)) for entry, meal in zip(ordered, planned)]
+    details, bill = account(kitchen, [(entry.meal.day, [*meal, *([with_rice] if with_rice else [])])
+                                      for entry, meal, with_rice in zip(ordered, planned, plain_rice)], budget)
     details = iter(details)
     meals = []
-    for entry, options in zip(ordered, planned):
+    for entry, options, with_rice in zip(ordered, planned, plain_rice):
         meal, old = entry.meal, before.get(entry.meal.key)
         ids = [one.id for one in options]
         change = "new" if old is None else (
             "kept" if sorted(old.dishes) == sorted(ids) and old.servings == meal.servings else "changed")
         meals.append({
-            "date": meal.day.isoformat(), "slot": meal.slot, "servings": meal.servings,
+            "date": meal.day.isoformat(), "slot": meal.slot, "servings": meal.servings, "portion": meal.portion,
             "conditions": meal.conditions, "change": change,
             **({"was": [dishes.name(one) for one in old.dishes if one not in ids]} if change == "changed" else {}),
             "dishes": [{"recipe_id": one.id, "name": one.recipe["name"], "minutes": one.minutes,
                         "foods": [line["name"] for line in one.recipe["ingredients"] if line["ingredient_id"] in one.foods],
-                        **next(details)} for one in options]})
+                        **next(details)} for one in options],
+            "rice": {"short": bool(next(details)["short"])} if with_rice else None})
     notes += _unmet(ordered, state.met, dishes) + _unfitting(ordered, planned)
     return {
         "as_of": today.isoformat(), "meals": meals, "shopping": bill,
@@ -284,23 +338,38 @@ def _wish(entries, group, want, dishes, defaults):
         servings = want.servings or (
             old.meal.servings if old else defaults.get("servings") or dishes.preferences.default_servings)
         current = list(old.meal.dishes) if old else []
-        count = want.dishes or len(current) or 1
+        # A table that is set for as many people keeps its number of dishes.
+        kept = bool(current) and servings == old.meal.servings
+        count = want.dishes or (len(current) if kept else max(len(current), usual(servings, key[1])))
+        portion = old.meal.portion if kept and count == len(current) else share(servings, count)
         # A meal named without saying what about it is one the user wants to be different.
         renew = want.other or not want.changes()
         settled = tuple(n for n in range(len(current)) if want.index is not None and n != want.index)
         gone = {current[n] for n in range(len(current)) if n not in settled} if renew else set()
         entries[key] = Entry(
-            Meal(key[0], key[1], servings, conditions, current), count, settled, True,
-            frozenset(gone | set(want.avoid)), tuple((group, word) for word in want.uses), want.every,
+            Meal(key[0], key[1], servings, conditions, current, portion), count, not want.dishes and not kept,
+            settled, True, frozenset(gone | set(want.avoid)), tuple((group, word) for word in want.uses), want.every,
             want.fitting, want.wish)
 
 
-def _places(entry, dishes, kitchen, heard, notes, today):
-    """Set entry.places. Returns why the meal cannot be filled, or None."""
+def _fill(entry, dishes, kitchen, heard, notes, today, given):
+    """Set entry.places, with fewer dishes where nobody asked for that many and they do not fit.
+    Returns why the meal cannot be filled, or None."""
+    fewest = max(1, len(entry.settled)) if entry.auto else entry.count
+    for entry.count in range(entry.count, fewest - 1, -1):
+        if entry.auto:
+            entry.meal.portion = share(entry.meal.servings, entry.count)
+        problem = _places(entry, dishes, kitchen, heard, notes, today, given)
+        if not problem:
+            return None
+    return problem
+
+
+def _places(entry, dishes, kitchen, heard, notes, today, given):
     meal, entry.places = entry.meal, []
     fixed = {}
     for n in entry.settled:
-        one = dishes.planned(meal.dishes[n], meal.servings)
+        one = dishes.planned(meal.dishes[n], meal.portion)
         if one is None:
             view = dishes.views().get(meal.dishes[n])
             notes.append(f"{when(meal.key, today)}的{view['name']}里有不吃的{'、'.join(dishes.refused(view))}，换掉了"
@@ -310,7 +379,7 @@ def _places(entry, dishes, kitchen, heard, notes, today):
             fixed[n] = one
     possible = []
     if entry.open:
-        possible = dishes.options(meal.servings, meal.conditions)
+        possible = dishes.options(meal.portion, meal.conditions)
         words = [(group, word) for group, word in entry.wishes if any(
             _has(word, one) for one in possible) or canonical(food.normalize(word)) in heard or not heard]
         entry.wishes = tuple(words)
@@ -319,22 +388,81 @@ def _places(entry, dishes, kitchen, heard, notes, today):
         if entry.every and words:
             possible = ([one for one in possible if len(one.wishes) == len(words)]
                         or [one for one in possible if one.wishes] or possible)
+        possible = _suitable(entry, possible, notes, given)
+        if possible is None:  # Noodles for two are noodles for two, not one bowl and a dish beside it.
+            entry.count, meal.portion = 1, meal.servings
+            return _places(entry, dishes, kitchen, heard, notes, today, given)
         # A dish that is turned down does not come back, unless it is the very one that was asked for.
         left = [one for one in possible if one.id not in entry.avoid or one.wishes and one.id not in meal.dishes]
         possible = left or [one for one in possible if one.id not in meal.dishes] or possible
     known = {one.id: one for one in possible}
     for n in range(entry.count):
         keep = meal.dishes[n] if n < len(meal.dishes) else None
+        end = {"last": n == entry.count - 1, "rice": dishes.rice(meal)}
         if n in fixed:
-            entry.places.append(Place(meal.day, meal.slot, [fixed[n]]))
+            entry.places.append(Place(meal.day, meal.slot, [fixed[n]], **end))
         else:
             entry.places.append(Place(meal.day, meal.slot, possible, meal.conditions["max_minutes"],
-                                      keep if keep in known else None))
+                                      keep if keep in known else None, **end))
     if not all(place.options for place in entry.places):
         return dishes.blocked(meal)
-    if entry.count > 1 and entry.open and solve(kitchen, entry.places) is None:
-        return f"没有能在{meal.conditions['max_minutes']}分钟里一起做完的{entry.count}道菜"
+    if entry.count > 1 and entry.open:
+        found = solve(kitchen, entry.places)
+        # The dish that was asked for comes before a second one that nobody mentioned.
+        if found is None or entry.auto and solve(kitchen, entry.places[-1:]).met - found.met:
+            return f"没有能在{meal.conditions['max_minutes']}分钟里一起做完的{entry.count}道菜"
     return None
+
+
+def _suitable(entry, possible, notes, given):
+    """The dishes that belong on this table, among those that could be made; None when it should have
+    one big dish instead of several. What the user asked for always belongs."""
+    def asked(one):
+        return bool(one.wishes) or one.fits
+
+    if entry.meal.slot == "breakfast":
+        found = [one for one in possible if asked(one) or BREAKFAST.search(one.recipe["name"])]
+        if possible and not found:
+            notes.append("菜谱里没有适合早饭的菜，先按库存排的")
+        return found or possible
+    found = [one for one in possible if asked(one) or not MORNING_ONLY.search(one.recipe["name"])] or possible
+    if entry.count == 1 or not entry.auto:
+        return found
+    # One table has the noodles that were wished for; the others of the same wish get dishes to share.
+    for pair in entry.wishes:
+        bowls = [one for one in found if pair in one.wishes]
+        if bowls and all(one.grain for one in bowls):
+            if entry.every or pair not in given:
+                given.add(pair)
+                return None
+            found = [replace(one, wishes=one.wishes - {pair}) for one in found]
+    shared = [one for one in found if asked(one) or not one.grain]
+    return shared if len(shared) >= entry.count else found
+
+
+def _round_off(entries, planned, stock):
+    """A plate of greens and rice is little for a dinner: add a dish that makes it a meal, where the
+    food for it is there and no other meal needs it."""
+    used = {one.id for meal in planned for one in meal}
+    for entry, meal in zip(entries, planned):
+        named = {canonical(food.normalize(word)) for _, word in entry.wishes}
+        if (entry.meal.slot == "breakfast" or not entry.open or entry.count > 1 or entry.meal.dishes or meal[0].filling
+                or canonical(food.normalize(meal[0].recipe["name"])) in named):
+            continue
+        limit = entry.meal.conditions["max_minutes"]
+        found = []
+        for one in entry.places[0].options:
+            if (not one.filling or one.grain or one.id in used or one.foods & meal[0].foods
+                    or limit and one.minutes + meal[0].minutes > limit or entry.fitting and not one.fits):
+                continue
+            taken = {iid: take(stock.get(iid, ()), needed, entry.meal.day) for iid, needed in one.needs}
+            if all(taken[iid][1] >= needed for iid, needed in one.needs):
+                found.append((one.minutes, one.id, one, {iid: left for iid, (left, _, _) in taken.items()}))
+        if found:
+            _, _, one, left = min(found, key=lambda row: row[:2])
+            meal.append(one)
+            used.add(one.id)
+            stock = {**stock, **left}
 
 
 def _has(word, one):
@@ -357,7 +485,7 @@ def _unmet(entries, met, dishes):
             if (group, word) in met or (group, word) in seen:
                 continue
             seen.add((group, word))
-            result = dishes.result(entry.meal.servings, entry.meal.conditions)
+            result = dishes.result(entry.meal.portion, entry.meal.conditions)
             rows = {row["recipe_id"]: row for row in result["rejected"]}
             why = [view["name"] + because(rows[key], {"minutes": view["minutes"]}, result["constraints"])
                    for key, view in dishes.views().items() if key in rows and meant(
@@ -404,7 +532,8 @@ def version(row):
 
 def _stored(meal):
     return Meal(date.fromisoformat(meal["date"]), meal["slot"], meal["servings"],
-                {**CONDITIONS, **meal.get("conditions", {})}, [dish["recipe_id"] for dish in meal["dishes"]])
+                {**CONDITIONS, **meal.get("conditions", {})}, [dish["recipe_id"] for dish in meal["dishes"]],
+                meal.get("portion", 0))
 
 
 def from_draft(draft):
@@ -413,7 +542,7 @@ def from_draft(draft):
 
 def from_input(meals):
     return [Meal(meal.date, meal.slot, meal.servings, meal.conditions.model_dump(),
-                 [str(one) for one in meal.recipe_ids]) for meal in meals]
+                 [str(one) for one in meal.recipe_ids], meal.portion or 0) for meal in meals]
 
 
 def cooked(db, user_id, meals):
@@ -487,9 +616,10 @@ def view(db, user_id, now=None):
         finished = all((m, d) in done for d in range(len(stored["dishes"])))
         if (today - day).days > MISSED_DAYS or (day < today and finished):
             continue
-        shown = []
+        shown, meal, table = [], _stored(stored), []
         for d, dish in enumerate(stored["dishes"]):
-            one = dishes.planned(dish["recipe_id"], stored["servings"])
+            one = dishes.planned(dish["recipe_id"], meal.portion)
+            table += [one] if one else []
             line = {"recipe_id": dish["recipe_id"], "name": one.recipe["name"] if one else dish["name"],
                     "minutes": one.minutes if one else None, "short": [], "due": []}
             if (m, d) in done:
@@ -502,8 +632,12 @@ def view(db, user_id, now=None):
                 line["state"] = "planned"
                 waiting.append((day, one, line, set(dish.get("missing", ()))))
             shown.append(line)
-        meals.append({"date": stored["date"], "slot": stored["slot"], "servings": stored["servings"],
-                      "conditions": {**CONDITIONS, **stored.get("conditions", {})}, "dishes": shown})
+        with_rice = beside(table, dishes.rice(meal)) if day >= today and not finished else None
+        if with_rice:
+            waiting.append((day, with_rice, {}, set()))
+        meals.append({"date": stored["date"], "slot": stored["slot"], "servings": meal.servings,
+                      "portion": meal.portion, "conditions": meal.conditions, "dishes": shown,
+                      "rice": waiting[-1][2] if with_rice else None})
     if not meals:
         return empty
     left = left_to_spend(db, user_id, row)
@@ -513,6 +647,8 @@ def view(db, user_id, now=None):
         line["state"] = "short" if detail["short"] else "ready"
         # Something that was there, or that nobody knew was needed, when the meal was arranged.
         line["changed"] = any(lack["ingredient_id"] not in expected for lack in detail["short"])
+    for meal in meals:
+        meal["rice"] = meal["rice"] and {"short": bool(meal["rice"]["short"])}
     made = next((one for one in _lists(db, user_id) if one.origin.get("schedule_version") == row.version), None)
     return {**empty, "meals": meals, "budget": str(row.budget) if row.budget is not None else None,
             "spent": str(spent(db, user_id, row)), "prefer": row.prefer or None, "shopping": bill,
@@ -531,7 +667,7 @@ def save(db, user_id, key, body):
         for meal in meals:
             if not 0 <= (meal.day - today).days < HORIZON:
                 raise AppError(422, "SCHEDULE_DATE", "Meals can be arranged for today and the next two weeks")
-            options.append([dishes.planned(one, meal.servings) for one in meal.dishes])
+            options.append([dishes.planned(one, meal.portion) for one in meal.dishes])
             if None in options[-1]:
                 raise AppError(409, "SCHEDULE_STALE", "A dish was deleted or is no longer eaten")
         meals = sorted(zip(meals, options), key=lambda pair: order(pair[0].key))
@@ -543,7 +679,7 @@ def save(db, user_id, key, body):
             old = before.get((meal.day.isoformat(), meal.slot))
             same = old and {dish["recipe_id"] for dish in old["dishes"]} == set(meal.dishes)
             rows.append({
-                "date": meal.day.isoformat(), "slot": meal.slot, "servings": meal.servings,
+                "date": meal.day.isoformat(), "slot": meal.slot, "servings": meal.servings, "portion": meal.portion,
                 "conditions": meal.conditions, "added_at": old["added_at"] if same else moment,
                 "dishes": [{"recipe_id": one.id, "name": one.recipe["name"],
                             "missing": [lack["ingredient_id"] for lack in next(details)["short"]]} for one in chosen]})
@@ -628,7 +764,8 @@ def postponed(coming, missed, now):
         taken.add((day, meal.slot))
         slots.append(((day, meal.slot), meal.servings, meal.conditions))
     slots.sort(key=lambda one: order(one[0]))
-    return [*early, *(Meal(*key, servings, conditions, meal.dishes)
+    return [*early, *(Meal(*key, servings, conditions, meal.dishes, meal.portion if servings == meal.servings
+                           else share(servings, len(meal.dishes)))
                       for (key, servings, conditions), meal in zip(slots, moving))]
 
 

@@ -15,6 +15,7 @@ import {
   reasonLine,
   stockLine,
   withEquipment,
+  forThisTime,
 } from './recommendationText';
 
 type Weights = {
@@ -128,7 +129,7 @@ export default function RecommendationPanel({
   // server apply the saved limit before the quick-scene cap, even during a slow GET.
   const effectiveMinutes =
     baseMinutes === null ? null : scenario === 'quick' ? Math.min(baseMinutes, 20) : baseMinutes;
-  const candidates = result?.candidates || [];
+  const candidates = forThisTime<any>(result?.candidates || [], new Date());
   const remaining = candidates.filter((c: any) => !skipped.includes(c.recipe.id));
   const visible = remaining.slice(0, 3);
   function changed() {

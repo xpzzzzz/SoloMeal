@@ -16,8 +16,12 @@ export type ArrangedMeal = {
   date: string;
   slot: string;
   servings: number;
+  // How many servings each dish is made for: two dishes for two people are one serving of each.
+  portion?: number;
   conditions: Record<string, unknown>;
   dishes: ArrangedDish[];
+  // Rice beside the dishes, and whether there is too little of it at home.
+  rice?: { short: boolean } | null;
   // Only on a draft: what the last change did to this meal.
   change?: 'new' | 'kept' | 'changed';
   was?: string[];
@@ -83,6 +87,9 @@ export function dishNote(dish: ArrangedDish): { text: string; tone: 'ready' | 'm
   return { text: '食材齐了', tone: 'ready' };
 }
 
+export const riceText = (meal: ArrangedMeal): string =>
+  meal.rice ? '配米饭' + (meal.rice.short ? '，大米不够' : '') : '';
+
 const plain = (value: string) => String(Number(value));
 
 // "要买 6 样，约 48 元"; an unknown price is said and never counted as nothing.
@@ -132,6 +139,7 @@ const mealsBody = (meals: ArrangedMeal[]) =>
     date: meal.date,
     slot: meal.slot,
     servings: meal.servings,
+    portion: meal.portion ?? meal.servings,
     conditions: meal.conditions,
     recipe_ids: meal.dishes.map((dish) => dish.recipe_id),
   }));

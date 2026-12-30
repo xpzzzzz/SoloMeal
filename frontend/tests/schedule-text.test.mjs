@@ -9,6 +9,7 @@ import {
   keptAs,
   mealName,
   missedMeals,
+  riceText,
   runDraft,
   unchanged,
   withoutMissed,
@@ -96,6 +97,23 @@ test('what was missed or can no longer be made is found', () => {
   assert.equal(body.clear_missed, true);
 });
 
+test('two dishes for two people are one serving of each, and stay so when saved', () => {
+  const schedule = {
+    version: 1,
+    today: THURSDAY,
+    meals: [meal(THURSDAY, [dish(), dish({ recipe_id: 'r2' })], { servings: 2, portion: 1 })],
+  };
+  const [saved] = withoutMissed(schedule).meals;
+  assert.deepEqual([saved.servings, saved.portion], [2, 1]);
+});
+
+test('rice beside the dishes is named, and that there is too little of it', () => {
+  assert.equal(riceText(meal(THURSDAY, [dish()], { rice: { short: false } })), '配米饭');
+  assert.equal(riceText(meal(THURSDAY, [dish()], { rice: { short: true } })), '配米饭，大米不够');
+  assert.equal(riceText(meal(THURSDAY, [dish()], { rice: null })), '');
+  assert.equal(riceText(meal(THURSDAY, [dish()])), '');
+});
+
 test('a draft is saved as it was shown', () => {
   const draft = {
     as_of: THURSDAY,
@@ -108,7 +126,16 @@ test('a draft is saved as it was shown', () => {
     clear_missed: false,
   };
   assert.deepEqual(draftBody(draft), {
-    meals: [{ date: THURSDAY, slot: 'dinner', servings: 1, conditions: {}, recipe_ids: ['r1'] }],
+    meals: [
+      {
+        date: THURSDAY,
+        slot: 'dinner',
+        servings: 1,
+        portion: 1,
+        conditions: {},
+        recipe_ids: ['r1'],
+      },
+    ],
     budget: '60.00',
     budget_from_now: true,
     prefer: '快',

@@ -238,7 +238,10 @@ export default function SchedulePanel({
           return (
             <div className="arranged-actions">
               {meal.date === saved.today && recipe && dish.state !== 'refused' && (
-                <button disabled={busy} onClick={() => onCook(recipe, meal.servings)}>
+                <button
+                  disabled={busy}
+                  onClick={() => onCook(recipe, meal.portion ?? meal.servings)}
+                >
                   开始做饭
                 </button>
               )}

@@ -18,7 +18,7 @@ import {
 
 const PASSWORD = 'starter-fixture-1';
 
-test('新用户注册就有 50 道家常菜，当场能选一道，删掉的能找回', async () => {
+test('新用户注册就有 60 道家常菜，当场能选一道，删掉的能找回', async () => {
   const server = await startFixture(0);
   let browser;
   try {
@@ -32,7 +32,7 @@ test('新用户注册就有 50 道家常菜，当场能选一道，删掉的能�
 
     // Three dishes at once, with nothing set up: the tools are assumed, the stock is not.
     await page.locator('.home-recommendations .recommendation-card').nth(2).waitFor();
-    assert.equal((await read('/recipes')).length, 50);
+    assert.equal((await read('/recipes')).length, 60);
     for (const path of ['/inventory', '/cooking', '/shopping'])
       assert.deepEqual(await read(path), [], path + ' 不应凭空有内容');
     const home = await page.locator('.home-recommendations').innerText();
@@ -43,7 +43,7 @@ test('新用户注册就有 50 道家常菜，当场能选一道，删掉的能�
 
     await useTab(page, '我的菜谱');
     const cards = page.locator('.recipe');
-    await cards.nth(49).waitFor();
+    await cards.nth(59).waitFor();
     assert.equal(await cards.locator('h2').first().innerText(), '番茄炒蛋');
     assert.equal(await horizontalOverflow(page), 0, '菜谱页不应出现横向溢出');
     const small = (await visibleButtons(page)).filter((b) => b.height < 40);
@@ -66,12 +66,12 @@ test('新用户注册就有 50 道家常菜，当场能选一道，删掉的能�
     // They are the person's own: a deleted dish stays away until it is asked back.
     await clickAction(cards.filter({ hasText: '蚂蚁上树' }), '删除菜谱');
     await cards.filter({ hasText: '蚂蚁上树' }).waitFor({ state: 'detached' });
-    assert.equal((await read('/recipes')).length, 49);
-    const back = page.getByRole('button', { name: '加回来', exact: true, includeHidden: true });
+    assert.equal((await read('/recipes')).length, 59);
+    const back = page.getByRole('button', { name: '加进来', exact: true, includeHidden: true });
     await (await reveal(back)).click();
     await waitText(page, /已加入 1 道家常菜/);
     await cards.filter({ hasText: '蚂蚁上树' }).waitFor();
-    await page.getByText('找回自带菜谱').waitFor({ state: 'detached' });
+    await page.getByText('更多自带菜谱').waitFor({ state: 'detached' });
     assert.deepEqual(page.problems, []);
     await context.close();
   } finally {

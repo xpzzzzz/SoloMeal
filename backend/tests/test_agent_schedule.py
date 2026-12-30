@@ -85,8 +85,10 @@ def test_the_answer_needs_one_model_call(chat):
     assert when(draft) == expected(chat, 1, slot="lunch")
     dish = draft["meals"][0]["dishes"][0]
     assert dish["name"] in ("清蒸鲈鱼", "红烧鱼块") and dish["minutes"] <= 30
-    assert run["result"]["reason"] == f"排好了明天午饭：{dish['name']}。" + schedule_text.CONFIRM
-    assert run["result"]["message"].startswith(f"排好了明天午饭：{dish['name']}。要买")
+    # Half an hour is enough for the fish, but not for a second dish that nobody asked for.
+    assert len(draft["meals"][0]["dishes"]) == 1 and draft["meals"][0]["portion"] == 2
+    assert run["result"]["reason"] == f"排好了明天午饭：{dish['name']}，配米饭。" + schedule_text.CONFIRM
+    assert run["result"]["message"].startswith(f"排好了明天午饭：{dish['name']}，配米饭。要买")
 
 
 @pytest.mark.parametrize("message,wanted,days,slots", [
@@ -298,7 +300,8 @@ def test_every_fact_in_the_reply_is_the_planners(chat):
         {"days": ["今晚"], "uses": ["白菜豆腐汤"]}, {"days": ["明晚"], "uses": ["醋溜白菜"]}])
     assert names(draft) == ["白菜豆腐汤", "醋溜白菜"]
     assert result["message"].splitlines() == [
-        "排好了2顿。要买1样菜，约3.5元。", "今天晚饭（1人份）：白菜豆腐汤", "明天晚饭（1人份）：醋溜白菜",
+        "排好了2顿。要买1样菜，约3.5元。", "今天晚饭（1人份）：白菜豆腐汤，配米饭",
+        "明天晚饭（1人份）：醋溜白菜，配米饭",
         "还没有保存，点「就这么安排」才生效。"]
 
 

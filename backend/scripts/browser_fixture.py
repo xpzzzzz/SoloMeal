@@ -4,7 +4,8 @@ Build the frontend first, then run this from backend:
     python scripts/browser_fixture.py [--port 8010] [--model-delay 3] [--data-dir DIR]
 Open the printed address and create disposable accounts in the UI. Several accounts may
 share one fixture database; each gets its own ingredient and recipe on its first scripted
-request. Commands: 测试查询 / 测试入库 / 测试做饭 / 测试撤销 / 测试安排 / 测试安排换明天那顿.
+request. Commands: 测试查询 / 测试入库 / 测试做饭 / 测试撤销 / 测试安排 / 测试安排换明天那顿 /
+测试安排两个人今晚和明早.
 Use --model-delay 10 to interrupt the browser while a model step is still in flight.
 Add --receipt-parser or --recipe-discovery to script receipt vision or recipe candidates;
 both are clearly-labelled scripted responses and neither reaches a model.
@@ -214,7 +215,9 @@ def main():
                         # The words a model would copy; days, dishes and money are worked out by the app.
                         wanted = ({"days": ["明天"], "another": True} if "换" in text
                                   else {"days": ["三天"], "meals": ["晚餐"]})
-                        name, args = "plan_meals", {"wanted": [wanted]}
+                        name, args = "plan_meals", {"wanted": [wanted] if "两个人" not in text else [
+                            {"days": ["今天"], "meals": ["晚餐"], "people": 2},
+                            {"days": ["明天"], "meals": ["早餐"], "people": 2}]}
                     elif "查询" in text:
                         if messages[-1].get("role") == "tool":
                             return {"content": "脚本测试：已查询库存，没有修改库存。"}

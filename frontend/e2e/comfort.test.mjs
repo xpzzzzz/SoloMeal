@@ -159,7 +159,7 @@ for (const mobile of [false, true])
       await primary.getByRole('button', { name: '我的菜谱', exact: true }).click();
       // A kitchen from before the built-in dishes is offered them, next to its own.
       await page.getByRole('button', { name: '加入我的菜谱', exact: true }).click();
-      await waitText(page, /已加入 50 道家常菜/);
+      await waitText(page, /已加入 60 道家常菜/);
       await page.locator('.recipe').nth(50).waitFor();
       assert.equal(await page.locator('.recipe h2').first().innerText(), '简洁界面米饭');
       assert.ok((await horizontalOverflow(page)) <= 1, '菜谱多了也不横向溢出');
