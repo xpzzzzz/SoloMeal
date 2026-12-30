@@ -147,22 +147,75 @@ def test_what_is_missing_is_asked_once_and_the_answer_completes_it(client):
     assert asked["status"] == "completed" and asked["pending"] == {} and asked["steps"] == 1
     assert asked["result"]["message"] == "土豆500的单位是什么，克还是斤？牛奶每盒多少毫升？"
     foods[1].update(each_amount="250", each_unit="毫升")
-    first = turn(client, h, "克，一盒250毫升", call("prepare_inventory", {"foods": foods}), previous=asked)
-    assert first["status"] == "awaiting_confirmation"
-    preview = first["pending"]["preview"]
-    assert (preview["name"], Decimal(preview["quantity"])) == ("土豆", 500)
-    assert preview["note"] == "一次确认一种；还有牛奶500毫升没记，确认后说一声「继续」。"
-    approved = approve(client, h, first).json()
-    assert approved["result"]["note"] == preview["note"]
-    # The next turn knows what is left, because the confirmation told it.
-    second = turn(client, h, "继续", call("prepare_inventory", {"foods": foods[1:]}),
-                  previous={**approved, "session_version": first["session_version"]})
-    assert any("还有牛奶500毫升没记" in m["content"] for m in second["messages"] if m["role"] == "assistant"
-               and m.get("content"))
-    assert (second["pending"]["preview"]["name"], Decimal(second["pending"]["preview"]["quantity"])) == ("牛奶", 500)
-    assert approve(client, h, second).status_code == 200
+    both = turn(client, h, "克，一盒250毫升", call("prepare_inventory", {"foods": foods}), previous=asked)
+    assert both["status"] == "awaiting_confirmation"
+    assert shown(both) == [("土豆", 500), ("牛奶", 500)]
+    approved = approve(client, h, both).json()
+    # The next turn knows what was put in stock, because the confirmation told it.
+    following = turn(client, h, "谢谢", {"content": "不客气。"},
+                     previous={**approved, "session_version": both["session_version"]})
+    assert "用户已确认完成操作：入库，土豆、牛奶。" in told(following)
     rows = client.get("/api/v1/inventory", headers=h).json()
     assert sorted(Decimal(row["quantity"]) for row in rows) == [500, 500]
+
+
+def shown(run):
+    card = run["pending"]["preview"]
+    return [(row["name"], Decimal(row["quantity"])) for row in [card, *card.get("more", [])]]
+
+
+def told(run):
+    return " ".join(m["content"] for m in run["messages"] if m["role"] == "assistant" and m.get("content"))
+
+
+SHOPPING = "买了土豆2斤、西兰花300克、速冻水饺1公斤和6个灯笼果"
+BOUGHT = [{"food": "土豆", "amount": "2", "unit": "斤"}, {"food": "西兰花", "amount": "300", "unit": "克"},
+          {"food": "速冻水饺", "amount": "1", "unit": "公斤"}, {"food": "灯笼果", "amount": "6", "unit": "个"}]
+
+
+def test_a_whole_purchase_is_one_confirmation_and_lists_the_new_foods(client):
+    h, _, _ = setup(client)
+    create_ingredient(client, h, "土豆", "g")
+    run = turn(client, h, SHOPPING, call("prepare_inventory", {"foods": BOUGHT}))
+    assert shown(run) == [("土豆", 1000), ("西兰花", 300), ("速冻水饺", 1000), ("灯笼果", 6)]
+    card = run["pending"]["preview"]
+    assert [row.get("new", False) for row in [card, *card["more"]]] == [False, True, True, True]
+    assert client.get("/api/v1/inventory", headers=h).json() == [], "nothing is written before the confirmation"
+    assert "灯笼果" not in [i["name"] for i in client.get("/api/v1/ingredients", headers=h).json()]
+
+    done = approve(client, h, run)
+    assert done.status_code == 200, done.text
+    result = done.json()["result"]["operation_result"]
+    assert [result["name"], *(row["name"] for row in result["more"])] == ["土豆", "西兰花", "速冻水饺", "灯笼果"]
+    rows = {row["name"]: row for row in client.get("/api/v1/inventory", headers=h).json()}
+    assert {name: (Decimal(row["quantity"]), row["unit"], row["location"]) for name, row in rows.items()} == {
+        "土豆": (1000, "g", "常温"), "西兰花": (300, "g", "fridge"), "速冻水饺": (1000, "g", "冷冻"),
+        "灯笼果": (6, "piece", "fridge")}
+    assert approve(client, h, run).status_code == 200  # Pressed twice, written once.
+    assert len(client.get("/api/v1/inventory", headers=h).json()) == 4
+
+
+def test_nothing_of_a_purchase_is_written_when_one_food_changed_meanwhile(client):
+    h, _, _ = setup(client)
+    create_ingredient(client, h, "土豆", "g")
+    run = turn(client, h, SHOPPING, call("prepare_inventory", {"foods": BOUGHT}))
+    create_ingredient(client, h, "灯笼果", "g")  # On the stock page, and in another unit.
+    refused = approve(client, h, run)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "PLAN_STALE")
+    assert client.get("/api/v1/inventory", headers=h).json() == []
+    assert "西兰花" not in [i["name"] for i in client.get("/api/v1/ingredients", headers=h).json()]
+
+
+def test_correcting_one_food_does_not_lose_the_others(client):
+    h, _, _ = setup(client)
+    create_ingredient(client, h, "土豆", "g")
+    run = turn(client, h, SHOPPING, call("prepare_inventory", {"foods": BOUGHT}))
+    cancelled = action(client, h, run["id"], "cancel").json()
+    fixed = [*BOUGHT[:3], {**BOUGHT[3], "amount": "8"}]
+    again = turn(client, h, "灯笼果是8个", call("prepare_inventory", {"foods": fixed}),
+                 previous={**cancelled, "session_version": run["session_version"]})
+    assert "什么都没有写入：土豆1000克、西兰花300克、速冻水饺1000克、灯笼果6个。" in told(again)
+    assert shown(again)[3] == ("灯笼果", 8) and len(shown(again)) == 4
 
 
 def test_a_dish_that_was_cooked_can_be_recorded_whatever_the_search_was_limited_to(client):
@@ -266,3 +319,13 @@ def test_an_unknown_price_does_not_take_the_recommended_dishes_away(client):
                 call("estimate_purchase", {"food": "rice", "amount": "80", "unit": "克"}),
                 {"content": "rice没有报价，暂时算不出要花多少钱。"})
     assert len(done["result"]["cards"]) == 1 and "rice bowl" in done["result"]["message"]
+
+
+def test_a_food_goes_where_it_was_put_the_last_time(client):
+    h, _, _ = setup(client)
+    potato = create_ingredient(client, h, "土豆", "g")
+    client.post("/api/v1/inventory", headers={**h, "Idempotency-Key": uuid4().hex}, json={
+        "ingredient_id": potato["id"] if isinstance(potato, dict) else potato, "quantity": "100", "unit": "g",
+        "location": "阳台"})
+    run = turn(client, h, "买了2斤土豆", call("prepare_inventory", {"foods": BOUGHT[:1]}))
+    assert run["pending"]["preview"]["location"] == "阳台"

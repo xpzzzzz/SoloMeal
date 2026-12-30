@@ -39,6 +39,7 @@ from .nutrition import search_foods
 from .planning import estimate_purchase, freeze_quotes, quote_snapshot, read_memories, recommend
 from .recommendation_reason import because
 from .run_events import record
+from .spoken import NAMES, plain
 
 # The request behind every tool once names have become ids; the model fills in agent_tools.TOOLS.
 SCHEMAS = {
@@ -168,6 +169,19 @@ def _conditions(stored):
     return {k: v for k, v in stored.items() if k != "quotes"}
 
 
+def _not_shelved(db, run):
+    """What this run was going to put in stock and did not. The user may correct one food of it, and the
+    others must not get lost with the list they were on."""
+    events = _events(db, run)
+    last = events[-1].result if events else {}
+    shown = last.get("preview") or {}
+    if not last.get("requires_confirmation") or shown.get("action") != "入库":
+        return None
+    foods = "、".join(f"{row['name']}{plain(row['quantity'])}{NAMES[row['unit']]}"
+                     for row in [shown, *shown.get("more", ())])
+    return f"这次入库没有确认，什么都没有写入：{foods}。用户接着改其中几样时，没改的也要一起重新写上。"
+
+
 def create(db, user_id, key, body):
     def action(op):
         messages = []
@@ -203,8 +217,11 @@ def create(db, user_id, key, body):
                 }.get(result.get("action"), "保存方案（尚未记录做饭）")
                 name = (operation.get("name") or operation.get("title")
                         or operation.get("recipe", {}).get("name") or "")
+                name = "、".join([name, *(row["name"] for row in operation.get("more", ()))])
                 messages.append({"role": "assistant", "content": (
                     CONFIRMED + label + ("，" + name if name else "") + "。" + (result.get("note") or ""))})
+            elif parent.status == "cancelled" and (left := _not_shelved(db, parent)):
+                messages.append({"role": "assistant", "content": left})
         if body.constraints is not None:
             constraints.update(body.constraints.model_dump(mode="json", exclude_unset=True))
         constraints = AgentPlanningInput.model_validate(constraints).model_dump(mode="json")

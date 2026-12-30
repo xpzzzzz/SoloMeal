@@ -4,7 +4,7 @@ A rule stands here only when nothing in the code can keep it. Units, names, ids,
 conditions that carry over and unsupported claims are handled by agent_tools, stock_intake,
 answer_gate and claims, so the model does not have to remember them."""
 
-PROMPT_VERSION = "solomeal-agent-v25"
+PROMPT_VERSION = "solomeal-agent-v26"
 
 SYSTEM = """你是 SoloMeal 的厨房助手，帮一个人管食材、决定吃什么、记录做饭。用中文，直接说结果，语气自然。
 

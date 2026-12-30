@@ -32,14 +32,14 @@ const STOCK = [
   ['干面条', '500', 'g', 90, '常温'],
 ];
 
-// today, tomorrow and the day after, and for how many people
+// today, tomorrow and the day after, and for how many people; each dish is one serving
 const DINNERS = [
-  ['青椒肉丝', 1],
-  ['西兰花炒虾仁', 2],
-  ['可乐鸡翅', 1],
+  [['青椒肉丝'], 1],
+  [['西兰花炒虾仁', '番茄炒蛋'], 2],
+  [['可乐鸡翅'], 1],
 ];
 
-async function fill(call) {
+async function shelve(call) {
   const foods = Object.fromEntries((await call('/ingredients')).map((f) => [f.name, f.id]));
   for (const [name, quantity, unit, days, location] of STOCK) {
     assert.ok(foods[name], `${name} 不在自带菜谱的食材里`);
@@ -52,6 +52,11 @@ async function fill(call) {
       expiry_source: days === null ? 'unknown' : 'user',
     });
   }
+  return foods;
+}
+
+async function fill(call) {
+  const foods = await shelve(call);
   const profile = await call('/nutrition/profile');
   await call('/nutrition/profile', 'PUT', {
     enabled: true,
@@ -89,11 +94,12 @@ async function fill(call) {
     expected_version: 0,
     budget: '40',
     budget_from_now: true,
-    meals: DINNERS.map(([name, servings], days) => ({
+    meals: DINNERS.map(([names, servings], days) => ({
       date: testDate(days),
       slot: 'dinner',
       servings,
-      recipe_ids: [recipes.find((r) => r.name === name).id],
+      portion: 1,
+      recipe_ids: names.map((name) => recipes.find((r) => r.name === name).id),
     })),
   });
 }
@@ -105,7 +111,8 @@ const goTo = (page, name) =>
     .getByRole('button', { name, exact: true })
     .click();
 
-const server = await startFixture(0);
+// Noon, so that tonight's dinner is still ahead whenever the pictures are taken.
+const server = await startFixture(0, { noon: true });
 let browser;
 try {
   await mkdir(OUT, { recursive: true });
@@ -118,21 +125,24 @@ try {
     );
     return openPage(context, server.url);
   };
-  const save = async (page, name) => {
-    await page.evaluate(() => scrollTo(0, 0));
+  const save = async (page, name, top = 0) => {
+    await page.evaluate((y) => scrollTo(0, y), top);
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(OUT, name + '.png') });
   };
 
   const desktop = await open({ viewport: { width: 1280, height: 860 } });
   await signUp(desktop, USER, PASSWORD, { starter: true });
-  const api = makeApi(server.url),
-    token = await api.signIn(USER, PASSWORD);
-  await fill(async (pathname, method, body) => {
-    const { status, data } = await api.call(token, pathname, method, body);
-    assert.ok(status < 300, `${method || 'GET'} ${pathname} ${status} ${JSON.stringify(data)}`);
-    return data;
-  });
+  const api = makeApi(server.url);
+  const as = async (user) => {
+    const token = await api.signIn(user, PASSWORD);
+    return async (pathname, method, body) => {
+      const { status, data } = await api.call(token, pathname, method, body);
+      assert.ok(status < 300, `${method || 'GET'} ${pathname} ${status} ${JSON.stringify(data)}`);
+      return data;
+    };
+  };
+  await fill(await as(USER));
   await desktop.reload();
   await desktop.locator('.home-recommendations .recommendation-card').nth(2).waitFor();
   await desktop.locator('.arranged-meals > li').nth(2).waitFor();
@@ -167,6 +177,21 @@ try {
   await phone.getByRole('button', { name: '开始做', exact: true }).click();
   await phone.getByRole('button', { name: '下一步', exact: true }).click();
   await save(phone, 'phone-cooking');
+
+  // The assistant, in a kitchen with nothing arranged yet. Its words come from a script; the
+  // dishes, the stock and the list to buy are worked out by the app as always.
+  const talk = await open({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await signUp(talk, USER + '2', PASSWORD, { starter: true });
+  await shelve(await as(USER + '2'));
+  await talk.getByRole('button', { name: '说说想怎么吃，让助手排' }).click();
+  await talk.getByLabel('想安排怎样的一餐？').fill('安排两个人今晚的晚饭和明天的早饭');
+  await talk.getByRole('button', { name: '发送', exact: true }).click();
+  await talk.locator('.schedule-draft .arranged-meals > li').nth(1).waitFor();
+  await save(talk, 'phone-assistant', 9999);
 } finally {
   await browser?.close();
   await server.stop();

@@ -4,8 +4,8 @@ Build the frontend first, then run this from backend:
     python scripts/browser_fixture.py [--port 8010] [--model-delay 3] [--data-dir DIR]
 Open the printed address and create disposable accounts in the UI. Several accounts may
 share one fixture database; each gets its own ingredient and recipe on its first scripted
-request. Commands: 测试查询 / 测试入库 / 测试做饭 / 测试撤销 / 测试安排 / 测试安排换明天那顿 /
-测试安排两个人今晚和明早.
+request. Commands: 测试查询 / 测试入库 / 测试买了番茄500克、鸡蛋6个 / 测试做饭 /
+测试撤销 / 测试安排 / 测试安排换明天那顿 / 测试安排两个人今晚和明早.
 Use --model-delay 10 to interrupt the browser while a model step is still in flight.
 Add --receipt-parser or --recipe-discovery to script receipt vision or recipe candidates;
 both are clearly-labelled scripted responses and neither reaches a model.
@@ -17,6 +17,7 @@ import argparse
 import contextvars
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -222,6 +223,10 @@ def main():
                         if messages[-1].get("role") == "tool":
                             return {"content": "脚本测试：已查询库存，没有修改库存。"}
                         name, args = "get_inventory", {}
+                    elif "买了" in text:
+                        name, args = "prepare_inventory", {"foods": [
+                            {"food": food, "amount": number, "unit": unit}
+                            for food, number, unit in re.findall(r"([\u4e00-\u9fff]+?)(\d+)(毫升|克|斤|个)", text.split("买了")[1])]}
                     elif "入库" in text:
                         name, args = "prepare_inventory", {"ingredient_id": item.id, "quantity": "2", "unit": "piece"}
                     elif "撤销" in text:
